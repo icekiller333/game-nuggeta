@@ -61,6 +61,8 @@ button:focus-visible{outline:3px solid var(--ghost);outline-offset:2px}
 .btn.down{background:rgba(244,234,210,.26);border-color:rgba(244,234,210,.8)}
 #coinBtn{width:86px;height:86px;border-color:rgba(245,197,66,.75);background:rgba(80,52,8,.42)}
 #coinBtn svg{width:40px;height:40px}
+#runBtn{width:66px;height:66px;align-self:flex-end;font-size:28px;border-color:rgba(255,211,107,.55)}
+#rc{align-items:flex-end}
 #coinBtn.hint{animation:hint 1.1s ease-in-out infinite}
 @keyframes hint{50%{box-shadow:0 0 0 8px rgba(245,197,66,.35);border-color:#f5c542}}
 .lrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
@@ -127,8 +129,8 @@ h2{font:400 clamp(30px,8vh,50px)/1.05 'Pirata One',serif;margin:0 0 6px;color:va
 @media (max-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #story{background:rgba(3,5,12,.72);z-index:12}
 .sc{display:flex;gap:18px;align-items:center;width:min(780px,100%);max-height:100%;overflow:auto;background:linear-gradient(#f4e8c8,#e3cf9f);color:var(--ink);border:2px solid #5a3a1c;border-radius:14px;box-shadow:0 4px 0 #3a2410,0 20px 50px rgba(0,0,0,.6);padding:14px 20px;animation:tin .35s ease-out}
-.port{width:clamp(72px,24vh,118px);aspect-ratio:24/27;flex:none;background:radial-gradient(circle at 50% 40%,#4a3220,#1c120b);border-radius:12px;border:2px solid #5a3a1c;display:grid;place-items:center;overflow:hidden}
-.port img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+.port{width:clamp(170px,36vw,300px);max-width:70vh;aspect-ratio:5/3;flex:none;border-radius:10px;border:2px solid #5a3a1c;overflow:hidden;background:#1c120b;box-shadow:0 2px 0 #3a2410}
+.port img{width:100%;height:100%;image-rendering:pixelated;display:block}
 .port svg{width:62%;height:62%}
 .sw{font-size:17px;color:#8a5a2a;line-height:1}
 .sc h3{font:400 clamp(26px,6.5vh,34px)/1.05 'Pirata One',serif;margin:2px 0 6px}
@@ -159,13 +161,13 @@ h2{font:400 clamp(30px,8vh,50px)/1.05 'Pirata One',serif;margin:0 0 6px;color:va
   <div class="btn" id="lBtn" aria-label="Walk left">◀</div>
   <div class="btn" id="rBtn" aria-label="Walk right">▶</div>
 </div>
-<div class="ctl" id="rc"><div class="btn" id="coinBtn" aria-label="Pay a doubloon"></div></div>
+<div class="ctl" id="rc"><div class="btn" id="runBtn" aria-label="Run (hold)">»</div><div class="btn" id="coinBtn" aria-label="Pay a doubloon"></div></div>
 
 
 <div class="ov on" id="title">
   <div class="card">
     <h1>Ghost Cove</h1>
-    <div class="sub">Ye ran yer ship aground in a haunted cove. Spend yer treasure on a tavern in the cliffs, hire a crew, keep them fed, and hold off the dead until the ship sails again.</div>
+    <div class="sub">Ye wrecked yer ship chasing a dead captain's gold. Now his drowned crew come ashore every night to collect what he owed. Build a tavern in the cliffs, hire a crew, keep them fed, and hold the walls until the <i>Saltwind</i> can sail.</div>
     <button class="go" id="startBtn">Weigh Anchor</button>
   </div>
 </div>
@@ -196,15 +198,16 @@ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;r
 const buf=mk(480,H), g=buf.getContext('2d');
 const refl=mk(480,H), rg=refl.getContext('2d');
 const lightC=mk(480,H), lg=lightC.getContext('2d');
-let scale=3, offX=0, offY=0, dpr=1;
+let scale=3, offX=0, offY=0, dpr=1, camFr=0;
 function resize(){
   dpr=Math.min(window.devicePixelRatio||1,2);
   const vw=innerWidth, vh=innerHeight;
   cv.width=Math.round(vw*dpr); cv.height=Math.round(vh*dpr);
-  W=Math.max(320,Math.min(560,Math.round(VH*vw/vh)));
+  const vw2=Math.max(320,Math.min(560,Math.round(VH*vw/vh)));
+  W=vw2+2; // one spare column each side so the view can slide by sub-pixels
   for(const c of [buf,refl,lightC]){c.width=W;c.height=H;}
-  scale=Math.min(cv.width/W,cv.height/VH);
-  offX=Math.round((cv.width-W*scale)/2); offY=Math.round((cv.height-VH*scale)/2);
+  scale=Math.min(cv.width/vw2,cv.height/VH);
+  offX=Math.round((cv.width-vw2*scale)/2); offY=Math.round((cv.height-VH*scale)/2);
   skyTod=-99;
 }
 addEventListener('resize',resize);
@@ -229,7 +232,7 @@ const STATIONS=[
   {id:'swash',x:130,role:'swash',cost:3,need:2,tool:'Cutlass',alt:{key:'ruby',label:'Ruby Hilts',desc:'swashbucklers fight harder, last longer',c:6,gem:'ruby'}},
 ];
 const FISH_SPOTS=[-250,-300,-350,-395,250,300,350,395];
-const SPEED=66;
+const SPEED=54, RUN=104, ATK_CD=5, ATK_R=24; // ATK_R ~ six feet: a sailor is ~25px tall
 const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s);};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -312,27 +315,33 @@ const SFX={
   chest(){[784,988,1175,1568].forEach((f,i)=>tone(f,.12,'square',.05,0,i*.06));},
   win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.12,0,i*.16));},
   lose(){[392,330,262,196].forEach((f,i)=>tone(f,.4,'sawtooth',.07,0,i*.25));},
-  no(){tone(160,.12,'square',.06);}
+  no(){tone(160,.12,'square',.06);},
+  slash(){noise(.1,.26,2600);tone(980,.12,'square',.04,-520);},
+  horn(){tone(147,1.3,'sawtooth',.045,-8);tone(196,1.1,'triangle',.05,-10,.15);},
+  puff(){noise(.25,.08,600);}
 };
 
 // ===================== input =====================
-const input={left:false,right:false,drop:false};
+const input={left:false,right:false,drop:false,run:false,dash:false};
+const lastTap={left:0,right:0};
+function dirPress(k){const t=performance.now();if(t-lastTap[k]<300)input.dash=true;lastTap[k]=t;}
+function clearInput(){input.left=input.right=input.drop=input.run=input.dash=false;}
 let dropEdge=false,dropHold=0,repT=0;
-const keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'drop',KeyS:'drop',Space:'drop'};
+const keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'drop',KeyS:'drop',Space:'drop',ShiftLeft:'run',ShiftRight:'run'};
 addEventListener('keydown',e=>{
   if(storyOpen){if(['Enter','Space','KeyS','ArrowDown'].includes(e.code)&&!e.repeat){e.preventDefault();nextStory();}return;}
   if(G&&(G.state==='title'||G.state==='over')){if(e.code==='Enter'){e.preventDefault();start();}return;}
   if(G&&G.state==='play'&&!G.paused&&!e.repeat)secretKeys(e.code);
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return;}
   if(G&&G.paused)return;
-  const k=keyMap[e.code];if(k){e.preventDefault();if(k==='drop'&&!input.drop)dropEdge=true;input[k]=true;initAudio();}
+  const k=keyMap[e.code];if(k){e.preventDefault();if(k==='drop'&&!input.drop)dropEdge=true;if((k==='left'||k==='right')&&!e.repeat)dirPress(k);input[k]=true;initAudio();}
 });
-addEventListener('keyup',e=>{const k=keyMap[e.code];if(k)input[k]=false;});
+addEventListener('keyup',e=>{const k=keyMap[e.code];if(k){input[k]=false;if(!input.left&&!input.right)input.dash=false;}});
 function bindBtn(id,k){const el=document.getElementById(id);
-  const on=e=>{e.preventDefault();initAudio();if(k==='drop'&&!input.drop)dropEdge=true;input[k]=true;el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}};
-  const off=e=>{e.preventDefault();input[k]=false;el.classList.remove('down');};
+  const on=e=>{e.preventDefault();initAudio();if(k==='drop'&&!input.drop)dropEdge=true;if(k==='left'||k==='right')dirPress(k);input[k]=true;el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}};
+  const off=e=>{e.preventDefault();input[k]=false;if(!input.left&&!input.right)input.dash=false;el.classList.remove('down');};
   el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);}
-bindBtn('lBtn','left');bindBtn('rBtn','right');bindBtn('coinBtn','drop');
+bindBtn('lBtn','left');bindBtn('rBtn','right');bindBtn('coinBtn','drop');bindBtn('runBtn','run');
 const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 addEventListener('contextmenu',e=>e.preventDefault());
 const muteBtn=document.getElementById('muteBtn');
@@ -341,14 +350,14 @@ function goFull(){try{const el=document.documentElement;const r=el.requestFullsc
 document.getElementById('fsBtn').addEventListener('click',()=>{if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen();}else goFull();});
 
 // ===================== state =====================
-let G=null, player, tav, walls, guns, ship, palms, chests, people, ghosts, coins, crabs, shots, balls, parts, jobs, pay, floaters, bottles=[], pops=[];
+let G=null, flies=[], player, tav, walls, guns, ship, palms, chests, people, ghosts, coins, crabs, shots, balls, parts, jobs, pay, floaters, bottles=[], pops=[];
 const stars=Array.from({length:90},(_,i)=>({x:hash(i),y:.33+hash(i+99)*.24,t:hash(i+7)*6}));
 const SKINS=['#e8b48c','#c68a5e','#8d5a3b'];
 function mkP(role,x,home){return{role,x,home:home??x,dir:Math.random()<.5?1:-1,anim:0,moving:false,tx:null,wait:rnd(0,2),skin:Math.floor(Math.random()*3),job:null,off:0,cd:rnd(0,1),carry:0,side:1,idx:0,crab:null,act:0,scared:0,flash:0,hp:3,spot:null,fishT:rnd(6,10),cookT:5,fishing:false};}
 function newGame(){
-  G={tod:12,day:1,time:G?G.time:0,inv:{c:16,r:8,f:4},up:{},camX:240,fireLit:false,tut:null,skull:null,tutCast:null,state:'play',paused:false,spawnQueue:[],nightClock:0,endTimer:0,banner:{text:'Wrecked in Ghost Cove',sub:'Day I',t:4},msg:null,crabTimer:0,tipT:0,sailT:0,stats:{ghosts:0},trader:{here:false,offers:[]},warned:false,seen:{},lore:[],eggs:{},cursed:true,goldHat:!!(G&&G.goldHat),idleT:0,edgeB:0,atEdge:false,duck:null,serp:null,parrotT:0,gusT:0,garyDone:false,hudT:3,invSig:'',pshake:0,hint:0,moved:0};
+  G={tod:12,day:1,time:G?G.time:0,inv:{c:16,r:8,f:4},up:{},camX:240,fireLit:false,tut:null,skull:null,tutCast:null,state:'play',paused:false,spawnQueue:[],nightClock:0,endTimer:0,banner:{text:'Wrecked in Ghost Cove',sub:'Day I',t:4},msg:null,crabTimer:0,tipT:0,sailT:0,stats:{ghosts:0},trader:{here:false,offers:[]},warned:false,seen:{},lore:[],eggs:{},cursed:true,goldHat:!!(G&&G.goldHat),idleT:0,edgeB:0,atEdge:false,duck:null,serp:null,parrotT:0,gusT:0,garyDone:false,hudT:3,invSig:'',pshake:0,hint:0,moved:0,look:0,shake:0,camR:0};
   for(const k of GEMK)G.inv[k]=0;
-  player={x:250,dir:-1,anim:0,moving:false,inv:0,hat:true,hidden:false};
+  player={x:250,dir:-1,anim:0,moving:false,inv:0,hat:true,hidden:false,vx:0,sta:1,winded:false,running:false,atkCD:0,slash:0};flies=[];
   tav={level:0,building:false};
   guns=WALL_X.map((x,i)=>({x:x-Math.sign(x)*20,side:Math.sign(x),wi:i,level:0,building:false,target:0,ammo:0,cd:1,flash:0}));
   walls=WALL_X.map(x=>({x,side:Math.sign(x),level:0,hp:0,building:false,target:0,unlock:Math.abs(x)===200?0:Math.abs(x)===430?2:3,shake:0,repairJob:null,cd:2}));
@@ -368,7 +377,7 @@ function newGame(){
 }
 
 // ===================== helpers =====================
-function wx(x){return Math.round(x-G.camX+W/2);}
+function wx(x){return Math.round(x-G.camR+W/2);}
 function onScr(x,m=70){const s=x-G.camX+W/2;return s>-m&&s<W+m;}
 const dayWork=()=>G.tod>=4&&G.tod<76;
 const gunNight=()=>G.tod>=72||G.tod<3;
@@ -378,6 +387,19 @@ function addCoin(x,y,vx,vy,src,delay=1){coins.push({x,y,vx,vy,src,age:0,delay,gr
 function part(x,y,vx,vy,life,col,size=1,grav=0,glow=false){if(parts.length<600)parts.push({x,y,vx,vy,life,max:life,col,size,grav,glow});}
 function floatT(x,y,text,col='#fff3c8'){floaters.push({x,y,text,col,t:1.6});}
 function pop(x,k,n=1){for(let i=0;i<n;i++)pops.push({x:x+(i-(n-1)/2)*5,y:GROUND-22-i*2,k,t:1.4});}
+let nearC=null,nearOK=false;
+function nearP(){if(!nearOK){nearC=nearestPayable();nearOK=true;}return nearC;}
+function playerStrike(){
+  let tg=null,td=1e9,kind='g';
+  for(const gh of ghosts){if(gh.burn||gh.alpha<.3)continue;const d=(gh.x-player.x)*player.dir;if(d>-3&&d<ATK_R+gh.rad*.5&&d<td){td=d;tg=gh;}}
+  if(!tg)for(const c of crabs){const d=(c.x-player.x)*player.dir;if(d>-2&&d<ATK_R&&d<td){td=d;tg=c;kind='c';}}
+  if(!tg)return;
+  player.atkCD=ATK_CD;player.slash=.28;SFX.slash();
+  const hx=player.x+player.dir*Math.min(td,14);
+  for(let k=0;k<8;k++)part(hx+rnd(-3,3),GROUND-rnd(6,16),player.dir*rnd(10,40),rnd(-25,10),.35,'#fff6d0',1,0,true);
+  if(kind==='g'){tg.x+=player.dir*7/tg.sc;hitGhost(tg,G.up.ruby?2:1);}
+  else{crabs.splice(crabs.indexOf(tg),1);addCoin(tg.x,GROUND-4,rnd(-15,15),-90,'crab',.2);for(let k=0;k<5;k++)part(tg.x,GROUND-2,rnd(-20,20),-rnd(10,30),.5,'#d4493a',1,80);}
+}
 function purseEmpty(){G.pshake=.4;G.hudT=Math.max(G.hudT,2);SFX.no();}
 function addJob(x,need,type,ref){const j={x,need,work:0,type,ref};jobs.push(j);return j;}
 function spawnCrab(){let x;for(let k=0;k<10;k++){x=(Math.random()<.5?-1:1)*rnd(240,1050);if(!WALL_X.some(w=>Math.abs(w-x)<20))break;}crabs.push({x,dir:Math.random()<.5?1:-1,t:rnd(0,3),walk:0});}
@@ -483,9 +505,9 @@ function endGame(win){
   document.getElementById('endT').textContent=peace?'The Cove at Peace':win?'Free of Ghost Cove':'The ghosts took yer hat';
   document.getElementById('endT').style.color=win?'#f5c542':'#7dffc4';
   const tail=` Log pages found: ${pages} of 8. Secrets found: ${ne} of ${Object.keys(EGGS).length}.`;
-  document.getElementById('endS').textContent=peace?`Ye sailed out on Day ${roman(G.day)} with ${crew} crew${chests.some(c=>c.hoard&&c.open)?" and Vane's Hoard in the hold":''}. Behind ye the cove lies quiet. On the beach a ghostly cook raises a ladle, then fades into the morning. Thirty-one sailors finally went home, and so did you.`+tail
-   :win?`Ye sailed out on Day ${roman(G.day)} with ${crew} crew aboard. Behind ye the green lights flicker on in the wrecks, waiting for the next ship. ${pages<8?'The cove kept the rest of its story.':'Ye knew how to free them, and left them there all the same.'}`+tail
-   :`Ye held the cove for ${G.day-1} ${G.day-1===1?'night':'nights'} and banished ${G.stats.ghosts} ghosts. The captain's hat now haunts the wrecks.`+tail;
+  document.getElementById('endS').textContent=peace?`Ye sailed out on Day ${roman(G.day)} with ${crew} crew${chests.some(c=>c.hoard&&c.open)?" and Vane's Hoard in the hold":''}. Behind ye the cove lies quiet, Vane's debt paid at last. On the beach a ghostly cook raises a ladle, then fades into the morning. Thirty-one sailors finally went home, and so did you.`+tail
+   :win?`Ye sailed out on Day ${roman(G.day)} with ${crew} crew aboard. Behind ye the green lights flicker on in the wrecks, still collecting what Vane owed. ${pages<8?'The cove kept the rest of its story.':'Ye knew how to free them, and left them there all the same.'}`+tail
+   :`Ye held the cove for ${G.day-1} ${G.day-1===1?'night':'nights'} and banished ${G.stats.ghosts} ghosts. The toll-takers carried yer hat back to the sea.`+tail;
   document.getElementById('endOv').classList.add('on');
 }
 
@@ -496,11 +518,13 @@ function update(dt){
   if(G.banner&&G.banner.t>0)G.banner.t-=dt;
   if(G.msg&&G.msg.t>0)G.msg.t-=dt;
   for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t-=dt;p.y-=10*dt;if(p.t<=0)pops.splice(i,1);}
-  if(G.hudT>0)G.hudT-=dt;if(G.pshake>0)G.pshake-=dt;
+  if(G.hudT>0)G.hudT-=dt;if(G.pshake>0)G.pshake-=dt;if(G.shake>0)G.shake-=dt;
+  for(let i=flies.length-1;i>=0;i--){flies[i].t+=dt*5;if(flies[i].t>=1)flies.splice(i,1);}
   if(G.state==='title'||G.state==='over'){G.tod+=dt*.6;if(G.tod>=CYCLE)G.tod-=CYCLE;updateParts(dt);ambient(dt);G.camX=Math.sin(G.time*.05)*160;return;}
   G.tipT+=dt;
   const prev=G.tod;G.tod+=dt;
   if(prev<62&&G.tod>=62){if(fleetNight())banner('The Ghost Fleet rises!',4,'Brace the walls','#7dffc4');}
+  if(prev<66&&G.tod>=66&&G.cursed&&G.day>=2&&G.state==='play'){toast('Dusk. The toll-takers rise at dark.','g');SFX.horn();}
   if(G.tod>=70&&G.tod<128&&G.trader.here){G.trader.here=false;}
   if(prev<82&&G.tod>=82)planNight();
   if(G.tod>=CYCLE){G.tod-=CYCLE;G.day++;onDawn();}
@@ -509,10 +533,21 @@ function update(dt){
 
   if(G.state==='play'){
     const mv=(input.right?1:0)-(input.left?1:0);
-    player.moving=mv!==0;if(mv)player.dir=mv;
-    player.x=clamp(player.x+mv*SPEED*dt,-EDGE+20,EDGE-20);
-    if(mv){player.anim+=dt;if(Math.random()<dt*6)part(player.x-mv*3,GROUND-1,-mv*rnd(5,15),-rnd(3,10),.4,'#d9c08a',1,30);}
+    if(mv)player.dir=mv;
+    const wantRun=(input.run||input.dash)&&mv!==0&&!player.winded;
+    const tgt=mv*(wantRun?RUN:player.winded?SPEED*.8:SPEED);
+    player.vx+=(tgt-player.vx)*Math.min(1,dt*(mv?8:12));
+    if(!mv&&Math.abs(player.vx)<2)player.vx=0;
+    player.running=wantRun&&Math.abs(player.vx)>SPEED+4;
+    if(wantRun){player.sta-=dt/3.2;if(player.sta<=0){player.sta=0;player.winded=true;SFX.puff();floatT(player.x,GROUND-30,'*puff, puff*','#ffe9a8');}}
+    else player.sta=Math.min(1,player.sta+dt/(mv?6:3.2));
+    if(player.winded&&player.sta>=.4)player.winded=false;
+    const nx=clamp(player.x+player.vx*dt,-EDGE+20,EDGE-20);if(nx!==player.x+player.vx*dt)player.vx=0;player.x=nx;
+    player.moving=Math.abs(player.vx)>4;
+    if(player.moving){player.anim+=dt*Math.abs(player.vx)/SPEED;if(Math.random()<dt*(player.running?16:5))part(player.x-player.dir*3,GROUND-1,-player.dir*rnd(5,player.running?30:15),-rnd(3,player.running?16:10),.4,'#d9c08a',1,30);}
     if(player.inv>0)player.inv-=dt;
+    if(player.atkCD>0)player.atkCD-=dt;if(player.slash>0)player.slash-=dt;
+    if(!mv&&Math.abs(player.vx)<10&&player.atkCD<=0)playerStrike();
     for(const c of chests){if(!c.open&&Math.abs(player.x-c.x)<8){c.open=true;SFX.chest();if(c.lore!==undefined)pickLore(c.lore);if(c.hoard)story('hoard');for(let i=0;i<c.c;i++)addCoin(c.x,GROUND-6,rnd(-50,50),rnd(-150,-90),'chest',.5);if(c.gem)gain({[c.gem]:1});for(let i=0;i<8;i++)part(c.x,GROUND-6,rnd(-20,20),rnd(-40,-10),.6,'#fff1a8',1,40,true);}}
     for(let i=bottles.length-1;i>=0;i--){const b=bottles[i];if(Math.abs(player.x-b.x)<7){bottles.splice(i,1);pickLore(b.id);}}
     if(mv||input.drop)G.idleT=0;else{G.idleT+=dt;if(G.idleT>25){G.idleT=-1e9;floatT(player.x,GROUND-30,'♪ hum-de-dum, a cove for me ♪','#ffe9a8');egg('hum','The captain hums a shanty to nobody.');}}
@@ -522,7 +557,7 @@ function update(dt){
     if(G.skull&&Math.abs(player.x-G.skull.x)<7){G.skull=null;SFX.chest();story('skull');egg('bones','Wynn the lookout, who said no.');}
     if(G.cursed&&tav.level>=3&&G.tod>=82&&G.tod<124&&Math.abs(player.x-GUS_X)<12){if(!G.seen.gus){afterStory=()=>pickLore(7);story('gus');}else if(G.time>G.gusT){G.gusT=G.time+6;floatT(GUS_X,GROUND-30,GUS_LINES[Math.floor(Math.random()*GUS_LINES.length)],'#c9ffe8');}}
     if(tav.level>=2&&Math.abs(player.x-PARROT_X())<14&&G.time>G.parrotT){G.parrotT=G.time+7;const pl=parrotLines();floatT(PARROT_X(),GROUND-50,pl[Math.floor(Math.random()*pl.length)],'#ffb3a8');}
-    const near=nearestPayable();
+    const near=nearP();
     if(pay.rej>0){pay.rej-=dt;if(pay.rej<=0){for(let i=0;i<pay.paid;i++)addCoin(pay.x+rnd(-5,5),pay.y,rnd(-25,25),rnd(-50,-15),'refund',.5);pay={id:null,paid:0,x:0,rej:0};}}
     else if(pay.id&&(!near||near.id!==pay.id)){for(let i=0;i<pay.paid;i++)addCoin(pay.x,GROUND-14,rnd(-30,30),rnd(-80,-40),'refund',.4);pay={id:null,paid:0,x:0,rej:0};}
     if(G.hint===0){G.moved+=Math.abs(mv)*SPEED*dt;if(G.moved>70)G.hint=1;}
@@ -534,19 +569,22 @@ function update(dt){
       if(near&&near.drop){if(G.inv.c<=0)purseEmpty();else{G.inv.c--;const dir=Math.sign(near.x-player.x)||player.dir;addCoin(player.x+dir*4,GROUND-9,dir*rnd(15,30),-70,'drop',1.6);SFX.coin();if(G.hint===1)G.hint=2;}}
       else if(near){const c=near.cost.c||0;
         if(c>0&&G.inv.c<=0)purseEmpty();
-        else{if(c>0){G.inv.c--;pay.paid++;SFX.coin();if(G.hint===1)G.hint=2;}pay.id=near.id;pay.x=near.x;pay.y=near.top;
+        else{if(c>0){G.inv.c--;pay.paid++;SFX.coin();flies.push({x:player.x,y:GROUND-14,tx:near.x,ty:near.top+2,t:0});if(G.hint===1)G.hint=2;}pay.id=near.id;pay.x=near.x;pay.y=near.top;
           if(pay.paid>=c){const ok=has(nonCoin(near.cost))&&(!near.work||hasBuilder());
-            if(ok){spend(nonCoin(near.cost));near.act();pay={id:null,paid:0,x:0,rej:0};SFX.pay();for(let i=0;i<10;i++)part(near.x+rnd(-8,8),GROUND-10,rnd(-20,20),rnd(-50,-20),.7,'#f5c542',1,40,true);}
-            else{pay.rej=c>0?1:.5;setTimeout(()=>SFX.no(),250);}}}}
+            if(ok){spend(nonCoin(near.cost));near.act();nearOK=false;pay={id:null,paid:0,x:0,rej:0};SFX.pay();for(let i=0;i<10;i++)part(near.x+rnd(-8,8),GROUND-10,rnd(-20,20),rnd(-50,-20),.7,'#f5c542',1,40,true);}
+            else{pay.rej=c>0?1:.5;setTimeout(()=>SFX.no(),250);const ms=missing(near.cost);floatT(near.x,near.top-6,ms.length?'Needs '+ms.map(nameOf).join(' & '):'Needs a builder','#ffb3a8');}}}}
       else{if(G.inv.c<=0)purseEmpty();else{G.inv.c--;addCoin(player.x+player.dir*5,GROUND-9,player.dir*rnd(25,40),-70,'drop',1.6);SFX.coin();}}
     }
-    for(let i=coins.length-1;i>=0;i--){const c=coins[i];if(c.ground&&c.age>c.delay&&!c.claimed&&Math.abs(c.x-player.x)<7&&G.inv.c<99){G.inv.c++;coins.splice(i,1);SFX.coin();}}
+    for(let i=coins.length-1;i>=0;i--){const c=coins[i];if(!c.ground||c.age<=c.delay||c.claimed||G.inv.c>=99)continue;const d=player.x-c.x;
+      if(Math.abs(d)<7){G.inv.c++;coins.splice(i,1);SFX.coin();}else if(Math.abs(d)<28&&c.src!=='drop')c.x+=Math.sign(d)*Math.min(Math.abs(d),95*dt);}
   }
   if(G.state==='dying'){G.endTimer-=dt;if(G.endTimer<=0){SFX.lose();endGame(false);}}
   if(G.state==='sailing'){G.sailT+=dt;ship.dx+=dt*(8+G.sailT*6);if(G.sailT>6)endGame(true);}
 
-  const focus=G.state==='sailing'?SHIP_X+ship.dx:player.x+player.dir*26;
-  G.camX+=(focus-G.camX)*Math.min(1,dt*2.6);
+  const tl=G.state==='sailing'?0:player.dir*(player.running?44:26);
+  G.look+=(tl-G.look)*Math.min(1,dt*1.5);
+  const focus=G.state==='sailing'?SHIP_X+ship.dx:player.x+G.look;
+  G.camX+=(focus-G.camX)*Math.min(1,dt*3);
   G.camX=clamp(G.camX,-EDGE-30+W/2,EDGE+60-W/2+(G.state==='sailing'?400:0));
 
   for(const w of walls)if(w.ruin&&w.level===0&&!w.rebuildJob)w.rebuildJob=addJob(w.x,2+w.ruin*2,'rebuild',w);
@@ -710,7 +748,7 @@ function updateGhosts(dt,burnTime){
       if(!valid){gh.state='advance';}
       else{gh.atk-=dt;if(gh.atk<=0){gh.atk=1.2;
         if(t.kind==='wall'){const w=t.ref;w.hp-=gh.dmg;w.shake=.2;if(onScr(w.x))SFX.hit();for(let k=0;k<4;k++)part(w.x+gh.side*4,GROUND-rnd(4,16),gh.side*rnd(5,25),-rnd(10,30),.6,'#8b6a43',1,80);
-          if(w.hp<=0){w.ruin=w.level;w.level=0;w.hp=0;if(w.repairJob){const ji=jobs.indexOf(w.repairJob);if(ji>=0)jobs.splice(ji,1);w.repairJob=null;}SFX.crash();for(let k=0;k<24;k++)part(w.x+rnd(-6,6),GROUND-rnd(2,20),rnd(-40,40),-rnd(20,60),1,'#7a5230',1,120);gh.state='advance';}}
+          if(w.hp<=0){if(onScr(w.x))G.shake=.35;w.ruin=w.level;w.level=0;w.hp=0;if(w.repairJob){const ji=jobs.indexOf(w.repairJob);if(ji>=0)jobs.splice(ji,1);w.repairJob=null;}SFX.crash();for(let k=0;k<24;k++)part(w.x+rnd(-6,6),GROUND-rnd(2,20),rnd(-40,40),-rnd(20,60),1,'#7a5230',1,120);gh.state='advance';}}
         else if(t.kind==='unit'){const p=t.ref;p.hp-=gh.type==='captain'?2:1;SFX.clash();p.flash=.15;if(p.hp<=0){p.role='castaway';p.home=clamp(p.x,-EDGE+60,EDGE-60);p.scared=1.5;p.dir=-gh.side;p.tx=null;gh.state='advance';SFX.hurt();uiDirty=true;}}
         else{ship.hp-=gh.dmg;if(onScr(SHIP_X))SFX.hit();if(ship.hp<=0){ship.stage--;ship.hp=6+ship.stage*3;SFX.crash();gh.state='advance';gh.shipAtk=false;}}
       }}
@@ -726,8 +764,8 @@ function updateGhosts(dt,burnTime){
     if(gh.x*gh.side<-160){gh.state='flee';continue;}
     if(gh.alpha<.6)continue;
     if(G.state==='play'&&player.inv<=0&&Math.abs(gh.x-player.x)<gh.rad){
-      if(G.inv.c>0){const lose=Math.min(G.inv.c,4);G.inv.c-=lose;gh.carry='coin';for(let k=1;k<lose;k++)addCoin(player.x,GROUND-10,rnd(-60,60),rnd(-120,-70),'refund',.6);player.inv=2;gh.state='flee';SFX.hurt();G.msg={text:'Yer gold! Run for the walls!',t:1.5};}
-      else{player.hat=false;gh.carry='hat';gh.state='flee';G.state='dying';G.endTimer=2.8;SFX.hurt();banner('Yer hat!',2.5,'','#ff9a7a');}
+      if(G.inv.c>0){const lose=Math.min(G.inv.c,4);G.inv.c-=lose;gh.carry='coin';for(let k=1;k<lose;k++)addCoin(player.x,GROUND-10,rnd(-60,60),rnd(-120,-70),'refund',.6);player.inv=2;gh.state='flee';SFX.hurt();floatT(player.x,GROUND-30,'Yer gold! Run for the walls!','#ffb3a8');G.shake=.25;}
+      else{player.hat=false;gh.carry='hat';gh.state='flee';G.state='dying';G.endTimer=2.8;G.shake=.5;SFX.hurt();banner('Yer hat!',2.5,'','#ff9a7a');}
       uiDirty=true;continue;}
     for(const p of people){if(p.role==='castaway'||p.role==='swash')continue;if(Math.abs(p.x-gh.x)<gh.rad){
       gh.carry=p.role==='recruit'?'coin':'tool';gh.state='flee';p.job=null;p.spot=null;
@@ -800,7 +838,7 @@ function spriteFor(lookKey,skin,frame,pose,dir,extra=''){
     default:P(-2,-17,5,1,L.hair);P(-3,-16,1,2,L.hair);
   }
   const sleeve=L.coat||L.shirt;
-  switch(extra.includes('lantern')?'lantern':L.tool){
+  switch(extra.includes('slash')?'cutlass':extra.includes('lantern')?'lantern':L.tool){
     case 'musket':P(-1,-8,3,1,wood);P(2,-9,8,1,wood);P(9,-10,2,2,'#44444c');P(2,-9,1,2,sk);break;
     case 'cutlass':if(pose){P(2,-10,2,1,sleeve);P(3,-9,2,1,gold);P(5,-9,7,1,steel);P(5,-8,1,1,gold);}else{P(2,-10,1,3,sleeve);P(2,-7,2,1,gold);P(4,-8,1,1,steel);P(5,-9,1,1,steel);P(6,-10,1,1,steel);P(7,-11,1,1,steel);P(8,-12,1,1,steel);}break;
     case 'hammer':if(pose){P(2,-12,1,3,sleeve);P(3,-16,1,6,wood);P(2,-18,4,2,'#8a8f98');}else{P(2,-10,1,3,sleeve);P(3,-8,5,1,wood);P(7,-10,2,4,'#8a8f98');}P(3,-8+(pose?-1:0),1,1,sk);break;
@@ -821,6 +859,8 @@ function drawUnit(lookKey,x,dir,moving,anim,skin,pose,extra){const fr=moving?Mat
 
 // ===================== world drawing =====================
 function R(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h);}
+function glowSpr(col){const c=mk(64,64),x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,`rgba(${col},1)`);gr.addColorStop(1,`rgba(${col},0)`);x.fillStyle=gr;x.fillRect(0,0,64,64);return c;}
+const LSPR=glowSpr('0,0,0'), WSPR=glowSpr('255,150,60'), GSPR=glowSpr('90,255,180');
 const skyC=mk(480,200),skx=skyC.getContext('2d');let skyTod=-99;
 function buildSky(){
   if(skyC.width!==W)skyC.width=W;
@@ -1056,7 +1096,7 @@ function drawGhost(gh){
   const sx=wx(gh.x);const bob=Math.sin(G.time*3+gh.bob)*2;const a=Math.max(0,gh.alpha)*(gh.flash>0?1:.88);const sc=gh.sc;const dir=gh.state==='flee'?gh.side:-gh.side;
   const by=Math.round(GROUND-3+bob-(gh.type==='wisp'?6:0)-(gh.burn?(1-gh.alpha)*16:0));
   const r=gh.type==='wisp'?9:gh.type==='ghoul'?15:28;
-  g.globalCompositeOperation='lighter';const gr=g.createRadialGradient(sx,by-r*.6,0,sx,by-r*.6,r);gr.addColorStop(0,`rgba(90,255,180,${.34*a})`);gr.addColorStop(1,'rgba(90,255,180,0)');g.fillStyle=gr;g.fillRect(sx-r,by-r*1.6,r*2,r*2);g.globalCompositeOperation='source-over';
+  g.globalCompositeOperation='lighter';g.globalAlpha=.34*a;g.drawImage(GSPR,sx-r,by-r*1.6,r*2,r*2);g.globalAlpha=1;g.globalCompositeOperation='source-over';
   const cols={b:gh.flash>0?`rgba(255,255,255,${a})`:`rgba(178,255,222,${a})`,d:`rgba(70,170,140,${a})`,e:gh.type==='captain'?`rgba(255,70,70,${a})`:`rgba(8,30,28,${a})`,h:`rgba(26,60,54,${a*.95})`,y:`rgba(200,255,120,${a})`};
   const tpl=gh.type==='wisp'?WISP:gh.type==='ghoul'?GHOUL:CAPT;const hg=tpl.length,wd=tpl[0].length;
   for(let r2=0;r2<hg;r2++){const row=tpl[r2];const ox=r2>=hg-3?Math.round(Math.sin(G.time*7+r2+gh.bob)):0;
@@ -1069,23 +1109,26 @@ function drawGhost(gh){
   if(gh.carry==='tool')R(sx-3,top,7,1,'#cfd6dc');
 }
 function drawGround(dk){
-  for(let x=0;x<W;x++){const wx0=Math.floor(x+G.camX-W/2);const h=hash(wx0*.37);
-    R(x,GROUND,1,WATER-GROUND,mix(h>.5?'#dcc28a':'#d0b47c','#35344c',dk));
-    if(h>.93)R(x,GROUND+1+Math.floor(h*100)%7,1,1,mix('#a38a5a','#262538',dk));
-    if(h<.012){R(x,GROUND+3,2,1,mix('#f7efe4','#55536e',dk));R(x,GROUND+2,1,1,mix('#f0b8a8','#55536e',dk));}
-    else if(h>.996){R(x,GROUND+1,3,2,mix('#8a8f98','#3a3a50',dk));}
-    if(Math.abs(wx0)<170&&h>.9)R(x,GROUND-1,1,1,mix('#6d9a52','#22323a',dk));
-    if(h>.975&&h<.985){R(x,WATER-3,1,3,mix('#3f7a4a','#1a2a30',dk));R(x+1,WATER-2,1,2,mix('#2f6a3a','#1a2a30',dk));}}
+  const cA=mix('#dcc28a','#35344c',dk),cB=mix('#d0b47c','#35344c',dk),cP=mix('#a38a5a','#262538',dk),cS1=mix('#f7efe4','#55536e',dk),cS2=mix('#f0b8a8','#55536e',dk),cR=mix('#8a8f98','#3a3a50',dk),cG=mix('#6d9a52','#22323a',dk),cW1=mix('#3f7a4a','#1a2a30',dk),cW2=mix('#2f6a3a','#1a2a30',dk);
+  R(0,GROUND,W,WATER-GROUND,cB);
+  for(let x=0;x<W;x++){const wx0=Math.floor(x+G.camR-W/2);const h=hash(wx0*.37);
+    if(h>.5)R(x,GROUND,1,WATER-GROUND,cA);
+    if(h>.93)R(x,GROUND+1+Math.floor(h*100)%7,1,1,cP);
+    if(h<.012){R(x,GROUND+3,2,1,cS1);R(x,GROUND+2,1,1,cS2);}
+    else if(h>.996){R(x,GROUND+1,3,2,cR);}
+    if(Math.abs(wx0)<170&&h>.9)R(x,GROUND-1,1,1,cG);
+    if(h>.975&&h<.985){R(x,WATER-3,1,3,cW1);R(x+1,WATER-2,1,2,cW2);}}
   R(0,GROUND,W,1,mix('#f0dcaa','#474760',dk));R(0,WATER-1,W,1,mix('#a88d5c','#22223a',dk));
 }
 function drawFog(dk){
   if(dk<.15||!G.cursed)return;
-  for(let l=0;l<3;l++){for(let x=0;x<W;x+=2){const wx0=x+G.camX-W/2;const dens=.35+.65*clamp((Math.abs(wx0)-500)/600,0,1);const v=Math.sin(wx0*.02+G.time*(.4+l*.2)+l*2)+Math.sin(wx0*.05-G.time*.7+l);if(v<.2)continue;
+  for(let l=0;l<3;l++){for(let x=0;x<W;x+=2){const wx0=x+G.camR-W/2;const dens=.35+.65*clamp((Math.abs(wx0)-500)/600,0,1);const v=Math.sin(wx0*.02+G.time*(.4+l*.2)+l*2)+Math.sin(wx0*.05-G.time*.7+l);if(v<.2)continue;
     g.globalAlpha=dk*.11*dens*(v-.2);g.fillStyle=l===1?'#a8ffd8':'#7dffc4';g.fillRect(x,GROUND-5-l*5+Math.round(Math.sin(wx0*.03+l)*2),2,3);}}
   g.globalAlpha=1;
 }
 
 function render(){
+  G.camR=Math.floor(G.camX);camFr=G.camX-G.camR;
   const dk=darkness();const lights=[];G.celest=null;
   drawSky(dk);drawHeadlands(dk);drawSea(dk);drawSerpent(dk);drawShip(lights,dk);drawBackPalms(dk);
   for(const s of [-1,1]){drawPortal(s,dk,lights);drawCastCamp(s,lights);}
@@ -1106,14 +1149,17 @@ function render(){
     if(p.role==='swash'&&p.flash>0)R(sx-1,GROUND-20,3,1,'#ff6a5a');
     if(p.role==='swash'){const mh=G.up.ruby?5:3;for(let i=0;i<mh;i++)R(sx-mh+i*2,GROUND-29,1,1,i<p.hp?'#e0245e':'#3a2020');}}
   drawTut();
-  if(!player.hidden&&(player.inv<=0||Math.floor(G.time*12)%2))drawUnit('captain',player.x,player.dir,player.moving,player.anim,0,0,(player.hat?'':'nohat')+(dk>.25?'lantern':'')+(G.goldHat?'gold':''));
+  if(!player.hidden&&(player.inv<=0||Math.floor(G.time*12)%2))drawUnit('captain',player.x,player.dir,player.moving,player.anim,0,player.slash>0?1:0,(player.hat?'':'nohat')+(player.slash>0?'slash':dk>.25?'lantern':'')+(G.goldHat?'gold':''));
+  if(!player.hidden&&player.slash>0){const sx=wx(player.x),d=player.dir,f=1-player.slash/.28;g.globalCompositeOperation='lighter';const n=Math.ceil(11*Math.min(1,f*2.4));
+    for(let i=0;i<n;i++){const a=-1.25+i*.25;g.globalAlpha=(1-f)*(.35+.65*i/11);R(Math.round(sx+d*(4+Math.cos(a)*15)),Math.round(GROUND-10+Math.sin(a)*12),2,1,'#fff6d0');}
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';}
   if(!player.hidden&&dk>.25)lights.push({x:wx(player.x)+player.dir*4,y:GROUND-6,r:48});
   for(const c of coins)if(onScr(c.x))drawCoinAt(wx(c.x),Math.round(c.y)-1,!c.ground);
   drawGround(dk);
   if(dk>.02){lg.globalCompositeOperation='source-over';lg.clearRect(0,0,W,H);lg.fillStyle=`rgba(6,10,34,${dk*.6})`;lg.fillRect(0,0,W,H);lg.globalCompositeOperation='destination-out';
-    for(const l of lights){const r=l.r*(l.flick?1+Math.sin(G.time*13+l.x)*.04:1);const gr=lg.createRadialGradient(l.x,l.y,0,l.x,l.y,r);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=gr;lg.fillRect(l.x-r,l.y-r,r*2,r*2);}
+    for(const l of lights){const r=l.r*(l.flick?1+Math.sin(G.time*13+l.x)*.04:1);lg.drawImage(LSPR,l.x-r,l.y-r,r*2,r*2);}
     g.drawImage(lightC,0,0);
-    g.globalCompositeOperation='lighter';for(const l of lights){if(!l.flick)continue;const gr=g.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r*.6);gr.addColorStop(0,`rgba(255,150,60,${.2*dk})`);gr.addColorStop(1,'rgba(255,150,60,0)');g.fillStyle=gr;g.fillRect(l.x-l.r,l.y-l.r,l.r*2,l.r*2);}g.globalCompositeOperation='source-over';}
+    g.globalCompositeOperation='lighter';g.globalAlpha=.2*dk;for(const l of lights){if(!l.flick)continue;const r=l.r*.6;g.drawImage(WSPR,l.x-r,l.y-r,r*2,r*2);}g.globalAlpha=1;g.globalCompositeOperation='source-over';}
   drawFog(dk);
   for(const gh of ghosts)if(onScr(gh.x,40))drawGhost(gh);
   drawGus(lights);
@@ -1134,7 +1180,8 @@ function render(){
   // pops
   for(const p of pops){if(!onScr(p.x))continue;g.globalAlpha=Math.min(1,p.t*1.6);mini(p.k,wx(p.x)-1,Math.round(p.y));}g.globalAlpha=1;
   // pay slots
-  if(G.state==='play'){const near=nearestPayable();if(near&&near.cost)drawCost(near,pay.id===near.id?pay.paid:0,pay.rej>0&&pay.id===near.id);}
+  if(G.state==='play'){const near=nearP();if(near&&near.cost)drawCost(near,pay.id===near.id?pay.paid:0,pay.rej>0&&pay.id===near.id);}
+  for(const f of flies){const t=f.t,x=f.x+(f.tx-f.x)*t,y=f.y+(f.ty-f.y)*t-Math.sin(t*Math.PI)*14;if(onScr(x))drawCoinAt(wx(x),Math.round(y),true);}
 }
 
 function mini(k,x,y){
@@ -1144,15 +1191,18 @@ function mini(k,x,y){
   if(k==='lore'){R(x,y,3,3,'#efe0b8');R(x,y+1,3,1,'#7a5a3a');return;}
   const gm=GEMS[k];if(gm){R(x+1,y,1,1,gm.l);R(x,y+1,3,1,gm.c);R(x+1,y+2,1,1,gm.d);}
 }
+function slotRing(x,y,col){R(x+1,y,3,1,col);R(x+1,y+4,3,1,col);R(x,y+1,1,3,col);R(x+4,y+1,1,3,col);}
+function bigCoin(x,y){R(x+1,y,3,5,'#f5c542');R(x,y+1,5,3,'#f5c542');R(x+1,y+1,1,1,'#fff1a8');R(x+3,y+3,1,1,'#b8860b');R(x+2,y+4,2,1,'#b8860b');}
 function drawCost(n,paid,rej){
-  const cx=wx(n.x);const c=n.cost.c||0;const blink=rej&&Math.floor(G.time*10)%2;
-  const rows=Math.ceil(c/8);
-  for(let i=0;i<c;i++){const row=Math.floor(i/8),col=i%8;const inRow=Math.min(8,c-row*8);const x=cx-Math.floor((inRow*5-1)/2)+col*5;const y=n.top+row*5;
-    if(i<paid){if(blink)R(x,y,3,3,'#ff6a5a');else drawCoinAt(x+1,y,false);}
-    else{g.fillStyle='rgba(255,240,200,.85)';g.fillRect(x,y,3,1);g.fillRect(x,y+2,3,1);g.fillRect(x,y+1,1,1);g.fillRect(x+2,y+1,1,1);}}
-  let y=n.top-5;
+  const cx=wx(n.x);const c=n.cost.c||0;const blink=rej&&Math.floor(G.time*10)%2;const per=8,sp=7;
+  const pulse=.75+.25*Math.sin(G.time*5);
+  for(let i=0;i<c;i++){const row=Math.floor(i/per),col=i%per;const inRow=Math.min(per,c-row*per);const x=cx-Math.floor((inRow*sp-2)/2)+col*sp;const y=n.top-2+row*sp;
+    slotRing(x+1,y+1,'rgba(20,10,8,.6)');
+    if(i<paid){if(blink){R(x+1,y,3,5,'#ff6a5a');R(x,y+1,5,3,'#ff6a5a');}else bigCoin(x,y);}
+    else{g.globalAlpha=i===paid?pulse:.85;slotRing(x,y,'#fff0c8');g.globalAlpha=1;}}
+  let y=n.top-8;
   const units=[];for(const k in n.cost){if(k==='c')continue;const have=G.inv[k]||0;for(let i=0;i<n.cost[k];i++)units.push({k,ok:i<have});}
-  for(let r0=0;r0<units.length;r0+=10){const seg=units.slice(r0,r0+10);const x0=cx-Math.floor((seg.length*4-1)/2);seg.forEach((u,i)=>{if(!u.ok){g.globalAlpha=.7;R(x0+i*4-1,y-1,5,5,'rgba(10,8,14,.55)');}g.globalAlpha=u.ok?(blink?.4:1):.55;mini(u.k,x0+i*4,y);});y-=4;}
+  for(let r0=0;r0<units.length;r0+=10){const seg=units.slice(r0,r0+10);const x0=cx-Math.floor((seg.length*5-1)/2);seg.forEach((u,i)=>{if(!u.ok){g.globalAlpha=.7;R(x0+i*5-1,y-1,5,5,'rgba(10,8,14,.55)');}g.globalAlpha=u.ok?(blink?.4:1):.55;mini(u.k,x0+i*5,y);});y-=5;}
   g.globalAlpha=1;
   if(n.get){y-=1;R(cx-1,y+1,3,1,'rgba(255,240,200,.6)');R(cx,y,1,1,'rgba(255,240,200,.6)');y-=5;const gu=[];for(const k in n.get){const cnt=k==='lore'?1:n.get[k];for(let i=0;i<cnt;i++)gu.push(k);}
     const x0=cx-Math.floor((gu.length*4-1)/2);gu.forEach((k,i)=>mini(k,x0+i*4,y+Math.round(Math.sin(G.time*3+i)*.6)));if(Math.sin(G.time*4)>.6)R(x0+gu.length*4,y-1,1,1,'#fff');}
@@ -1161,22 +1211,35 @@ function drawCost(n,paid,rej){
 function txt(s,x,y,size,col,align='center',font="'VT323',monospace"){S.font=`${size}px ${font}`;S.textAlign=align;S.textBaseline='middle';S.fillStyle='rgba(0,0,0,.7)';S.fillText(s,x+Math.max(1,size/14),y+Math.max(1,size/14));S.fillStyle=col;S.fillText(s,x,y);}
 function overlay(){
   const fs=clamp(cv.height/dpr/18,15,24)*dpr;
-  const sx=x=>wx(x)*scale+offX, sy=y=>(y-VT)*scale+offY;
+  const sx=x=>(wx(x)-camFr)*scale+offX, sy=y=>(y-VT)*scale+offY;
   for(const f of floaters){const a=Math.min(1,f.t*1.5);S.globalAlpha=a;txt(f.text,sx(f.x),sy(f.y)-(1.6-f.t)*14*dpr,fs*.95,f.col);}
   S.globalAlpha=1;
   if(G.state==='play'||G.state==='dying')drawPurse(fs);
+  if(G.state==='play'&&!player.hidden)drawMeters(sx,sy);
   if(G.state==='play'&&!G.paused){const a=.55+.25*Math.sin(G.time*3);S.globalAlpha=a;
     if(G.hint===0&&G.tod<70)txt(touch?'◀   ▶':'A   D',sx(player.x),sy(GROUND-30),fs*1.1,'#fff3c8');
-    else if(G.hint===1&&!touch){const n=nearestPayable();if(n)txt('S',sx(player.x),sy(GROUND-30),fs*1.1,'#fff3c8');}
+    else if(G.hint===1&&!touch){const n=nearP();if(n)txt('S',sx(player.x),sy(GROUND-30),fs*1.1,'#fff3c8');}
     S.globalAlpha=1;}
   if(G.banner&&G.banner.t>0&&G.state!=='title'){const a=clamp(Math.min(G.banner.t*1.2,(4-G.banner.t)*3+.2),0,1);S.globalAlpha=a;txt(G.banner.text,cv.width/2,cv.height*.34,fs*2.6,G.banner.col||'#f5c542','center',"'Pirata One',serif");if(G.banner.sub)txt(G.banner.sub,cv.width/2,cv.height*.34+fs*1.9,fs*1.05,'#eadcbc');S.globalAlpha=1;}
 }
 
 const ICV={};
 function tplC(name,tpl,pal){if(ICV[name])return ICV[name];const h=tpl.length,w=tpl[0].length,c=mk(w,h),x=c.getContext('2d');for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const ch=tpl[yy][xx];if(ch!=='.'&&pal[ch]){x.fillStyle=pal[ch];x.fillRect(xx,yy,1,1);}}return ICV[name]=c;}
+function drawMeters(sx,sy){
+  const px=sx(player.x),u=scale;
+  if(player.sta<1){const w=u*18,h=Math.max(3*dpr,u*1.3),y=sy(GROUND+4);S.globalAlpha=clamp((1-player.sta)*6,0,1);
+    S.fillStyle='rgba(10,8,14,.75)';S.fillRect(px-w/2-dpr,y-dpr,w+2*dpr,h+2*dpr);
+    S.fillStyle=player.winded?(Math.floor(G.time*6)%2?'#ff7a6a':'#a33'):'#ffd36b';S.fillRect(px-w/2,y,w*player.sta,h);S.globalAlpha=1;}
+  const foe=ghosts.some(gh=>!gh.burn&&Math.abs(gh.x-player.x)<100);
+  if(player.atkCD>0||foe){const cx=px+player.dir*u*11,cy=sy(GROUND-22),r=Math.max(5*dpr,u*2.4),f=1-Math.max(0,player.atkCD)/ATK_CD;
+    S.globalAlpha=.9;S.lineWidth=Math.max(2*dpr,u*.8);S.strokeStyle='rgba(10,8,14,.7)';S.beginPath();S.arc(cx,cy,r,0,7);S.stroke();
+    S.strokeStyle=f>=1?'#fff6d0':'#c9a46a';S.beginPath();S.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+f*Math.PI*2);S.stroke();
+    if(f>=1){S.globalAlpha=.6+.4*Math.sin(G.time*8);S.fillStyle='#fff6d0';S.beginPath();S.arc(cx,cy,r*.4,0,7);S.fill();}
+    S.globalAlpha=1;}
+}
 function drawPurse(fs){
   const crew=crewList().length,food=G.inv.r+G.inv.f,hungry=crew>food;
-  const n=G.state==='play'?nearestPayable():null;
+  const n=G.state==='play'?nearP():null;
   if((n&&!n.drop)||input.drop||(hungry&&G.tod>58&&G.tod<84))G.hudT=Math.max(G.hudT,.6);
   const sig=GEMK.map(k=>G.inv[k]).join()+G.inv.c+','+G.inv.r+','+G.inv.f;if(sig!==G.invSig){if(G.invSig)G.hudT=Math.max(G.hudT,2.5);G.invSig=sig;}
   const a=clamp(G.hudT*2,0,1);if(a<=0)return;S.globalAlpha=a;S.imageSmoothingEnabled=false;
@@ -1198,25 +1261,25 @@ const $=id=>document.getElementById(id);
 const hudEl=$('hud');
 let uiDirty=true;
 function hudOn(on){hudEl.classList.toggle('on',on);$('lc').classList.toggle('on',on&&touch);$('rc').classList.toggle('on',on&&touch);}
-function updateUI(){$('coinBtn').classList.toggle('hint',G.state==='play'&&G.hint===1&&!!nearestPayable());}
+function updateUI(){$('coinBtn').classList.toggle('hint',G.state==='play'&&G.hint===1&&!!nearP());}
 
 // ===================== captain's log =====================
 function logHTML(){
   const inGame=G&&G.state==='play';
   return `<div class="logh"><h3>${inGame?'Day '+roman(G.day):"Captain's Log"}</h3><button class="resume" id="resumeBtn">${inGame?'Back to the cove':'Close'}</button></div>
   <div class="lrow"><button data-lg="mute">${muted?'Sound: off':'Sound: on'}</button><button data-lg="fs">Fullscreen</button></div>
-  <div class="ctrl">${touch?'◀ ▶ to walk · gold button to pay':'A/D or ←/→ to walk · S, ↓ or Space to pay'}</div>${loreHTML()}`;
+  <div class="ctrl">${touch?'◀ ▶ walk · hold » (or double-tap a direction) to run · gold button to pay':'A/D or ←/→ walk · hold Shift (or double-tap) to run · S, ↓ or Space to pay'}<br>Stand still facing a ghost and yer cutlass swings by itself every 5 seconds, through a wall if ye stand close behind it. Running tires ye out.</div>${loreHTML()}`;
 }
 function openLog(){$('logC').innerHTML=logHTML();$('logC').querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>{if(b.dataset.lg==='mute'){$('muteBtn').click();b.textContent=muted?'Sound: off':'Sound: on';}else $('fsBtn').click();});$('log').classList.add('on');$('resumeBtn').onclick=closeLog;$('resumeBtn').focus();}
 function closeLog(){$('log').classList.remove('on');if(G&&G.state==='play')G.paused=false;}
-function togglePause(){if(!G||G.state!=='play'||storyOpen){return;}if($('log').classList.contains('on'))closeLog();else{G.paused=true;openLog();input.left=input.right=input.drop=false;}}
+function togglePause(){if(!G||G.state!=='play'||storyOpen){return;}if($('log').classList.contains('on'))closeLog();else{G.paused=true;openLog();clearInput();}}
 $('logBtn').addEventListener('click',()=>{initAudio();togglePause();});
 
 // ===================== story, lore & secrets =====================
 const GUS_X=22, WISH_X=-1010;
-const GUS_LINES=['Stir clockwise, Captain. Trust me.','Wynn always did like showing folk around.','Tobias was always the clever one.',"A hundred years and nobody's tasted my stew.","Feed 'em well. That's the whole secret.",'The Bell is down in the west wreck. Mind the cold.','Kit used to steal biscuits. I let him.'];
+const GUS_LINES=['Stir clockwise, Captain. Trust me.','The Bell is in the west wreck. Ring it by day. It sleeps at night, same as you.','Wynn told Vane not to bargain. Got put ashore for it.','Hale was a gentle soul. The toll makes him cruel.',"A hundred years and nobody's tasted my stew.","Feed 'em well. That's the whole secret.",'We never wanted the gold. We just have to fetch it.','Kit used to steal biscuits. I let him.'];
 const PARROT_X=()=>tav.level>=4?-22:14;
-function parrotLines(){const l=['Squawk! Feed the crew!','Pretty bird! Rich bird!','Squawk! Mind the green ones!','Doubloons! Doubloons!',"Squawk! Who's a good captain?",'Squawk! Rations! Rations!'];
+function parrotLines(){const l=['Squawk! Feed the crew!','Pretty bird! Rich bird!','Squawk! Pay the toll! Pay the toll!','Doubloons! Doubloons!',"Squawk! Who's a good captain?",'Squawk! Rations! Rations!','Squawk! Stand still! Stab stab!'];
   if(G.cursed&&tav.level>=3&&!G.seen.gus)l.push("Squawk! Someone's in the kitchen!");if(G.lore.includes(6)&&G.cursed)l.push('Ring the bell! Ring the bell!');if(!G.cursed)l.push('Squawk! Peace and quiet!');return l;}
 const EGGS={bones:'Wynn the lookout',konami:'The Golden Hat',wish:'The Wishing Rock',duck:'Quack',hum:'A shanty for nobody',edge:'No way out',gary:'Gary',arr:'Arrr!',serpent:'Something on the horizon',thirteen:'Lucky thirteen'};
 function egg(id,msg){if(!G||G.eggs[id])return;G.eggs[id]=1;toast(`★ ${msg}`,'y');SFX.gem();uiDirty=true;}
@@ -1226,7 +1289,7 @@ function secretKeys(code){keyBuf.push(code);if(keyBuf.length>10)keyBuf.shift();c
   if(s.endsWith('KeyA,KeyR,KeyR')){floatT(player.x,GROUND-30,'Arrr!','#ffe9a8');if(tav.level>=2)setTimeout(()=>{if(G)floatT(PARROT_X(),GROUND-50,'Squawk! Arrr!','#ffb3a8');},600);egg('arr','Arrr! The parrot agrees.');}}
 function goldHat(){if(G.goldHat&&G.eggs.konami)return;G.goldHat=true;SPR.clear();egg('konami','The Golden Hat of Making Do. Purely decorative.');floatT(player.x,GROUND-34,'Ooh, shiny.','#f5c542');}
 let parrotTaps=[];
-cv.addEventListener('pointerdown',e=>{if(!G||G.state!=='play'||tav.level<2)return;const wxp=(e.clientX*dpr-offX)/scale+G.camX-W/2,wyp=(e.clientY*dpr-offY)/scale+VT;const py=tav.level>=4?GROUND-18:GROUND-38;
+cv.addEventListener('pointerdown',e=>{if(!G||G.state!=='play'||tav.level<2)return;const wxp=(e.clientX*dpr-offX)/scale+camFr+G.camR-W/2,wyp=(e.clientY*dpr-offY)/scale+VT;const py=tav.level>=4?GROUND-18:GROUND-38;
   if(Math.abs(wxp-PARROT_X())<9&&Math.abs(wyp-(py-4))<10){const t=performance.now();parrotTaps=parrotTaps.filter(x=>t-x<3000);parrotTaps.push(t);floatT(PARROT_X(),GROUND-50,'Squawk!','#ffb3a8');if(parrotTaps.length>=5){parrotTaps=[];goldHat();}}});
 function wish(){egg('wish','The Wishing Rock takes doubloons. Sometimes it gives back.');const r=Math.random();
   if(r<.08){const k=['amethyst','ruby','sapphire','emerald','opal'][Math.floor(Math.random()*5)];gain({[k]:1},WISH_X);floatT(WISH_X,GROUND-30,'The pool glitters!','#ffe9a8');}
@@ -1277,39 +1340,169 @@ function drawGus(lights){if(!G.cursed||tav.level<3||G.tod<82||G.tod>=124||!onScr
   g.globalAlpha=.8;drawUnit('chef',GUS_X,player.x<GUS_X?-1:1,false,0,0,Math.floor(G.time*1.2)%2,'ghost');g.globalAlpha=1;
   g.globalCompositeOperation='lighter';const sx=wx(GUS_X),gr=g.createRadialGradient(sx,GROUND-10,0,sx,GROUND-10,16);gr.addColorStop(0,'rgba(90,255,180,.25)');gr.addColorStop(1,'rgba(90,255,180,0)');g.fillStyle=gr;g.fillRect(sx-16,GROUND-26,32,32);g.globalCompositeOperation='source-over';}
 const LORE=[
- {title:"Vane's Log: the first night",text:"Fog thick as porridge. The Lantern found this cove as if she knew the way. Calm water, and a cliff with a mouth like a tavern door. The Hoard is hidden where no honest soul will dig. The men sang tonight. Let them. — S. Vane"},
- {title:"Gus's Bilge Stew",text:"One fish. One more fish if the Captain's watching. Seawater to taste (it always tastes). Stir clockwise or the ghosts get ideas. Serve it hot to a hungry crew and they'll forgive ye anything. Serve it cold and they won't. — Augustus Pell, Cook"},
- {title:"A letter never sent",text:"Dear Marta, the Captain says we are rich now, but he keeps the key round his neck and the rations shrink every week. The lads are muttering. If I don't come home, know that I meant to. Yer brother Tobias, Bosun of the Widow's Lantern. (Gus sends his love and a recipe.)"},
- {title:"Vane's Log: the lean month",text:"Rations halved again. A captain who feeds his crew keeps his crew; I know it as well as any man. But the Hoard must be guarded, and full bellies make bold men. Tobias looked at me too long today."},
- {title:"Carved into a palm",text:"WE TOOK THE KEY. VANE KEPT THE BELL. 31 OF US. NONE FORGOT."},
- {title:"Vane's Log: the last entry",text:"They have the Hoard. Then they shall keep it, forever. I have rung the Drowned Bell and sent it down with the Lantern. Every man aboard will guard that gold night after night, and hunger for more, and none of them will ever leave this cove. Neither, I suppose, shall I."},
- {title:"The bell-ringer's rhyme",text:"Rung once to bind, the Bell sleeps down below. Ring it with ghostlight, speak the names you know, and every soul it chained may stand and go."},
- {title:"The crew roster",text:"Thirty-one names in a careful hand. Tobias Pell, Bosun. Augustus Pell, Cook. Hale, First Mate. Wynn, Moreau, Okafor, Quill, Little Kit (cabin boy, aged 12)... At the bottom, smaller, in different ink: and Silas Vane, who was afraid."}
+ {title:"Vane's Log: the storm",text:"The sky went black in a breath. Under the thunder I heard a bell ringing beneath the waves, and I swore to it: every coin aboard, if it let us live. The fog parted on a cove. God help me, I meant it when I said it. S. Vane"},
+ {title:"Gus's Bilge Stew",text:"One fish. Another if the Captain's watching. Stir clockwise or the fog gets ideas. Serve it hot, and a crew will follow ye anywhere. Gus Pell, Cook"},
+ {title:"A letter never sent",text:"Dear Marta, the Captain has buried the gold and says the sea can wait. Every night the fog creeps closer to camp, and the men who walk into it come back cold. If I don't come home, know I meant to. Tobias, Bosun"},
+ {title:"Vane's Log: the lean month",text:"The men say pay it. Pay a bell? Thirty years at sea for that gold. Hale walked into the fog last night and came back without a heartbeat, asking me for coin. Rations halved."},
+ {title:"Carved into a palm",text:"VANE OWES. WE PAY. 31 OF US. NONE FORGOT."},
+ {title:"Vane's Log: the last entry",text:"They come every night now, my own crew, hands out for coin they cannot help but collect. I buried it under the cook-fire, where the dead won't go. Let the sea wait forever. I shall wait with it."},
+ {title:"The bell-ringer's rhyme",text:"A debt sworn at the Bell is settled at the Bell. Strike it with ghostlight, the sea's own coin, read out the names it holds, and every soul it bound may go."},
+ {title:"The crew roster",text:"Thirty-one names. Tobias Pell. Augustus Pell. Hale. Wynn (put ashore). Little Kit, cabin boy, aged 12... and at the bottom, in different ink: Silas Vane, who would not pay."}
 ];
 const STORY={
  intro:[
-  {port:'captain',who:'The Captain',title:'Wrecked',body:"<p>The storm came out of a clear sky, as if the sea had made up its mind. One moment the <i>Saltwind</i> was running north with Silas Vane's old map pinned to the chart table. The next, she was on the rocks of a cove that isn't on any map but his.</p>"},
-  {port:'captain',who:'The Captain',title:"Vane's Cove",body:"<p>Every sailor knows the tale. A hundred years ago Captain Silas Vane sailed in here with the richest hoard on the coast, and neither he nor his ship, the <i>Widow's Lantern</i>, ever sailed out.</p><p>Ye came looking for his gold. The cove, it seems, came looking for you.</p>"},
-  {port:'captain',who:'The Captain',title:"What's left",body:"<p>One chest of doubloons. A cave in the cliff that would make a fine tavern. Castaways on the beach who look like they've been here a long while. And two black wrecks at either end of the cove, glowing faintly green.</p><p><b>Get the Saltwind seaworthy and get out. And if ye can, find out what happened here.</b> Old log pages wash up in bottles, hide in chests and turn up in nets.</p><p>Something is waiting by the cave. It waves.</p>"}],
- watcher:{port:'ghost',who:'The Captain',title:'Something watching',body:"<p>As the sun goes down, a single pale shape drifts out of one of the old wrecks. It comes most of the way along the beach, stops, and simply looks at ye for a long while.</p><p>Then it turns and drifts back into the dark. Tomorrow, ye suspect, it will bring friends. Best get some walls up.</p>"},
- firstnight:{port:'captain',who:'The Captain',title:'Lights in the wrecks',body:"<p>The green glow brightens as the sun goes down. Shapes are climbing out of the old hulls: pale, hollow-eyed, wearing the rags of sailors. They want gold, and they want it badly.</p><p>Stay near the light. Keep yer purse full. Let the walls and the crew do the fighting.</p>"},
- dawn2:{port:'captain',who:'The Captain',title:'Morning',body:"<p>The dead melt like mist in the sunrise. One of them, fading, looked straight at ye and whispered a single word: <i>hungry</i>.</p><p>Strange thing for a ghost to say. Yer own crew will be hungry too. Keep the stew pot full.</p>"},
- tav1:{port:'captain',who:'The Captain',title:'A roof at last',body:"<p>Planks from the <i>Saltwind</i>'s broken rail, nails from her hold. It isn't much, but there's a door, and a door means a home. The castaways have started drifting closer to the firelight.</p>"},
- tav2:{port:'parrot',who:'Squawks',title:'The Rusty Anchor',body:"<p>Ye hang a sign with a mug on it, and a scarlet parrot lands on it at once, as if it had been waiting a century for a perch.</p><p>That night the castaways come in out of the dark and talk. The western wreck is the <i>Widow's Lantern</i>, Vane's own ship. When the moon turns green, they say, ye can hear a bell ringing under the water.</p>"},
- tav3:{port:'captain',who:'The Captain',title:'The Grand Tavern',body:"<p>Two floors, lamplight in every window, purple bunting strung from the trader's amethyst. And after dark ye could swear someone is moving about behind the bar who isn't on yer payroll.</p>"},
- tav4:{port:'captain',who:'The Captain',title:'The Fortress Tavern',body:"<p>Stone walls, cannon at the door, a ruby banner on the cliff. Ships passing the cove at night will see yer lights now, and wonder who runs the finest tavern on a haunted coast.</p>"},
- trader1:{port:'mags',who:'Mags the Trader',title:'A visitor',body:"<p>'Don't look so surprised, Captain. I come through every other day on the slack tide, and I always leave before dark. <i>Always.</i>'</p><p>She taps a waterlogged page pinned to her stall. 'Pulled this out of Vane's wreck. Three doubloons and it's yours. Curious folk live longer round here. Or shorter. One of the two.'</p>"},
- firstgem:{port:'captain',who:'The Captain',title:'Something shiny',body:"<p>Gems wash up in this cove the way driftwood does anywhere else. The trader will want them, and so will yer builders. There's a lot ye can do with a few good stones.</p>"},
- fleet:{port:'ghost',who:'Mister Hale, First Mate',title:'The Ghost Fleet',body:"<p>Tonight the sea itself glows. A huge shape wades up out of the <i>Widow's Lantern</i>, a drowned officer's coat hanging off its bones. Its voice rolls in like surf:</p><p><b>'THE GOLD IS OURS. WE TOOK IT. WE KEEP IT. NONE LEAVE.'</b></p>"},
- ship2:{port:'captain',who:'The Captain',title:'Masts again',body:"<p>With her masts up, the <i>Saltwind</i> looks like a ship again. At night the ghosts stare at her longer than they stare at the gold. Some of them, ye'd almost say, look homesick.</p>"},
- gus:{port:'gus',who:'Old Gus',title:'A friendly ghost',body:"<p>A ghost in an apron is wiping yer bar with a rag that isn't there. 'Evenin', Captain. Augustus Pell, cook of the <i>Widow's Lantern</i>. Retired. Deceased. Lovely kitchen ye've got.'</p><p>He doesn't attack. He just looks tired. 'Vane kept the crew roster in my galley. I've kept it since. Here. Somebody ought to remember their names.'</p>"},
- rhyme:{port:'captain',who:'The Captain',title:'The Drowned Bell',body:"<p>So that's the curse: a bell, rung once and sunk with the <i>Widow's Lantern</i> at the west end of the cove. Ghostlight must mean opal. But the names... ye'd need the crew roster. Someone in this cove must have kept it.</p>"},
- bellready:{port:'captain',who:'The Captain',title:'Ye know the names',body:"<p>The rhyme and the roster, both. Take an opal and six doubloons to the <i>Widow's Lantern</i>, the western wreck, <b>by daylight</b>. Read the thirty-one names aloud and ring the Drowned Bell.</p>"},
- bell:[{port:'ghost',who:'The Drowned Bell',title:'Thirty-one names',body:"<p>Ye read the names into the dark hull one by one, and strike the Bell with the opal. The note goes on far longer than it should.</p><p>The green light in the wrecks goes out. All along the beach, thin grey shapes stand up out of the sand, look at the sky, and walk away into the morning. The last to go is a boy of about twelve. Little Kit. He waves.</p>"},
-  {port:'gus',who:'Old Gus',title:'One last thing',body:"<p>'Thank ye, Captain. Oh, and Vane's Hoard? We buried it under the galley floor. Yer tavern's been sitting on it the whole time.' He laughs, and is gone.</p><p><b>A chest has appeared beside the tavern.</b></p>"}],
- skull:{port:'skull',who:'A skull in the sand',title:'Bones',body:"<p>Half buried beside the <i>Widow's Lantern</i> lies a skull in a faded red bandana, its jaw set in something very close to a grin.</p><p>Scratched into the brow in tiny, careful letters: <b>WYNN. LOOKOUT. HE SAID NO.</b></p><p>One of the thirty-one, then. The one who wouldn't join the mutiny, and went over the side before the Bell was ever rung. Never cursed. Never bound. Just stubbornly, endlessly helpful.</p>"},
- hoard:{port:'captain',who:'The Captain',title:"Vane's Hoard",body:"<p>Thirty doubloons and one perfect diamond the size of a gull's egg. A hundred years of misery over a box ye could carry under one arm. It'll make a fine figurehead.</p>"},
+  {art:'wreck',who:'The Captain',title:'Wrecked',body:"<p>Ye followed a dead man's map north, chasing the gold of Silas Vane. Off this cove the sky went black in a breath, and under the thunder a bell rang somewhere beneath the waves.</p><p>The <i>Saltwind</i> struck the rocks.</p>"},
+  {art:'map',who:'The Captain',title:"Vane's bargain",body:"<p>Sailors tell it like this. A hundred years ago a storm caught Vane right here, and he promised the sea <b>every coin aboard</b> if it let him live. It did. He never paid.</p><p>He was never seen again, and nor was his ship, the <i>Widow's Lantern</i>.</p>"},
+  {art:'cove',who:'The Captain',title:'Ghost Cove',body:"<p>A cave in the cliffs. A few castaways from other ships the cove has swallowed. A black wreck at each end of the beach, glowing faintly green.</p><p><b>Mend the Saltwind and get out.</b> By the cave, a skeleton is waving. It seems friendly.</p>"}],
+ watcher:{art:'watcher',who:'Night',title:'Something watching',body:"<p>A pale sailor drifts out of the wreck and holds out an empty hand, palm up. It waits. Then it drifts back.</p><p>Tomorrow it will bring its shipmates. <b>Stand still facing one and yer cutlass swings on its own, once every five breaths. Hold » or Shift to run, but running tires ye.</b></p>"},
+ firstnight:{art:'lights',who:'Night',title:'The toll-takers',body:"<p>The drowned crew of the <i>Widow's Lantern</i> climb out of the hulls, hands out for coin. Vane's debt binds them: they must take gold from anyone they reach and carry it back to the sea.</p><p>Keep behind the walls. Stand close behind one and ye can swing yer cutlass through it.</p>"},
+ dawn2:{art:'morning',who:'Dawn',title:'Morning',body:"<p>The dead melt in the sunrise. As the last one faded it whispered, almost sorry: <i>the toll</i>.</p>"},
+ tav1:{art:'shack',who:'The Captain',title:'A roof at last',body:"<p>Planks from the <i>Saltwind</i>'s rail, nails from her hold. Not much, but it has a door, and the castaways will pay for a dry seat and a drink.</p>"},
+ tav2:{art:'tavern2',who:'Squawks',title:'The Rusty Anchor',body:"<p>Ye hang a sign with a mug on it, and a scarlet parrot lands on it at once.</p><p>Over grog, the castaways talk about the bell that rings under the cove whenever a ship comes too close.</p>"},
+ tav3:{art:'tav3',who:'The Captain',title:'The Grand Tavern',body:"<p>Lamplight in every window. And after dark, someone moves behind the bar who isn't on yer payroll.</p>"},
+ tav4:{art:'tav4',who:'The Captain',title:'The Fortress Tavern',body:"<p>Stone walls, a cannon at the door, a ruby banner on the cliff. Passing ships will see yer lights now.</p>"},
+ trader1:{art:'trader',who:'Mags the Trader',title:'A visitor',body:"<p>'I know the tides here. I come every other day, and I leave before dark, <i>always</i>. I've no wish to pay anyone's toll.'</p><p>She taps a soggy page on her stall. 'From Vane's wreck. Three doubloons.'</p>"},
+ firstgem:{art:'gem',who:'The Captain',title:'Something shiny',body:"<p>Vane's cargo split open in the storm a century ago, and the tide still coughs up his gems. The trader wants them. So will yer builders, before long.</p>"},
+ fleet:{art:'fleet',who:'Mister Hale, First Mate',title:'The Ghost Fleet',body:"<p>A huge drowned officer wades out of the <i>Widow's Lantern</i>, and the whole crew follows him.</p><p><b>'THE TOLL IS OWED. NONE LEAVE.'</b></p>"},
+ ship2:{art:'masts',who:'The Captain',title:'Masts again',body:"<p>With her masts up she looks like a ship again. At night the ghosts stare at her longer than at the gold. They had a ship once.</p>"},
+ gus:{art:'gus',who:'Old Gus',title:'A friendly ghost',body:"<p>'Gus Pell, cook of the <i>Lantern</i>. Deceased. Lovely kitchen ye've got.'</p><p>He slides a folded paper across the bar. 'Our roster. The Bell knows us by name. Somebody living ought to as well.'</p>"},
+ rhyme:{art:'rhyme',who:'The Captain',title:'The Drowned Bell',body:"<p>A debt sworn at the Bell is settled at the Bell, and the Bell lies in Vane's wreck at the west end. Ghostlight must mean opal, the sea's own coin.</p><p>But the Bell will want names.</p>"},
+ bellready:{art:'bellready',who:'The Captain',title:'Ye know the names',body:"<p>Ye have the rhyme and the roster. Take an opal and six doubloons to the western wreck <b>by daylight</b>, and ring the Bell.</p>"},
+ bell:[{art:'bell',who:'The Drowned Bell',title:'Thirty-one names',body:"<p>Ye strike the Bell with the opal and read the names into the dark, one by one. Somewhere far below, something accepts the payment.</p>"},
+  {art:'kit',who:'Dawn',title:'Going home',body:"<p>The green light dies. Grey shapes rise from the sand and walk out into the morning, hands empty at last.</p><p>The last of them, a boy of twelve, turns and waves.</p>"},
+  {art:'gusbye',who:'Old Gus',title:'One last thing',body:"<p>'Vane's gold? He buried it under the cook-fire, the one place we couldn't bear to go. Ye've been building yer tavern on top of it all along.'</p><p><b>A chest waits by the tavern.</b></p>"}],
+ skull:{art:'skull',who:'A skull in the sand',title:'Bones',body:"<p>A skull in a faded red bandana, half buried by the wreck. Scratched on the brow: <b>WYNN. LOOKOUT. HE SAID NO.</b></p><p>He told Vane not to bargain with the Bell and was put ashore for it, so the debt never bound him. Not cursed, just stubbornly helpful.</p>"},
+ hoard:{art:'hoard',who:'The Captain',title:"Vane's Hoard",body:"<p>Thirty doubloons and a diamond the size of a gull's egg. A hundred years of misery, in a box ye can carry.</p>"},
 };
+const ARTC={};
+function artImg(k){if(ARTC[k]===undefined){try{ARTC[k]=drawArt(k).toDataURL();}catch(e){ARTC[k]='';}}const im=new Image();im.alt='';im.src=ARTC[k];return im;}
+function drawArt(key){
+  const c=mk(120,72),v=c.getContext('2d');
+  const F=(x,y,w,h,col)=>{v.fillStyle=col;v.fillRect(Math.round(x),Math.round(y),w,h);};
+  const grad=(a,b,y0=0,y1=72)=>{const n=10,h=(y1-y0)/n;for(let i=0;i<n;i++){v.fillStyle=rgb(lerpA(H2(a),H2(b),i/(n-1)));v.fillRect(0,Math.floor(y0+i*h),120,Math.ceil(h)+1);}};
+  const stars=(n,h=36)=>{for(let i=0;i<n;i++)F(hash(i*3.1+1)*120,hash(i*5.7+2)*h,1,1,i%5?'#cfd8ff':'#fff');};
+  const sea=(y,a,b,gl='#ffffff')=>{grad(a,b,y,72);v.globalAlpha=.35;for(let i=0;i<14;i++)F(hash(i+9)*118,y+2+hash(i+4)*(70-y),3+(i%3),1,gl);v.globalAlpha=1;};
+  const sand=(y,a='#dcc28a',b='#c4a774',t='#f0dcaa')=>{F(0,y,120,72-y,a);for(let i=0;i<40;i++)F(hash(i+50)*120,y+1+hash(i+60)*(71-y),1,1,b);F(0,y,120,1,t);};
+  const nsand=y=>sand(y,'#3b3a52','#2c2d46','#4a4a62');
+  const glow=(x,y,r,col)=>{const g2=v.createRadialGradient(x,y,0,x,y,r);g2.addColorStop(0,col);g2.addColorStop(1,'rgba(0,0,0,0)');v.fillStyle=g2;v.fillRect(x-r,y-r,r*2,r*2);};
+  const moon=(x,y,col='#eef2ff',gc='rgba(220,230,255,.35)')=>{glow(x,y,16,gc);v.fillStyle=col;v.beginPath();v.arc(x,y,5,0,7);v.fill();};
+  const spr=(look,x,y,dir=1,extra='',pose=0)=>v.drawImage(spriteFor(look,0,0,pose,dir,extra),x-12,y-25);
+  v.imageSmoothingEnabled=false;const sprS=(look,x,y,dir,extra,sc)=>v.drawImage(spriteFor(look,0,0,0,dir,extra),x-12*sc,y-25*sc,24*sc,27*sc);
+  const ghost=(x,y,tpl,sc=1,a=1,dir=-1,eyes)=>{glow(x,y-tpl.length*sc*.55,tpl.length*sc*.9,`rgba(90,255,180,${.35*a})`);const cols={b:`rgba(178,255,222,${a})`,d:`rgba(70,170,140,${a})`,e:eyes||`rgba(8,30,28,${a})`,h:`rgba(26,60,54,${a})`,y:`rgba(200,255,120,${a})`};const wd=tpl[0].length;tpl.forEach((row,r)=>{for(let k=0;k<wd;k++){const ch=row[k];if(ch==='.')continue;v.fillStyle=cols[ch];const cx=dir>0?k:wd-1-k;v.fillRect(x+(cx-(wd>>1))*sc,y-(tpl.length-r)*sc,sc,sc);}});};
+  const hull=(x,y,w,tilt,base,dark,broken)=>{for(let k=0;k<w;k++){const f=k/w;const top=y-(f<.12?(.12-f)*30:0)-(f>.88?(f-.88)*20:0)+k*tilt;const bot=y+8-Math.pow(Math.abs(f-.5)*2,3)*6+k*tilt;for(let yy=Math.round(top);yy<=bot;yy++){if(broken&&hash(k*13+yy)>.88)continue;F(x+k,yy,1,1,(yy-Math.round(top))%3===0?dark:base);}}};
+  const rocks=(x,y,w,h,col='#2a2630',hi='#3e3846')=>{for(let k=0;k<w;k++){const hh=Math.round(h*(.5+.4*Math.sin(k*.35)+hash(k)*.3));F(x+k,y-hh,1,hh,col);if(k%5===0)F(x+k,y-hh,1,2,hi);}};
+  const coin=(x,y)=>{F(x,y,3,2,'#f5c542');F(x,y,1,1,'#fff1a8');F(x+2,y+1,1,1,'#b8860b');};
+  const pile=(cx,by,w,h)=>{for(let r=0;r<h;r+=2){const ww=Math.round(w*(1-r/h));for(let k=-ww;k<ww;k+=3)coin(cx+k+(r%4?1:0),by-r);}};
+  const gemT=(x,y,k,sc)=>{const P={o:'#1a0f08',l:GEMS[k].l,c:GEMS[k].c,d:GEMS[k].d};GEMT.forEach((row,r)=>{for(let q=0;q<7;q++){const ch=row[q];if(ch!=='.'){v.fillStyle=P[ch];v.fillRect(x+q*sc,y+r*sc,sc,sc);}}});};
+  const page=(x,y,w,h,lines=true)=>{F(x+2,y+2,w,h,'rgba(0,0,0,.35)');F(x,y,w,h,'#efe0b8');F(x,y,w,1,'#fff3d6');F(x+w-1,y,1,h,'#c9b48a');if(lines)for(let yy=y+5;yy<y+h-4;yy+=4)F(x+4,yy,w-8-(hash(yy+x)*10|0),1,'#7a5a3a');};
+  const fire=(x,y)=>{glow(x,y-3,18,'rgba(255,160,60,.45)');F(x-4,y-1,9,1,'#6a6a72');F(x-2,y-6,2,5,'#ff7a2a');F(x,y-8,2,7,'#ffcf4a');F(x+2,y-5,2,4,'#ff7a2a');F(x,y-4,1,2,'#fff3b0');};
+  const planks=(x,y,w,h,a='#7a5230',b='#5a3a1e')=>{for(let i=0;i<w;i++)F(x+i,y,1,h,i%4===0?b:((i>>2)%2?a:'#8a6038'));};
+  const win=(x,y,lit=true)=>{F(x-1,y-1,8,7,'#2a1a0c');F(x,y,6,5,lit?'#ffcf6a':'#3a2a20');F(x+3,y,1,5,'#2a1a0c');if(lit)glow(x+3,y+2,8,'rgba(255,200,100,.25)');};
+  const bell=(x,y,col='#5a8a6a',hi='#8ab89a')=>{F(x-2,y-3,4,1,col);F(x-1,y-2,2,2,col);for(let r=0;r<14;r++){let w=r<3?2+r*1.3:5+Math.floor((r-3)*.35);if(r>=12)w+=2;w=Math.round(w);F(x-w,y+r,w*2,1,r===12?hi:col);F(x-w,y+r,1,1,hi);}F(x-1,y+14,2,3,'#3a4a3a');};
+  const tpl=(T,P,x,y,sc)=>{T.forEach((row,r)=>{for(let k=0;k<row.length;k++){const ch=row[k];if(ch!=='.'&&P[ch]){v.fillStyle=P[ch];v.fillRect(x+k*sc,y+r*sc,sc,sc);}}});};
+  const SK=["..rrrrr..",".rrrrrrr.",".BBBBBBB.","BBeeBeeBB","BBeeBeeBB","BBBBeBBBB",".BBBBBBB.","..BeBeB..","..BBBBB.."];
+  const night=()=>{grad('#060a1c','#1b2a55',0,46);stars(30);};
+  const book=()=>{F(0,0,120,72,'#2b1a0c');glow(100,40,40,'rgba(255,190,90,.25)');page(12,10,44,52);page(62,10,44,52);F(57,10,6,52,'#5a3418');F(98,40,5,16,'#efe6d2');F(100,34,1,6,'#ffcf4a');F(99,36,3,3,'#ff9a3a');};
+  switch(key){
+  case 'wreck':
+    grad('#0b1026','#2c3a5a',0,46);glow(66,10,34,'rgba(200,220,255,.3)');
+    [[70,0,1,9],[66,9,5,1],[66,9,1,8],[66,17,6,1],[71,17,1,10],[69,27,3,1],[69,27,1,7]].forEach(a=>F(a[0],a[1],a[2],a[3],'#ffffff'));
+    for(let i=0;i<70;i++)F(hash(i)*120,hash(i+1)*60,1,3,'rgba(180,200,230,.35)');
+    sea(46,'#1c3456','#081226','#9ab8e0');rocks(50,64,56,16);hull(30,44,60,.17,'#4a3a2c','#2f251c',true);
+    for(let i=0;i<18;i++)F(62+Math.round(i*.4),24+i,2,1,'#3d3328');for(let i=0;i<14;i++)F(66+i,24+Math.round(i*.2),1,1,'#e9dcc0');
+    v.globalAlpha=.75;for(let k=0;k<34;k++)F(k,48-Math.round(Math.sin(k*.18)*5),2,2,'#cfe6ff');v.globalAlpha=1;break;
+  case 'map':
+    F(0,0,120,72,'#2b1a0c');page(6,4,108,62,false);
+    for(let x=10;x<111;x++){const y=Math.round(22+Math.sin(x*.12)*5+Math.cos(x*.05)*4);F(x,y,1,2,'#7a5a3a');F(x,y+2,1,6,'#e3d0a2');}
+    for(let i=0;i<22;i++)if(i%2)F(14+i*3.1,58-i*1.5+Math.sin(i)*2,2,1,'#a02a1a');
+    for(let k=0;k<5;k++){F(80+k,27+k,1,1,'#a02a1a');F(84-k,27+k,1,1,'#a02a1a');}
+    F(22,40,1,13,'#5a3a1c');F(16,46,13,1,'#5a3a1c');F(22,39,1,2,'#a02a1a');F(21,45,3,3,'#5a3a1c');
+    F(56,50,2,1,'#4a8a8a');F(58,49,2,1,'#4a8a8a');F(60,50,2,1,'#4a8a8a');F(62,49,1,1,'#4a8a8a');
+    F(96,54,1,4,'#5a3a1c');F(97,58,1,1,'#5a3a1c');F(98,54,1,4,'#5a3a1c');break;
+  case 'cove':
+    grad('#40306a','#f28a5a',0,42);sea(40,'#5a6a9a','#1a2a50','#ffd6a0');
+    for(let x=28;x<93;x++){const top=Math.round(12+(x-60)*(x-60)/38+hash(x)*2);F(x,top,1,58-top,(x%7<2)?'#7a6e62':'#5f554d');F(x,top,1,1,'#5e8a42');}
+    for(let x=47;x<74;x++){const f=(x-60)/13.5;const at=Math.round(57-20*Math.sqrt(Math.max(0,1-f*f)));F(x,at,1,57-at,'#130f0e');}
+    glow(60,52,10,'rgba(255,170,80,.4)');sand(56);
+    hull(-6,52,28,.25,'#2a2630','#1c1a22',true);glow(6,50,16,'rgba(90,255,180,.45)');hull(98,58,28,-.25,'#2a2630','#1c1a22',true);glow(112,50,16,'rgba(90,255,180,.45)');
+    spr('castaway',34,68,1);spr('skel',82,68,-1,'',1);break;
+  case 'watcher':
+    night();moon(96,12);sea(44,'#16244a','#0a1535','#5d7cb0');nsand(58);
+    glow(96,60,18,'rgba(255,200,100,.3)');spr('captain',96,70,-1,'lantern');ghost(30,66,GHOUL,2,.9,1);break;
+  case 'lights':
+    night();sea(44,'#16244a','#0a1535','#5d7cb0');nsand(58);hull(-4,54,50,-.2,'#2a2630','#1c1a22',true);glow(22,50,30,'rgba(90,255,180,.45)');
+    ghost(42,66,GHOUL,1,.9,1);ghost(58,67,GHOUL,1,.7,1);ghost(74,62,WISP,2,.8,1);ghost(28,56,WISP,1,.6,1);spr('captain',104,70,-1,'lantern');glow(106,60,14,'rgba(255,200,100,.3)');break;
+  case 'morning':
+    grad('#3c3f70','#f2a674',0,46);glow(60,44,28,'rgba(255,230,170,.6)');v.fillStyle='#fff3c4';v.beginPath();v.arc(60,46,8,0,7);v.fill();
+    sea(46,'#e8a080','#4a5a8a','#fff0c0');sand(60);ghost(28,52,WISP,2,.35,1);ghost(44,40,WISP,2,.2,1);ghost(82,48,GHOUL,1,.25,-1);spr('captain',102,70,-1);break;
+  case 'shack':
+    F(0,0,120,72,'#3e3530');for(let x=0;x<120;x++){const f=(x-60)/64;const at=Math.round(70-66*Math.sqrt(Math.max(0,1-f*f)));F(x,at,1,72-at,'#16110f');}
+    planks(34,30,52,32);F(30,27,60,3,'#4a2e16');F(54,42,12,20,'#2a1a0c');F(55,43,10,19,'#4a2e16');win(72,36);F(0,62,120,10,'#2a221e');fire(22,62);spr('captain',100,70,-1);break;
+  case 'tavern2':
+    planks(0,0,120,72,'#6a4426','#4a2e16');F(28,28,64,3,'#2a1a0c');F(40,31,1,6,'#2a1a0c');F(80,31,1,6,'#2a1a0c');
+    F(34,37,52,32,'#2a1a0c');F(36,39,48,28,'#b8864a');F(48,44,18,20,'#e3a030');F(48,42,18,4,'#fffaf0');F(50,46,2,4,'#fffaf0');F(66,48,4,10,'#e3a030');F(68,50,2,6,'#b8864a');F(52,48,2,14,'#f5c050');
+    tpl(TPL.parrot,ICP,52,6,2);break;
+  case 'tav3':
+    night();F(0,58,120,14,'#2a2420');planks(20,24,80,34);planks(28,8,64,16,'#6a4426','#4a2e16');F(18,22,84,3,'#3a2410');F(26,6,68,3,'#3a2410');
+    [[28,32],[44,32],[70,32],[86,32],[36,12],[56,12],[76,12]].forEach(a=>win(a[0],a[1]));F(72,33,2,4,'rgba(150,255,210,.95)');glow(73,35,6,'rgba(90,255,180,.5)');
+    F(54,44,12,14,'#2a1a0c');for(let i=0;i<64;i+=4)F(28+i,4,2,2,i%8?'#a463f2':'#f5c542');break;
+  case 'tav4':
+    grad('#3b2d5a','#f07a4f',0,50);sea(50,'#4a6a9a','#1a2a50','#ffd6a0');hull(2,50,22,0,'#2a2030','#1a1420',false);F(12,36,1,14,'#2a2030');F(14,44,1,1,'#ffd36b');
+    for(let x=30;x<100;x++)for(let y=28;y<62;y++)F(x,y,1,1,((x+((y>>2)%2)*4)%8===0||y%4===0)?'#5a5f6a':'#7d8590');
+    for(let k=30;k<100;k+=8)F(k,24,5,4,'#7d8590');win(40,36);win(56,36);win(72,36);F(60,48,12,14,'#2a1a0c');F(34,52,10,4,'#2a2a30');
+    F(102,2,1,30,'#4a2e16');F(103,2,14,9,'#141418');F(108,4,3,3,'#eee');F(88,26,7,20,'#e0245e');F(90,34,3,3,'#f5c542');sand(62,'#3a3240','#2a2430','#4a4252');break;
+  case 'trader':
+    grad('#57a9e3','#cdeefa',0,44);sea(44,'#8fd0e6','#2a7fae');hull(2,46,32,0,'#6a3a5a','#4a2a40',false);F(16,20,1,26,'#4a2e16');for(let i=0;i<10;i++)F(17,22+i*2,11-i,2,i%2?'#e9dcc0':'#d8c8a6');
+    sand(58);F(40,30,1,28,'#5a3a20');F(88,30,1,28,'#5a3a20');for(let i=0;i<50;i++)F(39+i,26,1,6,(i/5|0)%2?'#f1e3c0':'#7a3aa0');F(42,48,46,3,'#8a5a30');
+    gemT(46,40,'ruby',1);gemT(54,40,'sapphire',1);F(62,42,8,6,'#7a4a22');page(74,32,10,12);F(78,33,1,1,'#e0245e');spr('trader',100,70,-1);break;
+  case 'gem':
+    grad('#2a7fae','#8fd0e6',0,16);sand(16);v.globalAlpha=.8;for(let x=0;x<120;x++)F(x,15+Math.round(Math.sin(x*.2)*1.5),1,2,'#f6fcff');v.globalAlpha=1;
+    gemT(14,34,'amethyst',3);gemT(42,24,'ruby',3);gemT(70,40,'sapphire',3);gemT(94,26,'emerald',3);[[36,22],[64,30],[90,38],[20,30],[110,20]].forEach(p=>{F(p[0],p[1],1,3,'#fff');F(p[0]-1,p[1]+1,3,1,'#fff');});break;
+  case 'fleet':
+    grad('#03140f','#0b2a2a',0,50);stars(20);moon(98,12,'#c0ffe0','rgba(125,255,196,.55)');sea(48,'#0c3a34','#04140f','#7dffc4');hull(66,52,44,-.15,'#1c1a22','#141218',true);
+    ghost(56,70,CAPT,3,.95,-1,'rgba(255,70,70,1)');ghost(18,68,GHOUL,1,.7,1);ghost(100,68,WISP,2,.7,-1);break;
+  case 'masts':
+    grad('#40306a','#f28a5a',0,48);sea(48,'#5a6a9a','#1a2a50','#ffd6a0');F(56,8,2,40,'#5a3a20');F(76,4,2,44,'#5a3a20');F(46,12,22,1,'#4a2e14');F(66,8,22,1,'#4a2e14');
+    F(48,13,18,12,'#ece1c4');F(68,9,18,14,'#ece1c4');hull(34,46,62,0,'#6b4426','#4e2f18',false);F(38,46,54,1,'#c99a3a');sand(62);ghost(12,64,GHOUL,1,.4,1);ghost(110,64,GHOUL,1,.4,-1);break;
+  case 'gus':
+    F(0,0,120,72,'#2a1a0c');planks(0,0,120,46,'#5a3a20','#3a2410');F(8,16,104,2,'#3a2410');['#3f8f6a','#8a3a2a','#3a5a8a','#8a6a2a','#3f8f6a','#6a3a6a','#8a3a2a','#3a5a8a'].forEach((col,i)=>{F(12+i*13,8,3,8,col);F(13,7,1,1,'#ddd');});
+    glow(60,36,30,'rgba(90,255,180,.3)');v.globalAlpha=.85;sprS('chef',60,64,1,'ghost',2);v.globalAlpha=1;
+    F(0,46,120,26,'#6a4426');F(0,46,120,3,'#8a5a30');F(28,40,5,6,'#e3a030');F(28,40,5,1,'#fff');F(90,40,5,6,'#e3a030');F(90,40,5,1,'#fff');page(70,38,12,8);break;
+  case 'rhyme':
+    grad('#0a3a50','#02101c');v.globalAlpha=.1;for(let i=0;i<4;i++)F(14+i*28,0,6,72,'#9fd8ff');v.globalAlpha=1;F(0,62,120,10,'#1a2a2a');
+    for(let i=0;i<10;i++)F(8+i*12,52+(i%3)*3,1,10,'#2a5a3a');bell(60,30);for(let i=0;i<9;i++)F(52+hash(i)*20,6+hash(i+3)*22,2,2,'#bfe8ff');break;
+  case 'bellready':
+    grad('#57a9e3','#cdeefa',0,44);sea(44,'#8fd0e6','#2a7fae');sand(56);hull(-2,52,56,-.18,'#2a2630','#1c1a22',true);
+    glow(88,50,16,'rgba(255,220,240,.55)');gemT(78,40,'opal',3);page(98,52,14,10);break;
+  case 'bell':
+    F(0,0,120,72,'#0d0b12');for(let i=0;i<9;i++)F(4+i*14,0,3,72,'#1c1a22');v.strokeStyle='rgba(125,255,196,.45)';v.lineWidth=1;
+    for(const r of [16,24,32,40]){v.beginPath();v.arc(60,32,r,0,7);v.stroke();}bell(60,20,'#7a9a7a','#b8d8b8');gemT(72,42,'opal',1);break;
+  case 'kit':
+    grad('#3c3f70','#f2a674',0,46);glow(104,44,26,'rgba(255,230,170,.6)');sea(46,'#e8a080','#4a5a8a','#fff0c0');sand(60);
+    for(let i=0;i<6;i++)ghost(10+i*13,63-hash(i)*3,GHOUL,1,.15+i*.04,1);v.globalAlpha=.85;sprS('recruit',94,72,-1,'ghost',2);v.globalAlpha=1;F(76,36,2,8,'rgba(178,255,222,.9)');F(74,34,2,3,'rgba(178,255,222,.9)');break;
+  case 'gusbye':
+    F(0,0,120,72,'#2a1a0c');planks(0,0,120,50,'#5a3a20','#3a2410');F(0,50,120,22,'#6a4426');for(let y=54;y<72;y+=5)F(0,y,120,1,'#4a2e16');
+    F(62,52,32,12,'#130f0e');F(66,55,24,8,'#7a4a22');F(66,58,24,1,'#e3b341');F(76,56,3,3,'#e3b341');F(62,49,32,3,'#8a5a30');
+    glow(34,36,26,'rgba(90,255,180,.3)');v.globalAlpha=.8;sprS('chef',34,70,1,'ghost',2);v.globalAlpha=1;break;
+  case 'hoard':
+    F(0,0,120,72,'#130f0e');glow(60,44,44,'rgba(255,200,80,.35)');F(34,20,52,16,'#5a3418');F(34,20,52,2,'#8a5a2a');F(34,40,52,26,'#7a4a22');F(34,48,52,2,'#e3b341');F(58,44,4,6,'#e3b341');
+    pile(60,42,22,10);gemT(53,22,'diamond',2);pile(18,68,8,3);pile(100,68,6,3);[[30,20],[92,26],[60,14]].forEach(p=>{F(p[0],p[1],1,3,'#fff');F(p[0]-1,p[1]+1,3,1,'#fff');});break;
+  case 'skull':
+    grad('#57a9e3','#cdeefa',0,30);sea(30,'#8fd0e6','#2a7fae');sand(40);hull(66,44,56,-.2,'#2a2630','#1c1a22',true);tpl(SK,{r:'#9a2a2a',B:'#ece6d6',e:'#2a2420'},26,30,3);F(22,54,44,5,'#dcc28a');F(22,54,44,1,'#f0dcaa');break;
+  case 'page0':book();break;
+  case 'page3':book();F(20,60,16,4,'#6a6a72');F(22,58,12,2,'#8a8f98');break;
+  case 'page5':book();bell(84,22,'#7a5a3a','#5a3a1c');break;
+  case 'page1':F(0,0,120,72,'#2b1a0c');page(24,6,72,60,false);tpl(TPL.fish,{o:'#5a3a1c',b:'#c9a46a',l:'#e3d0a2',e:'#2b1a0c',t:'#7a5a3a'},34,12,3);F(66,40,18,12,'#5a3a1c');F(64,38,22,3,'#5a3a1c');for(let y=56;y<62;y+=3)F(32,y,52,1,'#7a5a3a');break;
+  case 'page2':F(0,0,120,72,'#2b1a0c');page(18,12,84,48);for(let k=0;k<40;k++)F(18+k*2.1,12+k,1,1,'#c9b48a');F(54,32,10,10,'#a01818');F(56,34,6,6,'#c83030');F(58,36,2,2,'#e85050');break;
+  case 'page4':grad('#57a9e3','#cdeefa');F(36,0,48,72,'#8a6a43');for(let y=0;y<72;y+=6)F(36,y,48,1,'#6e5232');F(36,0,4,72,'#a8865a');
+    for(let r=0;r<4;r++)for(let k=0;k<9;k++)if(hash(r*9+k)>.25)F(42+k*4,14+r*12,2+(hash(k+r)*2|0),5,'#3a2410');break;
+  case 'page6':F(0,0,120,72,'#2b1a0c');page(26,4,68,64,false);bell(60,10,'#7a5a3a','#5a3a1c');for(let y=40;y<62;y+=4)F(34,y,52-(y%8),1,'#7a5a3a');break;
+  case 'page7':F(0,0,120,72,'#2b1a0c');page(32,2,56,68);F(58,62,1,5,'#a01818');F(56,63,5,1,'#a01818');break;
+  default:grad('#40306a','#f28a5a');
+  }
+  return c;
+}
+
 let storyQ=[],storyOpen=false,afterStory=null;
 function portrait(k){
   if(k==='page')return pix(TPL.scroll,ICP);
@@ -1323,15 +1516,15 @@ function story(id){if(!G||G.state!=='play'||G.seen[id])return;const s=STORY[id];
 function nextStory(){
   const c=storyQ.shift();
   if(!c){storyOpen=false;$('story').classList.remove('on');if(G.state==='play'&&!$('log').classList.contains('on'))G.paused=false;if(afterStory){const f=afterStory;afterStory=null;f();}return;}
-  storyOpen=true;G.paused=true;input.left=input.right=input.drop=false;document.querySelectorAll('.btn.down').forEach(b=>b.classList.remove('down'));
-  $('sPort').innerHTML=portrait(c.port);$('sWho').textContent=c.who;$('sT').textContent=c.title;$('sB').innerHTML=c.body;
+  storyOpen=true;G.paused=true;clearInput();document.querySelectorAll('.btn.down').forEach(b=>b.classList.remove('down'));
+  $('sPort').innerHTML='';$('sPort').appendChild(artImg(c.art||'cove'));$('sWho').textContent=c.who;$('sT').textContent=c.title;$('sB').innerHTML=c.body;
   $('sBtn').textContent=storyQ.length?'Next':'Continue';$('story').classList.add('on');$('sBtn').focus();
 }
 $('sBtn').addEventListener('click',()=>{initAudio();nextStory();});
 function pickLore(id){
   if(!G||G.lore.includes(id))return;G.lore.push(id);SFX.chest();uiDirty=true;
   const P=LORE[id];
-  storyQ.push({port:'page',who:`Log page · ${G.lore.length} of 8`,title:P.title,body:`<p class="lp">${P.text}</p>`});
+  storyQ.push({art:'page'+id,who:`Log page · ${G.lore.length} of 8`,title:P.title,body:`<p class="lp">${P.text}</p>`});
   if(G.lore.includes(6)&&G.lore.includes(7)&&!G.seen.bellready){G.seen.bellready=1;G.seen.rhyme=1;storyQ.push(STORY.bellready);}
   else if(id===6&&!G.seen.rhyme){G.seen.rhyme=1;storyQ.push(STORY.rhyme);}
   if(!storyOpen)nextStory();
@@ -1350,16 +1543,18 @@ function loreHTML(){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  nearOK=false;
   if(!G.paused)update(dt);
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);render();
   S.setTransform(1,0,0,1,0,0);S.fillStyle='#04060d';S.fillRect(0,0,cv.width,cv.height);
-  S.imageSmoothingEnabled=false;S.drawImage(buf,0,VT,W,VH,offX,offY,W*scale,VH*scale);
+  const shk=G.shake>0?G.shake*5*dpr:0,shX=Math.round(rnd(-1,1)*shk),shY=Math.round(rnd(-1,1)*shk);
+  S.imageSmoothingEnabled=false;S.drawImage(buf,0,VT,W-1,VH,offX-camFr*scale+shX,offY+shY,(W-1)*scale,VH*scale);
   overlay();
   if(G.state!=='title'&&G.state!=='over')updateUI();
   requestAnimationFrame(frame);
 }
 resize();
-window._cove={get guns(){return guns},get G(){return G},get player(){return player},get people(){return people},get walls(){return walls},get ship(){return ship},get tav(){return tav},mk:mkP,STATIONS};
+window._cove={art:k=>drawArt(k).toDataURL(),get guns(){return guns},get G(){return G},get player(){return player},get people(){return people},get walls(){return walls},get ship(){return ship},get tav(){return tav},get ghosts(){return ghosts},get crabs(){return crabs},spawnGhost,mk:mkP,STATIONS};
 newGame();G.state='title';G.banner=null;G.tod=100;player.hidden=true;tav.level=2;G.fireLit=true;G.tut.gone=true;G.camX=0;
 requestAnimationFrame(frame);
 function start(){initAudio();if(touch)goFull();$('title').classList.remove('on');$('endOv').classList.remove('on');$('log').classList.remove('on');SPR.clear();newGame();hudOn(true);uiDirty=true;storyQ=[];storyOpen=false;afterStory=null;$('story').classList.remove('on');story('intro');}
