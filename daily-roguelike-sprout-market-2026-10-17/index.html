@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — Sprout Market (2026-10-17)</title>
+    <style>
+      :root{
+        --bg:#fdf3d8;
+        --paper:#fffdf4;
+        --paper2:#ffe9f4;
+        --ink:#141414;
+        --green:#7ed957;
+        --green-d:#3f9e2c;
+        --pink:#ff8fc7;
+        --pink-d:#d64f96;
+        --blue:#7cc7ff;
+        --blue-d:#2f7fd0;
+        --gold:#ffd23f;
+        --red:#ff6b5e;
+        --shadow:6px 6px 0 var(--ink);
+        --shadow-s:4px 4px 0 var(--ink);
+        --pod:clamp(48px,13.5vw,78px);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#221a30;
+          --paper:#33264a;
+          --paper2:#40284a;
+          --ink:#0d0d12;
+        }
+        body{ color:#fdf6e3; }
+        .chip, .panel, .lawitem, .mrow, .patch{ color:#fdf6e3; }
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Avenir Next","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+        background-image:radial-gradient(var(--ink) 1px, transparent 1.4px);
+        background-size:26px 26px;
+        background-position:0 0;
+      }
+      body::before{ content:""; position:fixed; inset:0; background:var(--bg); opacity:.88; z-index:-1; }
+      .wrap{ max-width:980px; margin:0 auto; padding:12px 12px 40px; }
+      h1,h2,h3{ margin:0; font-weight:900; letter-spacing:.2px; }
+      button{ font-family:inherit; cursor:pointer; }
+
+      /* ---------- HUD ---------- */
+      .hud{ display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin-bottom:10px; }
+      .chip{
+        background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        padding:6px 10px; font-weight:800; font-size:15px; display:flex; align-items:center; gap:6px;
+      }
+      .chip .big{ font-size:20px; font-weight:900; }
+      .chip.bank{ background:var(--gold); }
+      .chip.timerchip{ background:var(--blue); }
+      .chip.timerchip.low{ background:var(--red); animation:pulse .5s infinite alternate; }
+      .spacer{ flex:1 1 auto; }
+      .iconbtn{
+        background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        font-size:18px; padding:4px 10px; font-weight:900; line-height:1;
+      }
+      .iconbtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+      .timebar{ height:12px; border:3px solid var(--ink); background:var(--paper); margin-bottom:10px; box-shadow:var(--shadow-s); }
+      .timebar > div{ height:100%; background:var(--green); width:100%; transition:width .2s linear; }
+
+      .ticker{
+        background:var(--ink); color:#fdf6e3; border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        padding:6px 10px; font-weight:800; font-size:14px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:6px 16px;
+      }
+      .ticker .up{ color:#9dff7a; } .ticker .down{ color:#ff9d94; }
+
+      /* ---------- Laws ---------- */
+      .laws{ margin-bottom:12px; }
+      .laws h3{ font-size:13px; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+      .lawitem{
+        background:var(--paper2); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        padding:5px 9px; font-weight:800; font-size:13.5px; margin-bottom:6px;
+      }
+      .lawitem.new{ background:var(--gold); animation:wiggle .4s ease-in-out 2; }
+      .laws .none{ font-weight:700; font-size:13px; opacity:.75; }
+
+      /* ---------- Stage ---------- */
+      .stage{
+        position:relative; border:3px solid var(--ink); background:var(--paper);
+        box-shadow:var(--shadow); padding:12px; overflow:hidden;
+        background-image:linear-gradient(transparent 95%, rgba(20,20,20,.08) 95%);
+        background-size:100% 34px;
+      }
+      .stage.shake{ animation:shake .45s ease-in-out; }
+      .patches{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+      .patch{
+        border:3px solid var(--ink); background:var(--paper2); padding:8px 6px 10px; position:relative;
+      }
+      .patch:nth-child(1){ background:#e5ffd9; }
+      .patch:nth-child(2){ background:#ffe0ef; }
+      .patch:nth-child(3){ background:#dff1ff; }
+      @media (prefers-color-scheme: dark){
+        .patch:nth-child(1){ background:#2c4a26; }
+        .patch:nth-child(2){ background:#4a2440; }
+        .patch:nth-child(3){ background:#24404f; }
+      }
+      .patchlabel{
+        display:inline-block; background:var(--ink); color:#fdf6e3; font-weight:900; font-size:12px;
+        padding:2px 8px; margin-bottom:8px; letter-spacing:1px;
+      }
+      .podgrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; justify-items:center; }
+      .night6 .podgrid{ gap:5px; }
+
+      /* ---------- Pods ---------- */
+      .pod{
+        width:var(--pod); position:relative; cursor:pointer; user-select:none;
+        touch-action:manipulation; background:none; border:none; padding:0;
+      }
+      .pod svg{ width:100%; height:var(--pod); display:block; overflow:visible; }
+      .pod .ringbg{ fill:none; stroke:var(--ink); stroke-width:5; opacity:.14; }
+      .pod .ring{ fill:none; stroke:var(--ink); stroke-width:5; stroke-linecap:butt;
+        transform:rotate(-90deg); transform-origin:32px 32px; }
+      .pod .art{ transform-origin:32px 46px; }
+      .pod.inwindow .ring{ stroke:var(--gold); stroke-width:7; }
+      .pod.inwindow svg{ filter:drop-shadow(0 0 7px var(--gold)) drop-shadow(0 0 2px var(--gold)); animation:goldpulse .45s infinite alternate; }
+      .pod .legs{ display:none; }
+      .pod.walking .legs{ display:block; }
+      .pod.walking{ animation:walkoff 1s linear forwards; z-index:5; }
+      .pod.walking .legL{ animation:legstep .16s infinite alternate; transform-origin:26px 50px; }
+      .pod.walking .legR{ animation:legstep .16s infinite alternate-reverse; transform-origin:38px 50px; }
+      .pod.harvested{ animation:pop .28s ease-out forwards; pointer-events:none; }
+      .podname{ font-size:10.5px; font-weight:900; text-align:center; margin-top:1px; letter-spacing:.3px; }
+
+      /* ---------- Pests ---------- */
+      .pest{
+        position:absolute; z-index:8; width:44px; height:44px; font-size:30px; line-height:44px; text-align:center;
+        background:var(--paper); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+        cursor:pointer; user-select:none; touch-action:manipulation; padding:0;
+      }
+      .pest.telegraph{ animation:telegraph .3s infinite alternate; background:var(--red); }
+      .pest.moth{ width:38px; height:38px; font-size:24px; line-height:38px; background:var(--paper2); }
+      .splat{
+        position:absolute; z-index:7; width:40px; height:26px; border-radius:50%;
+        background:#8bc34a; border:3px solid var(--ink); pointer-events:none; animation:splatfade .7s forwards;
+      }
+
+      /* ---------- Controls ---------- */
+      .controls{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:stretch; }
+      .helperbtn{
+        flex:1 1 100px; background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        padding:8px 6px; font-weight:900; font-size:15px; display:flex; flex-direction:column; align-items:center; gap:2px;
+      }
+      .helperbtn .emo{ font-size:30px; line-height:1; }
+      .helperbtn .key{ font-size:11px; background:var(--ink); color:#fdf6e3; padding:1px 6px; font-weight:900; }
+      .helperbtn:active{ animation:wiggle .3s ease-in-out; transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+      .bellbtn{
+        flex:1 1 160px; background:var(--red); color:var(--ink); border:3px solid var(--ink);
+        box-shadow:var(--shadow-s); font-weight:900; font-size:19px; padding:12px;
+      }
+      .bellbtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); animation:wiggle .3s; }
+
+      /* ---------- Overlays / pop-ups ---------- */
+      .overlay{
+        position:fixed; inset:0; background:rgba(15,10,20,.62); z-index:50;
+        display:flex; align-items:center; justify-content:center; padding:14px;
+      }
+      .overlay[hidden]{ display:none; }
+      .panel{
+        background:var(--paper); border:4px solid var(--ink); box-shadow:8px 8px 0 var(--ink);
+        max-width:560px; width:100%; max-height:92vh; overflow-y:auto; padding:20px;
+      }
+      .panel h2{ font-size:26px; margin-bottom:10px; line-height:1.15; }
+      .panel p{ font-size:16.5px; line-height:1.45; font-weight:600; margin:0 0 12px; }
+      .panel .howto{ font-size:15.5px; }
+      .panel .howto b{ background:var(--gold); padding:0 4px; border:2px solid var(--ink); }
+      .bigbtn{
+        display:block; width:100%; background:var(--green); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        font-weight:900; font-size:19px; padding:13px; margin-top:8px;
+      }
+      .bigbtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+      .bigbtn.gold{ background:var(--gold); }
+      .bigbtn.red{ background:var(--red); }
+
+      /* ---------- Market ---------- */
+      .mrow{
+        display:flex; align-items:center; gap:10px; border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        background:var(--paper); padding:8px 10px; margin-bottom:10px; flex-wrap:wrap;
+      }
+      .mrow .mico{ width:44px; height:44px; flex:0 0 auto; }
+      .mrow .mico svg{ width:100%; height:100%; }
+      .mrow .minfo{ flex:1 1 130px; font-weight:800; font-size:15px; }
+      .mrow .minfo .cnt{ font-size:19px; font-weight:900; }
+      .sellbtn{
+        background:var(--gold); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+        font-weight:900; font-size:15px; padding:9px 14px;
+      }
+      .sellbtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+      .floodnote{ background:var(--red); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        font-weight:900; padding:7px 10px; margin-bottom:10px; font-size:14.5px; }
+      .crashnote{ background:var(--blue); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        font-weight:900; padding:7px 10px; margin-bottom:10px; font-size:14.5px; }
+      .toast{
+        position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:60;
+        background:var(--gold); border:3px solid var(--ink); box-shadow:var(--shadow-s);
+        font-weight:900; font-size:16px; padding:9px 16px; max-width:92vw; text-align:center;
+      }
+      .toast[hidden]{ display:none; }
+
+      /* ---------- FX ---------- */
+      .particle{ position:fixed; z-index:40; width:10px; height:10px; border:2px solid var(--ink); pointer-events:none; }
+      .coinghost{
+        position:fixed; z-index:41; width:22px; height:22px; border-radius:50%; background:var(--gold);
+        border:3px solid var(--ink); font-weight:900; font-size:12px; line-height:17px; text-align:center; pointer-events:none;
+      }
+      .floattext{
+        position:fixed; z-index:42; font-weight:900; font-size:17px; pointer-events:none;
+        text-shadow:2px 2px 0 var(--ink); color:#fff; animation:floatup .8s ease-out forwards;
+      }
+      .confetti{ position:fixed; z-index:80; width:12px; height:18px; border:2px solid var(--ink); pointer-events:none; top:-30px; }
+
+      @keyframes pop{ 0%{ transform:scale(1);} 40%{ transform:scale(1.35) rotate(-6deg);} 100%{ transform:scale(0) rotate(10deg); opacity:0;} }
+      @keyframes goldpulse{ from{ transform:scale(1);} to{ transform:scale(1.07);} }
+      @keyframes walkoff{ from{ transform:translateX(0);} to{ transform:translateX(130vw);} }
+      @keyframes legstep{ from{ transform:rotate(-24deg);} to{ transform:rotate(24deg);} }
+      @keyframes shake{ 0%,100%{ transform:translate(0,0);} 20%{ transform:translate(-7px,3px);} 40%{ transform:translate(6px,-3px);} 60%{ transform:translate(-5px,-2px);} 80%{ transform:translate(4px,2px);} }
+      @keyframes wiggle{ 0%,100%{ transform:rotate(0);} 25%{ transform:rotate(-3deg);} 75%{ transform:rotate(3deg);} }
+      @keyframes telegraph{ from{ transform:scale(1);} to{ transform:scale(1.18) rotate(-5deg);} }
+      @keyframes splatfade{ 0%{ transform:scale(.4); opacity:1;} 100%{ transform:scale(1.5); opacity:0;} }
+      @keyframes floatup{ from{ transform:translateY(0); opacity:1;} to{ transform:translateY(-46px); opacity:0;} }
+      @keyframes pulse{ from{ transform:scale(1);} to{ transform:scale(1.05);} }
+      @keyframes confall{ to{ transform:translateY(110vh) rotate(720deg); } }
+      @media (prefers-reduced-motion: reduce){
+        .stage.shake{ animation:none; }
+        .pod.inwindow svg{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap" id="wrap">
+      <!-- HUD -->
+      <div class="hud">
+        <div class="chip bank">🪙 BANKED <span class="big" id="hudBank">0</span> / 150</div>
+        <div class="chip">🌙 NIGHT <span class="big" id="hudNight">1</span>/7</div>
+        <div class="chip timerchip" id="hudTimerChip">⏱ <span class="big" id="hudTimer">30</span>s</div>
+        <div class="chip" title="Inventory">🧺 <span id="hudInv">PEA 0 · BERRY 0 · STAR 0</span></div>
+        <div class="spacer"></div>
+        <button class="iconbtn" id="muteBtn" aria-label="Toggle sound">🔊</button>
+      </div>
+      <div class="timebar"><div id="timeFill"></div></div>
+      <div class="ticker" id="ticker"></div>
+
+      <!-- Laws -->
+      <div class="laws" id="lawsBox">
+        <h3>📜 Night Laws (newest first — laws never repeal)</h3>
+        <div id="lawsList"><div class="none">No laws yet. Just you, the pods, and the humming.</div></div>
+      </div>
+
+      <!-- Stage -->
+      <div class="stage" id="stage">
+        <div class="patches" id="patches"></div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls" id="controls">
+        <button class="helperbtn" id="help0"><span class="emo">🐌</span>GUS<span class="key">KEY 1</span></button>
+        <button class="helperbtn" id="help1"><span class="emo">🦋</span>MOTH<span class="key">KEY 2</span></button>
+        <button class="helperbtn" id="help2"><span class="emo">🤖</span>TIN-CAN<span class="key">KEY 3</span></button>
+        <button class="bellbtn" id="bellBtn">🔔 RING THE BELL — END NIGHT</button>
+      </div>
+      <p style="font-weight:700;font-size:13px;margin-top:10px;">Helpers harvest the fullest patch at full price — then nap for the <b>rest of the run</b>. Use them wisely.</p>
+    </div>
+
+    <!-- Story pop-up 1 -->
+    <div class="overlay" id="ovStory1">
+      <div class="panel">
+        <h2>🌱 The Night Sprout Stand</h2>
+        <p>Your rooftop greenhouse grows the only sprouts in the city that hum when they're ripe.</p>
+        <p>The landlord says: bank <b>150 coins</b> by the end of the 7th night market — or the greenhouse becomes a parking lot.</p>
+        <button class="bigbtn" id="btnStory1">NEXT ▸ <span style="font-size:13px;">(ENTER)</span></button>
+      </div>
+    </div>
+
+    <!-- Pop-up 2 : onboarding -->
+    <div class="overlay" id="ovStory2" hidden>
+      <div class="panel">
+        <h2>How the stand works</h2>
+        <p class="howto"><b>GOAL:</b> bank 150 coins before the 7th night market closes.</p>
+        <p class="howto"><b>HOW:</b> each night lasts 30 seconds. Pods ripen on visible countdown rings — click/tap a pod inside its <b>golden window</b> for full price. Click early: bitter, 1 coin. Click late: the pod sprouts legs and walks off, 0.</p>
+        <p class="howto">Your 3 helpers (keys 1/2/3) each harvest one whole patch at full price, then nap for the <b>REST OF THE RUN</b>.</p>
+        <p class="howto">Between nights, sell your harvest — prices shift every night, and selling 5+ of one sprout type in a market crashes its price next market. <b>RING THE BELL</b> (or SPACE) ends the night early.</p>
+        <p class="howto"><b>WHY:</b> 150 coins, or the parking lot wins.</p>
+        <button class="bigbtn gold" id="btnStory2">START NIGHT 1 ▸ <span style="font-size:13px;">(ENTER)</span></button>
+      </div>
+    </div>
+
+    <!-- Market -->
+    <div class="overlay" id="ovMarket" hidden>
+      <div class="panel">
+        <h2 id="marketTitle">🧺 Night Market</h2>
+        <div id="marketNotes"></div>
+        <div id="marketRows"></div>
+        <p style="margin-bottom:4px;">Banked: <b id="marketBank">0</b> / 150 coins. Hoarding risks tomorrow's price drift — selling locks today's price in.</p>
+        <button class="bigbtn gold" id="btnSellAll">SELL ALL <span style="font-size:13px;">(S)</span></button>
+        <button class="bigbtn" id="btnNextNight">NEXT NIGHT ▸</button>
+      </div>
+    </div>
+
+    <!-- End -->
+    <div class="overlay" id="ovEnd" hidden>
+      <div class="panel">
+        <h2 id="endTitle">PARKING LOT DENIED</h2>
+        <p id="endText"></p>
+        <p>Final bank: <b id="endBank">0</b> / 150 coins.</p>
+        <button class="bigbtn gold" id="btnRetry">RETRY THE WEEK ↻</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script>
+    "use strict";
+    /* ================= Sprout Market — single state object ================= */
+    var TYPES = {
+      green: { name:"PEA POD",     short:"PEA",   base:4, color:"#7ed957", dark:"#3f9e2c" },
+      pink:  { name:"BERRY SPROUT",short:"BERRY", base:6, color:"#ff8fc7", dark:"#d64f96" },
+      blue:  { name:"STAR SPROUT", short:"STAR",  base:9, color:"#7cc7ff", dark:"#2f7fd0" }
+    };
+    var TYPE_KEYS = ["green","pink","blue"];
+    var HELPERS = [
+      { emo:"🐌", name:"GUS" },
+      { emo:"🦋", name:"MOTH" },
+      { emo:"🤖", name:"TIN-CAN" }
+    ];
+    var LAWS_BY_NIGHT = {
+      2:"🌧🐌 SLUGS — slugs crawl in from the edges toward ripening pods. Click a slug to squish it before it eats a pod!",
+      3:"🌧 RAIN — golden windows shrink to ±0.7s. Timing gets tight.",
+      4:"🚫 PRICE FLOOR — bitter (early) clicks now pay 0 coins.",
+      5:"🦋 MIDNIGHT MOTHS — fast moths dive at pods in their golden window. Click a moth to shoo it!",
+      7:"🌟 FINAL MARKET — no new law. This is the last night. Everything counts."
+    };
+
+    var S = null;
+    function freshState(){
+      return {
+        phase:"story1",            // story1 | story2 | night | market | end
+        night:1,
+        banked:0,
+        inv:{ green:0, pink:0, blue:0 },
+        prices:{ green:4, pink:6, blue:9 },
+        priceDelta:{ green:0, pink:0, blue:0 },   // drift applied entering this market
+        floodedNext:{ green:false, pink:false, blue:false }, // sold >=5 this market -> crash next market
+        crashNote:[],               // types whose price crashed entering this market
+        soldThisMarket:{ green:0, pink:0, blue:0 },
+        helpersUsed:[false,false,false],
+        laws:[],                    // newest first: {night, text}
+        pods:[],                    // live pod objects
+        pests:[],                   // live slug/moth objects
+        nightElapsed:0,
+        nightDur:30,
+        slugTimer:0, mothTimer:0,
+        muted:false,
+        raf:0, lastTs:0
+      };
+    }
+    S = freshState();
+
+    /* ================= DOM refs ================= */
+    function $(id){ return document.getElementById(id); }
+    var el = {
+      bank:$("hudBank"), night:$("hudNight"), timer:$("hudTimer"), timerChip:$("hudTimerChip"),
+      timeFill:$("timeFill"), inv:$("hudInv"), ticker:$("ticker"),
+      lawsList:$("lawsList"), stage:$("stage"), patches:$("patches"),
+      ovStory1:$("ovStory1"), ovStory2:$("ovStory2"), ovMarket:$("ovMarket"), ovEnd:$("ovEnd"),
+      marketTitle:$("marketTitle"), marketNotes:$("marketNotes"), marketRows:$("marketRows"),
+      marketBank:$("marketBank"), toast:$("toast"),
+      bell:$("bellBtn"), mute:$("muteBtn")
+    };
+
+    /* ================= Audio (WebAudio, try/catch, mutable) ================= */
+    var AC = null;
+    function beep(freq, dur, type, vol, slideTo){
+      if (S.muted) return;
+      try{
+        if (!AC){
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          AC = new Ctx();
+        }
+        if (AC.state === "suspended"){ AC.resume(); }
+        var t = AC.currentTime;
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = type || "square";
+        o.frequency.setValueAtTime(freq, t);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+        g.gain.setValueAtTime(vol || 0.06, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(AC.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      }catch(e){ /* audio is decorative */ }
+    }
+    function sndHarvest(){ beep(660,0.09,"square",0.07); setTimeout(function(){ beep(990,0.12,"square",0.06); },55); }
+    function sndBitter(){ beep(180,0.16,"sawtooth",0.06,90); }
+    function sndWalk(){ beep(420,0.4,"triangle",0.07,80); }
+    function sndSquish(){ beep(140,0.12,"square",0.08,60); }
+    function sndCoin(){ beep(1240,0.08,"square",0.05); setTimeout(function(){ beep(1560,0.14,"square",0.05); },60); }
+    function sndBell(){ beep(880,0.5,"sine",0.09); beep(1174,0.5,"sine",0.05); }
+    function sndLaw(){ beep(520,0.12,"square",0.06); setTimeout(function(){ beep(392,0.18,"square",0.06); },110); }
+
+    /* ================= Pod vector art (distinct per type) ================= */
+    var RING_C = 2 * Math.PI * 28; // r=28 in a 64 viewBox
+    function podArt(type){
+      var t = TYPES[type], inner = "";
+      if (type === "green"){
+        inner =
+          '<path d="M47 8 Q52 16 49 22" fill="none" stroke="#141414" stroke-width="3.4" stroke-linecap="round"/>' +
+          '<path d="M13 40 Q16 15 47 11 Q55 13 52 24 Q49 44 30 50 Q14 52 13 40Z" fill="'+t.color+'" stroke="#141414" stroke-width="3.4"/>' +
+          '<circle cx="27" cy="31" r="6.4" fill="#c9ffb0" stroke="#141414" stroke-width="2.6"/>' +
+          '<circle cx="39" cy="27" r="6.4" fill="#c9ffb0" stroke="#141414" stroke-width="2.6"/>' +
+          '<circle cx="33" cy="40" r="6" fill="#c9ffb0" stroke="#141414" stroke-width="2.6"/>';
+      } else if (type === "pink"){
+        inner =
+          '<path d="M32 50 L32 56" stroke="#141414" stroke-width="3.4" stroke-linecap="round"/>' +
+          '<path d="M32 14 Q22 4 12 8 Q16 18 28 18Z" fill="#7ed957" stroke="#141414" stroke-width="2.8"/>' +
+          '<path d="M34 13 Q42 2 52 6 Q50 17 38 17Z" fill="#7ed957" stroke="#141414" stroke-width="2.8"/>' +
+          '<circle cx="24" cy="28" r="9" fill="'+t.color+'" stroke="#141414" stroke-width="3.2"/>' +
+          '<circle cx="40" cy="28" r="9" fill="'+t.color+'" stroke="#141414" stroke-width="3.2"/>' +
+          '<circle cx="32" cy="38" r="10" fill="'+t.color+'" stroke="#141414" stroke-width="3.2"/>' +
+          '<circle cx="29" cy="35" r="3" fill="#ffd7ec"/>' +
+          '<circle cx="21" cy="25" r="2.6" fill="#ffd7ec"/>' +
+          '<circle cx="37" cy="25" r="2.6" fill="#ffd7ec"/>';
+      } else {
+        inner =
+          '<path d="M32 48 L32 56" stroke="#141414" stroke-width="3.4" stroke-linecap="round"/>' +
+          '<path d="M30 50 Q20 54 14 48 Q22 44 30 46Z" fill="#7ed957" stroke="#141414" stroke-width="2.6"/>' +
+          '<path d="M34 50 Q44 54 50 48 Q42 44 34 46Z" fill="#7ed957" stroke="#141414" stroke-width="2.6"/>' +
+          '<path d="M32 10 L37.5 24 L52 24.5 L41 33.5 L44.5 48 L32 40 L19.5 48 L23 33.5 L12 24.5 L26.5 24Z" fill="'+t.color+'" stroke="#141414" stroke-width="3.2" stroke-linejoin="round"/>' +
+          '<circle cx="32" cy="31" r="4.4" fill="#fff3b0" stroke="#141414" stroke-width="2.4"/>';
+      }
+      var legs =
+        '<g class="legs" stroke="#141414" stroke-width="3.4" stroke-linecap="round">' +
+          '<line class="legL" x1="26" y1="50" x2="22" y2="60"/>' +
+          '<line class="legR" x1="38" y1="50" x2="42" y2="60"/>' +
+        '</g>';
+      return '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle class="ringbg" cx="32" cy="32" r="28"></circle>' +
+        '<circle class="ring" cx="32" cy="32" r="28" stroke-dasharray="'+RING_C.toFixed(1)+'" stroke-dashoffset="'+RING_C.toFixed(1)+'"></circle>' +
+        '<g class="art">' + legs + inner + '</g></svg>';
+    }
+    function miniArt(type){
+      // ringless icon for market rows
+      var svg = podArt(type);
+      return svg.replace(/<circle class="ringbg"[^>]*><\/circle>/,"").replace(/<circle class="ring"[^>]*><\/circle>/,"");
+    }
+
+    /* ================= Small helpers ================= */
+    function rand(a,b){ return a + Math.random()*(b-a); }
+    function randType(){
+      var r = Math.random();
+      if (r < 0.44) return "green";
+      if (r < 0.76) return "pink";
+      return "blue";
+    }
+    var toastTimer = 0;
+    function toast(msg, ms){
+      el.toast.textContent = msg;
+      el.toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function(){ el.toast.hidden = true; }, ms || 2600);
+    }
+    function shake(){
+      el.stage.classList.remove("shake");
+      void el.stage.offsetWidth;
+      el.stage.classList.add("shake");
+      setTimeout(function(){ el.stage.classList.remove("shake"); }, 480);
+    }
+
+    /* ================= HUD / ticker / laws rendering ================= */
+    function renderHUD(){
+      el.bank.textContent = S.banked;
+      el.night.textContent = S.night;
+      el.inv.textContent = "PEA " + S.inv.green + " · BERRY " + S.inv.pink + " · STAR " + S.inv.blue;
+      var parts = TYPE_KEYS.map(function(k){
+        var d = S.priceDelta[k];
+        var arrow = d > 0 ? ' <span class="up">▲'+d+'</span>' : (d < 0 ? ' <span class="down">▼'+(-d)+'</span>' : "");
+        return TYPES[k].short + " " + S.prices[k] + "c" + arrow;
+      });
+      el.ticker.innerHTML = "<span>🏷 TONIGHT'S PRICES:</span><span>" + parts.join("</span><span>") + "</span>";
+      for (var i=0;i<3;i++){
+        var b = $("help"+i);
+        if (b) b.style.display = (S.phase === "night" && !S.helpersUsed[i]) ? "" : "none";
+      }
+      el.bell.style.display = (S.phase === "night") ? "" : "none";
+    }
+    function renderLaws(newNight){
+      if (!S.laws.length){
+        el.lawsList.innerHTML = '<div class="none">No laws yet. Just you, the pods, and the humming.</div>';
+        return;
+      }
+      el.lawsList.innerHTML = S.laws.map(function(l){
+        return '<div class="lawitem' + (l.night === newNight ? " new" : "") + '">NIGHT ' + l.night + " — " + l.text + "</div>";
+      }).join("");
+    }
+
+    /* ================= Juice (decorative only) ================= */
+    function particles(x, y, color){
+      for (var i=0;i<8;i++){
+        var p = document.createElement("div");
+        p.className = "particle";
+        p.style.background = color;
+        p.style.left = x + "px"; p.style.top = y + "px";
+        document.body.appendChild(p);
+        var ang = (Math.PI*2*i)/8 + rand(-0.3,0.3), dist = rand(26,58);
+        try{
+          var anim = p.animate([
+            { transform:"translate(0,0) rotate(0deg)", opacity:1 },
+            { transform:"translate("+(Math.cos(ang)*dist)+"px,"+(Math.sin(ang)*dist - 12)+"px) rotate("+rand(-160,160)+"deg)", opacity:0 }
+          ], { duration:420, easing:"cubic-bezier(.2,.8,.3,1)" });
+          anim.onfinish = (function(node){ return function(){ node.remove(); }; })(p);
+        }catch(e){ p.remove(); }
+      }
+    }
+    function coinFly(fromX, fromY){
+      var target = el.bank.getBoundingClientRect();
+      var c = document.createElement("div");
+      c.className = "coinghost"; c.textContent = "¢";
+      c.style.left = (fromX-11) + "px"; c.style.top = (fromY-11) + "px";
+      document.body.appendChild(c);
+      try{
+        var anim = c.animate([
+          { transform:"translate(0,0) scale(1)", opacity:1 },
+          { transform:"translate("+(target.left + target.width/2 - fromX)+"px,"+(target.top + target.height/2 - fromY)+"px) scale(.55)", opacity:.9 }
+        ], { duration:520, easing:"cubic-bezier(.3,.7,.4,1)" });
+        anim.onfinish = function(){ c.remove(); };
+      }catch(e){ c.remove(); }
+    }
+    function floatText(x, y, text, color){
+      var f = document.createElement("div");
+      f.className = "floattext"; f.textContent = text;
+      if (color) f.style.color = color;
+      f.style.left = x + "px"; f.style.top = y + "px";
+      document.body.appendChild(f);
+      setTimeout(function(){ f.remove(); }, 820);
+    }
+    function splat(x, y, stageRect){
+      var s = document.createElement("div");
+      s.className = "splat";
+      s.style.left = (x - 20 - stageRect.left) + "px";
+      s.style.top = (y - 13 - stageRect.top) + "px";
+      el.stage.appendChild(s);
+      setTimeout(function(){ s.remove(); }, 720);
+    }
+    function confetti(){
+      var colors = ["#7ed957","#ff8fc7","#7cc7ff","#ffd23f","#ff6b5e"];
+      for (var i=0;i<70;i++){
+        var c = document.createElement("div");
+        c.className = "confetti";
+        c.style.left = rand(0,98) + "vw";
+        c.style.background = colors[i % colors.length];
+        document.body.appendChild(c);
+        try{
+          var anim = c.animate([
+            { transform:"translateY(0) rotate(0deg)" },
+            { transform:"translateY(108vh) rotate("+rand(360,900)+"deg)" }
+          ], { duration:rand(1800,3400), delay:rand(0,700), easing:"cubic-bezier(.3,.6,.6,1)" });
+          anim.onfinish = (function(node){ return function(){ node.remove(); }; })(c);
+        }catch(e){ c.remove(); }
+      }
+    }
+
+    /* ================= Night setup ================= */
+    function windowHalf(){
+      return S.night >= 3 ? 0.7 : 1.2; // N3 RAIN shrinks windows
+    }
+    function bitterPay(){
+      return S.night >= 4 ? 0 : 1;     // N4 PRICE FLOOR
+    }
+    function startNight(){
+      S.phase = "night";
+      S.nightElapsed = 0;
+      S.nightDur = 30;
+      S.slugTimer = 2.5;
+      S.mothTimer = 3;
+      // law for this night (stacks, never reverses)
+      var lawText = LAWS_BY_NIGHT[S.night];
+      if (lawText && !S.laws.some(function(l){ return l.night === S.night; })){
+        S.laws.unshift({ night:S.night, text:lawText });
+        renderLaws(S.night);
+        toast("NEW LAW — NIGHT " + S.night + ": " + lawText, 3600);
+        sndLaw();
+      } else {
+        renderLaws(-1);
+      }
+      buildPods();
+      renderHUD();
+      el.timerChip.classList.remove("low");
+      el.timer.textContent = "30";
+      el.timeFill.style.width = "100%";
+      S.lastTs = 0;
+      cancelAnimationFrame(S.raf);
+      S.raf = requestAnimationFrame(tick);
+    }
+    function buildPods(){
+      S.pods = [];
+      S.pests.forEach(function(p){ p.btn.remove(); });
+      S.pests = [];
+      el.patches.innerHTML = "";
+      var perPatch = (S.night === 6) ? 8 : 4;
+      el.stage.classList.toggle("night6", S.night === 6);
+      var labels = ["PATCH A","PATCH B","PATCH C"];
+      for (var pi=0; pi<3; pi++){
+        var patch = document.createElement("div");
+        patch.className = "patch";
+        patch.innerHTML = '<span class="patchlabel">' + labels[pi] + "</span>";
+        var grid = document.createElement("div");
+        grid.className = "podgrid";
+        patch.appendChild(grid);
+        el.patches.appendChild(patch);
+        for (var i=0; i<perPatch; i++){
+          var type = randType();
+          var ripenAt = (S.night === 6) ? rand(1,24) : rand(2,26);
+          var pod = {
+            type:type, patch:pi, ripenAt:ripenAt,
+            state:"growing", // growing | harvested | bitter | walked | eaten
+            inWindow:false,
+            btn:null, ring:null, art:null
+          };
+          var b = document.createElement("button");
+          b.className = "pod";
+          b.setAttribute("aria-label", TYPES[type].name);
+          b.innerHTML = podArt(type) + '<div class="podname">' + TYPES[type].name + "</div>";
+          b.addEventListener("pointerdown", (function(pd){ return function(ev){ podTap(pd, ev); }; })(pod));
+          pod.btn = b;
+          pod.ring = b.querySelector(".ring");
+          pod.art = b.querySelector(".art");
+          grid.appendChild(b);
+          S.pods.push(pod);
+        }
+      }
+    }
+
+    /* ================= Pod clicks — resolve SYNCHRONOUSLY ================= */
+    function podCenter(pod){
+      var r = pod.btn.getBoundingClientRect();
+      return { x:r.left + r.width/2, y:r.top + r.height/2 };
+    }
+    function podTap(pod, ev){
+      if (S.phase !== "night" || pod.state !== "growing") return;
+      if (ev) ev.preventDefault();
+      var t = S.nightElapsed, half = windowHalf();
+      var c = podCenter(pod);
+      if (Math.abs(t - pod.ripenAt) <= half){
+        // RIPE — to inventory at full value (sold later at market price)
+        pod.state = "harvested";
+        S.inv[pod.type] += 1;
+        pod.btn.classList.add("harvested");
+        particles(c.x, c.y, TYPES[pod.type].color);
+        floatText(c.x - 14, c.y - 30, "RIPE! 🧺", "#7ed957");
+        sndHarvest();
+        setTimeout(function(){ if (pod.btn) pod.btn.style.visibility = "hidden"; }, 290);
+      } else if (t < pod.ripenAt - half){
+        // BITTER — early click, small immediate bank (0 from night 4)
+        pod.state = "bitter";
+        var pay = bitterPay();
+        S.banked += pay;
+        pod.btn.classList.add("harvested");
+        particles(c.x, c.y, "#c9c9c9");
+        floatText(c.x - 22, c.y - 30, pay > 0 ? "BITTER +1¢" : "BITTER +0¢", "#ffd23f");
+        if (pay > 0) coinFly(c.x, c.y);
+        sndBitter();
+        setTimeout(function(){ if (pod.btn) pod.btn.style.visibility = "hidden"; }, 290);
+      } else {
+        // tapped in the dying instant after the window — it bolts
+        walkOff(pod);
+      }
+      renderHUD();
+    }
+    function walkOff(pod){
+      if (pod.state !== "growing") return;
+      pod.state = "walked";
+      pod.btn.classList.add("walking");
+      var c = podCenter(pod);
+      floatText(c.x - 24, c.y - 34, "IT LEFT! 💨", "#ff6b5e");
+      shake();
+      sndWalk();
+      var b = pod.btn;
+      setTimeout(function(){ if (b) b.style.visibility = "hidden"; }, 1020);
+    }
+    function eatPod(pod){
+      if (pod.state !== "growing") return;
+      pod.state = "eaten";
+      pod.btn.style.visibility = "hidden";
+      var c = podCenter(pod);
+      floatText(c.x - 20, c.y - 34, "EATEN! 🐌", "#ff6b5e");
+      shake();
+      renderHUD();
+    }
+
+    /* ================= Helpers — one patch each, gone for the RUN ================= */
+    function useHelper(idx){
+      if (S.phase !== "night" || S.helpersUsed[idx]) return;
+      // patch with the most unharvested pods
+      var counts = [0,0,0];
+      S.pods.forEach(function(p){ if (p.state === "growing") counts[p.patch]++; });
+      var best = 0;
+      for (var i=1;i<3;i++) if (counts[i] > counts[best]) best = i;
+      if (counts[best] === 0){ toast("No pods left to harvest!"); return; }
+      S.helpersUsed[idx] = true;
+      var got = { green:0, pink:0, blue:0 }, lastC = null;
+      S.pods.forEach(function(p){
+        if (p.patch === best && p.state === "growing"){
+          p.state = "harvested";
+          S.inv[p.type] += 1;
+          got[p.type] += 1;
+          p.btn.classList.add("harvested");
+          lastC = podCenter(p);
+          var cc = lastC;
+          particles(cc.x, cc.y, TYPES[p.type].color);
+          (function(btn){ setTimeout(function(){ btn.style.visibility = "hidden"; }, 290); })(p.btn);
+        }
+      });
+      if (lastC) coinFly(lastC.x, lastC.y);
+      sndHarvest(); sndCoin();
+      toast(HELPERS[idx].emo + " " + HELPERS[idx].name + " harvested PATCH " + "ABC"[best] +
+            " (+ " + (got.green+got.pink+got.blue) + " sprouts) — now napping for the rest of the run. 💤", 3200);
+      renderHUD();
+    }
+
+    /* ================= Pests: slugs (N2+) & midnight moths (N5+) ================= */
+    function spawnSlug(stageRect){
+      var growing = S.pods.filter(function(p){ return p.state === "growing"; });
+      if (!growing.length) return;
+      var fromLeft = Math.random() < 0.5;
+      var b = document.createElement("button");
+      b.className = "pest telegraph";
+      b.textContent = "🐌";
+      b.setAttribute("aria-label", "Slug — click to squish");
+      el.stage.appendChild(b);
+      var pest = {
+        kind:"slug", btn:b,
+        x: fromLeft ? 6 : stageRect.width - 50,
+        y: rand(10, Math.max(20, stageRect.height - 60)),
+        state:"telegraph", tele:2, target:null, vx:0, vy:0
+      };
+      b.style.left = pest.x + "px"; b.style.top = pest.y + "px";
+      b.addEventListener("pointerdown", function(ev){ ev.preventDefault(); ev.stopPropagation(); squishPest(pest); });
+      S.pests.push(pest);
+    }
+    function spawnMoth(stageRect){
+      var golden = S.pods.filter(function(p){ return p.state === "growing" && p.inWindow; });
+      if (!golden.length) return;
+      var b = document.createElement("button");
+      b.className = "pest moth";
+      b.textContent = "🦋";
+      b.setAttribute("aria-label", "Midnight moth — click to shoo");
+      el.stage.appendChild(b);
+      var pest = {
+        kind:"moth", btn:b,
+        x: 10,
+        y: 4, state:"move", tele:0, target:golden[Math.floor(Math.random()*golden.length)]
+      };
+      pest.x = rand(10, Math.max(20, stageRect.width - 48));
+      b.style.left = pest.x + "px"; b.style.top = pest.y + "px";
+      b.addEventListener("pointerdown", function(ev){ ev.preventDefault(); ev.stopPropagation(); squishPest(pest); });
+      S.pests.push(pest);
+    }
+    function squishPest(pest){
+      if (S.phase !== "night") return;
+      var idx = S.pests.indexOf(pest);
+      if (idx === -1) return;
+      S.pests.splice(idx, 1);
+      var stageRect = el.stage.getBoundingClientRect();
+      var r = pest.btn.getBoundingClientRect();
+      splat(r.left + r.width/2, r.top + r.height/2, stageRect);
+      pest.btn.remove();
+      sndSquish();
+    }
+    function removePest(pest){
+      var idx = S.pests.indexOf(pest);
+      if (idx !== -1) S.pests.splice(idx, 1);
+      pest.btn.remove();
+    }
+    function updatePests(dt, stageRect){
+      // spawn timers
+      if (S.night >= 2){
+        S.slugTimer -= dt;
+        if (S.slugTimer <= 0){ spawnSlug(stageRect); S.slugTimer = rand(6, 10); }
+      }
+      if (S.night >= 5){
+        S.mothTimer -= dt;
+        if (S.mothTimer <= 0){ spawnMoth(stageRect); S.mothTimer = rand(3.5, 6); }
+      }
+      for (var i = S.pests.length - 1; i >= 0; i--){
+        var pest = S.pests[i];
+        if (pest.state === "telegraph"){
+          pest.tele -= dt;
+          if (pest.tele <= 0){
+            pest.state = "move";
+            pest.btn.classList.remove("telegraph");
+          }
+          continue;
+        }
+        // (re)target: slugs chase ripening pods, moths chase golden pods
+        if (!pest.target || pest.target.state !== "growing" || (pest.kind === "moth" && !pest.target.inWindow)){
+          var pool = S.pods.filter(function(p){
+            return p.state === "growing" && (pest.kind === "slug" ? true : p.inWindow);
+          });
+          if (!pool.length){
+            if (pest.kind === "moth"){ removePest(pest); continue; }
+            pool = S.pods.filter(function(p){ return p.state === "growing"; });
+            if (!pool.length){ removePest(pest); continue; }
+          }
+          // nearest wins
+          var pc = { x: pest.x + 22, y: pest.y + 22 };
+          pool.sort(function(a, b2){
+            var ca = podCenter(a), cb = podCenter(b2);
+            var da = (ca.x-pc.x)*(ca.x-pc.x) + (ca.y-pc.y)*(ca.y-pc.y);
+            var db = (cb.x-pc.x)*(cb.x-pc.x) + (cb.y-pc.y)*(cb.y-pc.y);
+            return da - db;
+          });
+          pest.target = pool[0];
+        }
+        var tc = podCenter(pest.target);
+        var tx = tc.x - stageRect.left - 22, ty = tc.y - stageRect.top - 22;
+        var dx = tx - pest.x, dy = ty - pest.y;
+        var dist = Math.sqrt(dx*dx + dy*dy);
+        var speed = pest.kind === "slug" ? 55 : 210; // px per second
+        if (dist < 16){
+          if (pest.kind === "slug"){ eatPod(pest.target); }
+          else {
+            // moth steals the golden moment: pod bolts in fright
+            var mp = pest.target;
+            removePest(pest);
+            walkOff(mp);
+            continue;
+          }
+          removePest(pest);
+          continue;
+        }
+        var step = Math.min(dist, speed * dt);
+        pest.x += (dx / dist) * step;
+        pest.y += (dy / dist) * step;
+        pest.btn.style.left = pest.x + "px";
+        pest.btn.style.top = pest.y + "px";
+      }
+    }
+
+    /* ================= Main loop ================= */
+    function tick(ts){
+      if (S.phase !== "night") return;
+      if (!S.lastTs) S.lastTs = ts;
+      var dt = Math.min(0.05, (ts - S.lastTs) / 1000);
+      S.lastTs = ts;
+      S.nightElapsed += dt;
+      var remain = Math.max(0, S.nightDur - S.nightElapsed);
+      var shown = Math.ceil(remain);
+      if (el.timer.textContent !== String(shown)) el.timer.textContent = shown;
+      el.timerChip.classList.toggle("low", remain <= 6);
+      el.timeFill.style.width = (remain / S.nightDur * 100) + "%";
+      el.timeFill.style.background = remain <= 6 ? "var(--red)" : "var(--green)";
+
+      var half = windowHalf();
+      var stageRect = el.stage.getBoundingClientRect();
+      S.pods.forEach(function(pod){
+        if (pod.state !== "growing") return;
+        var t = S.nightElapsed;
+        var frac = Math.min(1, t / pod.ripenAt);
+        pod.ring.style.strokeDashoffset = (RING_C * (1 - frac)).toFixed(1);
+        var grow = 0.62 + 0.38 * frac;
+        pod.art.style.transform = "scale(" + grow.toFixed(3) + ")";
+        var inW = Math.abs(t - pod.ripenAt) <= half;
+        if (inW !== pod.inWindow){
+          pod.inWindow = inW;
+          pod.btn.classList.toggle("inwindow", inW);
+          if (inW) beep(1320, 0.05, "sine", 0.025);
+        }
+        if (t > pod.ripenAt + half) walkOff(pod);
+      });
+      updatePests(dt, stageRect);
+
+      if (remain <= 0){ endNight(); return; }
+      S.raf = requestAnimationFrame(tick);
+    }
+    function endNight(){
+      cancelAnimationFrame(S.raf);
+      S.phase = "market";
+      S.pests.forEach(function(p){ p.btn.remove(); });
+      S.pests = [];
+      sndBell();
+      openMarket();
+      renderHUD();
+    }
+
+    /* ================= Market ================= */
+    function openMarket(){
+      S.soldThisMarket = { green:0, pink:0, blue:0 };
+      el.marketTitle.textContent = S.night >= 7 ? "🧺 The Final Market" : "🧺 Night Market — after Night " + S.night;
+      renderMarket();
+      el.ovMarket.hidden = false;
+    }
+    function renderMarket(){
+      var notes = "";
+      S.crashNote.forEach(function(k){
+        notes += '<div class="crashnote">📉 ' + TYPES[k].short + " price crashed — last market was flooded. Now " + S.prices[k] + "c.</div>";
+      });
+      TYPE_KEYS.forEach(function(k){
+        if (S.floodedNext[k] && S.soldThisMarket[k] >= 5){
+          notes += '<div class="floodnote">⚠️ ' + TYPES[k].short + " flooded — price crashes next market! Sell a different type, or hold.</div>";
+        }
+      });
+      el.marketNotes.innerHTML = notes;
+      el.marketRows.innerHTML = TYPE_KEYS.map(function(k){
+        var n = S.inv[k], price = S.prices[k];
+        var sellBtn = n > 0
+          ? '<button class="sellbtn" data-sell="' + k + '">SELL ' + n + " × " + price + "c = " + (n*price) + "¢</button>"
+          : '<span style="font-weight:800;opacity:.6;">none in the basket</span>';
+        return '<div class="mrow">' +
+          '<div class="mico">' + miniArt(k) + "</div>" +
+          '<div class="minfo">' + TYPES[k].name + ' — <span class="cnt">' + n + "</span> in basket · " + price + "c each</div>" +
+          sellBtn + "</div>";
+      }).join("");
+      el.marketBank.textContent = S.banked;
+      $("btnNextNight").textContent = S.night >= 7 ? "CLOSE THE STAND — FINAL TALLY ▸" : "NEXT NIGHT " + (S.night + 1) + " ▸";
+      var rows = el.marketRows.querySelectorAll("[data-sell]");
+      rows.forEach(function(btn){
+        btn.addEventListener("click", function(){ sellType(btn.getAttribute("data-sell")); });
+      });
+    }
+    function sellType(k){
+      if (S.phase !== "market") return;
+      var n = S.inv[k];
+      if (n <= 0) return;
+      var gain = n * S.prices[k];
+      S.inv[k] = 0;
+      S.banked += gain;
+      S.soldThisMarket[k] += n;
+      if (S.soldThisMarket[k] >= 5) S.floodedNext[k] = true;
+      sndCoin();
+      if (S.floodedNext[k]) toast("⚠️ " + TYPES[k].short + " flooded (sold " + S.soldThisMarket[k] + ") — its price crashes next market!", 3000);
+      renderMarket();
+      renderHUD();
+    }
+    function sellAll(){
+      TYPE_KEYS.forEach(function(k){ if (S.inv[k] > 0) sellType(k); });
+    }
+    function nextNight(){
+      if (S.phase !== "market") return;
+      el.ovMarket.hidden = true;
+      if (S.night >= 7){ endGame(); return; }
+      // nightly price drift ±1–2 (min 1) + flood crash halving
+      S.crashNote = [];
+      TYPE_KEYS.forEach(function(k){
+        var drift = Math.round(rand(-2, 2));
+        if (drift === 0) drift = Math.random() < 0.5 ? -1 : 1;
+        var p = S.prices[k] + drift;
+        if (S.floodedNext[k]){
+          p = Math.floor(p / 2);
+          S.crashNote.push(k);
+        }
+        S.prices[k] = Math.max(1, p);
+        S.priceDelta[k] = drift;
+        S.floodedNext[k] = false;
+      });
+      S.night += 1;
+      startNight();
+    }
+
+    /* ================= End / retry ================= */
+    function endGame(){
+      S.phase = "end";
+      var win = S.banked >= 150;
+      $("endTitle").textContent = win ? "🎉 PARKING LOT DENIED" : "🚧 THE PARKING LOT WINS";
+      $("endText").textContent = win
+        ? "You banked " + S.banked + " coins. The greenhouse stays, the sprouts keep humming, and the landlord is out there measuring a parking lot that will never exist."
+        : "You banked " + S.banked + " of 150 coins. By dawn the rooftop is gravel and painted lines — but somewhere under the asphalt, a sprout is still humming.";
+      $("endBank").textContent = S.banked;
+      el.ovEnd.hidden = false;
+      renderHUD();
+      if (win){ confetti(); sndCoin(); setTimeout(sndHarvest, 200); }
+      else { sndWalk(); }
+    }
+    function resetRun(){
+      cancelAnimationFrame(S.raf);
+      var keepMuted = S.muted;
+      S = freshState();
+      S.muted = keepMuted;
+      el.ovMarket.hidden = true;
+      el.ovEnd.hidden = true;
+      el.ovStory2.hidden = true;
+      el.ovStory1.hidden = false;
+      el.patches.innerHTML = "";
+      renderLaws(-1);
+      renderHUD();
+      el.timer.textContent = "30";
+      el.timeFill.style.width = "100%";
+    }
+
+    /* ================= Wiring ================= */
+    $("btnStory1").addEventListener("click", function(){
+      el.ovStory1.hidden = true;
+      el.ovStory2.hidden = false;
+      S.phase = "story2";
+      beep(740, 0.07, "square", 0.05);
+    });
+    $("btnStory2").addEventListener("click", function(){
+      el.ovStory2.hidden = true;
+      startNight();
+    });
+    $("btnSellAll").addEventListener("click", sellAll);
+    $("btnNextNight").addEventListener("click", nextNight);
+    $("btnRetry").addEventListener("click", resetRun);
+    el.bell.addEventListener("click", function(){
+      if (S.phase === "night"){ endNight(); renderHUD(); }
+    });
+    for (var hi = 0; hi < 3; hi++){
+      (function(idx){
+        $("help" + idx).addEventListener("click", function(){ useHelper(idx); });
+      })(hi);
+    }
+    el.mute.addEventListener("click", function(){
+      S.muted = !S.muted;
+      el.mute.textContent = S.muted ? "🔇" : "🔊";
+      if (!S.muted) beep(880, 0.06, "square", 0.05);
+    });
+
+    document.addEventListener("keydown", function(ev){
+      var k = ev.key;
+      if (k === "Enter"){
+        if (S.phase === "story1"){ ev.preventDefault(); $("btnStory1").click(); }
+        else if (S.phase === "story2"){ ev.preventDefault(); $("btnStory2").click(); }
+        else if (S.phase === "end"){ ev.preventDefault(); resetRun(); }
+        return;
+      }
+      if (S.phase === "night"){
+        if (k === " "){ ev.preventDefault(); endNight(); renderHUD(); }
+        else if (k === "1") useHelper(0);
+        else if (k === "2") useHelper(1);
+        else if (k === "3") useHelper(2);
+      } else if (S.phase === "market"){
+        if (k === "s" || k === "S") sellAll();
+        else if (k === " "){ ev.preventDefault(); }
+      } else if (k === " "){ ev.preventDefault(); }
+    });
+
+    /* ================= Boot ================= */
+    renderLaws(-1);
+    renderHUD();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1820 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Gutplinko</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --page: #ffdf5d;
+        --page-accent: #ff8fb2;
+        --ink: #12030d;
+        --panel: #fff8e7;
+        --panel-2: #ffffff;
+        --muted: #5c4350;
+        --teal: #00c2a8;
+        --pink: #ff5c8a;
+        --orange: #ff8a00;
+        --yellow: #ffe600;
+        --purple: #673ab7;
+        --green: #35d461;
+        --red: #e9283e;
+        --shadow: #12030d;
+        --stage-shadow: #12030d;
+        --chip: #12030d;
+        --chip-text: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #17051f;
+          --page-accent: #3b103f;
+          --ink: #fff8e7;
+          --panel: #2a0a2e;
+          --panel-2: #3b123d;
+          --muted: #e7bfd2;
+          --shadow: #000000;
+          --stage-shadow: #000000;
+          --chip: #fff8e7;
+          --chip-text: #17051f;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { min-height: 100%; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        background:
+          linear-gradient(90deg, transparent 0 47px, color-mix(in srgb, var(--ink) 10%, transparent) 47px 50px, transparent 50px),
+          linear-gradient(0deg, transparent 0 47px, color-mix(in srgb, var(--ink) 8%, transparent) 47px 50px, transparent 50px),
+          var(--page);
+        font-family: "Archivo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      button:focus-visible {
+        outline: 4px solid var(--teal);
+        outline-offset: 3px;
+      }
+
+      .shell {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+        padding: clamp(12px, 2.5vw, 28px);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 326px;
+        gap: clamp(16px, 2.4vw, 28px);
+        align-items: start;
+      }
+
+      .onboard {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+        border: 3px solid var(--ink);
+        background: var(--teal);
+        color: #07120f;
+        box-shadow: 6px 6px 0 var(--shadow);
+        padding: 10px 12px;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+
+      .onboard::before {
+        content: "";
+        flex: 0 0 auto;
+        width: 0;
+        height: 0;
+        border-left: 9px solid transparent;
+        border-right: 9px solid transparent;
+        border-top: 14px solid #07120f;
+      }
+
+      .onboard.done { display: none; }
+
+      .stage {
+        position: relative;
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        border: 5px solid #12030d;
+        background: #20051f;
+        box-shadow: 12px 12px 0 var(--stage-shadow);
+        overflow: hidden;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 5;
+        touch-action: none;
+        cursor: crosshair;
+      }
+
+      .vignette {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        box-shadow: inset 0 0 54px 22px rgba(233, 40, 62, 0.78);
+      }
+
+      .vignette.low {
+        opacity: 1;
+        animation: heartbeat 0.82s ease-in-out infinite;
+      }
+
+      @keyframes heartbeat {
+        0%, 100% { box-shadow: inset 0 0 38px 12px rgba(233, 40, 62, 0.45); }
+        18% { box-shadow: inset 0 0 72px 30px rgba(233, 40, 62, 0.9); }
+        34% { box-shadow: inset 0 0 46px 16px rgba(233, 40, 62, 0.58); }
+        52% { box-shadow: inset 0 0 66px 26px rgba(233, 40, 62, 0.82); }
+      }
+
+      .intro-overlay,
+      .end-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        padding: 22px;
+        background: rgba(18, 3, 13, 0.78);
+      }
+
+      .intro-overlay.hidden,
+      .end-overlay.hidden { display: none; }
+
+      .intro-card {
+        width: min(500px, 100%);
+        max-height: calc(100% - 8px);
+        overflow-y: auto;
+        border: 5px solid #12030d;
+        background: #fff8e7;
+        color: #12030d;
+        box-shadow: 10px 10px 0 #00c2a8;
+        padding: clamp(18px, 4vw, 30px);
+      }
+
+      .intro-step {
+        display: inline-block;
+        margin: 0 0 12px;
+        border: 3px solid #12030d;
+        background: #ff5c8a;
+        padding: 5px 8px;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 0.76rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .intro-card h1 {
+        margin: 0;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: clamp(1.7rem, 7vw, 3rem);
+        line-height: 0.98;
+        text-transform: uppercase;
+      }
+
+      .intro-copy {
+        margin: 14px 0 18px;
+        font-size: clamp(0.92rem, 2.8vw, 1.04rem);
+        font-weight: 700;
+        line-height: 1.42;
+      }
+
+      .intro-copy p { margin: 0 0 10px; }
+      .intro-copy p:last-child { margin-bottom: 0; }
+
+      .intro-list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .intro-list li {
+        display: grid;
+        grid-template-columns: 31px 1fr;
+        gap: 9px;
+        align-items: start;
+      }
+
+      .intro-list strong {
+        display: grid;
+        width: 29px;
+        height: 29px;
+        place-items: center;
+        border: 3px solid #12030d;
+        background: #ffe600;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        line-height: 1;
+      }
+
+      .intro-action {
+        width: 100%;
+        min-height: 52px;
+        border: 4px solid #12030d;
+        background: #00c2a8;
+        color: #07120f;
+        box-shadow: 6px 6px 0 #12030d;
+        cursor: pointer;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        text-transform: uppercase;
+      }
+
+      .intro-action:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 8px 8px 0 #12030d;
+      }
+
+      .intro-action:active {
+        transform: translate(3px, 3px);
+        box-shadow: 3px 3px 0 #12030d;
+      }
+
+      .end-card {
+        width: min(420px, 100%);
+        border: 5px solid #12030d;
+        background: #fff8e7;
+        color: #12030d;
+        box-shadow: 10px 10px 0 #12030d;
+        padding: clamp(20px, 4vw, 32px);
+        text-align: center;
+      }
+
+      .end-kicker {
+        display: inline-block;
+        margin: 0 0 12px;
+        border: 3px solid #12030d;
+        background: var(--pink);
+        padding: 5px 8px;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 0.78rem;
+        letter-spacing: 0.04em;
+      }
+
+      .end-card h1 {
+        margin: 0;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: clamp(2rem, 9vw, 3.7rem);
+        line-height: 0.94;
+        text-transform: uppercase;
+      }
+
+      .end-detail {
+        margin: 14px 0 18px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      .final-score {
+        border: 3px solid #12030d;
+        background: var(--yellow);
+        padding: 10px;
+        margin-bottom: 18px;
+      }
+
+      .final-score span {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+      }
+
+      .final-score strong {
+        display: block;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 2.2rem;
+        line-height: 1;
+      }
+
+      .control-row {
+        max-width: 680px;
+        margin: 16px auto 0;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      .drop-button,
+      .restart-button {
+        border: 4px solid #12030d;
+        box-shadow: 7px 7px 0 var(--shadow);
+        cursor: pointer;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        text-transform: uppercase;
+      }
+
+      .drop-button {
+        min-height: 58px;
+        padding: 12px 18px;
+        background: var(--yellow);
+        color: #12030d;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        transition: transform 90ms ease, box-shadow 90ms ease;
+      }
+
+      .drop-button::before {
+        content: "";
+        width: 0;
+        height: 0;
+        border-left: 9px solid transparent;
+        border-right: 9px solid transparent;
+        border-top: 15px solid #12030d;
+      }
+
+      .drop-button:hover,
+      .restart-button:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 9px 9px 0 var(--shadow);
+      }
+
+      .drop-button:active,
+      .restart-button:active {
+        transform: translate(4px, 4px);
+        box-shadow: 3px 3px 0 var(--shadow);
+      }
+
+      .drop-button.hidden { display: none; }
+
+      .event-line {
+        min-height: 58px;
+        margin: 0;
+        border: 3px solid var(--ink);
+        background: var(--panel);
+        box-shadow: 6px 6px 0 var(--shadow);
+        padding: 11px 12px;
+        font-weight: 800;
+        line-height: 1.3;
+        display: flex;
+        align-items: center;
+      }
+
+      .side-panel {
+        display: grid;
+        gap: 16px;
+      }
+
+      .panel {
+        border: 4px solid var(--ink);
+        background: var(--panel);
+        box-shadow: 8px 8px 0 var(--shadow);
+        padding: 16px;
+      }
+
+      .panel h2 {
+        margin: 0 0 14px;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 1rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .stat {
+        border: 3px solid var(--ink);
+        background: var(--panel-2);
+        padding: 10px;
+        min-height: 76px;
+      }
+
+      .stat.wide { grid-column: 1 / -1; }
+
+      .stat-label {
+        display: block;
+        margin-bottom: 5px;
+        color: var(--muted);
+        font-size: 0.72rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .stat-value {
+        display: block;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: clamp(1.35rem, 4vw, 1.8rem);
+        line-height: 1;
+      }
+
+      .hearts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        min-height: 30px;
+        align-items: center;
+      }
+
+      .heart-icon {
+        width: 24px;
+        height: 22px;
+        background: var(--red);
+        clip-path: polygon(50% 100%, 8% 68%, 0 42%, 5% 18%, 24% 4%, 42% 8%, 50% 20%, 58% 8%, 76% 4%, 95% 18%, 100% 42%, 92% 68%);
+        filter: drop-shadow(2px 2px 0 #12030d);
+      }
+
+      .heart-icon.empty {
+        background: color-mix(in srgb, var(--muted) 35%, transparent);
+      }
+
+      .depth-track {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        margin-top: 12px;
+      }
+
+      .depth-cell {
+        height: 18px;
+        border: 3px solid var(--ink);
+        background: var(--panel-2);
+      }
+
+      .depth-cell.done { background: var(--teal); }
+      .depth-cell.current { background: var(--orange); }
+
+      .rules-list,
+      .key-list {
+        display: grid;
+        gap: 9px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .rule-item {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 9px;
+        align-items: center;
+        border: 3px solid var(--ink);
+        background: var(--panel-2);
+        padding: 8px;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+
+      .rule-depth {
+        background: var(--chip);
+        color: var(--chip-text);
+        padding: 5px 6px;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 0.72rem;
+        white-space: nowrap;
+      }
+
+      .key-item {
+        display: grid;
+        grid-template-columns: 42px 1fr;
+        gap: 10px;
+        align-items: center;
+        font-weight: 750;
+        line-height: 1.25;
+      }
+
+      .key-item strong {
+        display: block;
+        font-family: "Archivo Black", "Arial Black", sans-serif;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+      }
+
+      .key-item span { color: var(--muted); font-size: 0.88rem; }
+
+      .key-icon {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+      }
+
+      .key-icon svg {
+        display: block;
+        width: 36px;
+        height: 36px;
+      }
+
+      .key-icon.has-svg::before,
+      .key-icon.has-svg::after { content: none; }
+
+      .key-icon.flesh::before {
+        content: "";
+        width: 30px;
+        height: 30px;
+        background: var(--pink);
+        border: 3px solid #12030d;
+        border-radius: 50% 46% 54% 48%;
+        box-shadow: -8px 2px 0 -3px var(--pink), 8px 3px 0 -3px var(--pink);
+      }
+
+      .key-icon.tooth::before {
+        content: "";
+        width: 28px;
+        height: 34px;
+        background: #fff8e7;
+        border: 3px solid #12030d;
+        clip-path: polygon(8% 0, 92% 0, 78% 58%, 50% 100%, 22% 58%);
+      }
+
+      .key-icon.eye::before {
+        content: "";
+        width: 34px;
+        height: 34px;
+        background: #fff8e7;
+        border: 3px solid #12030d;
+        border-radius: 50%;
+      }
+
+      .key-icon.eye::after {
+        content: "";
+        position: absolute;
+        width: 15px;
+        height: 15px;
+        background: var(--purple);
+        border: 3px solid #12030d;
+        border-radius: 50%;
+      }
+
+      .key-icon.pulse::before {
+        content: "";
+        width: 34px;
+        height: 34px;
+        background: var(--orange);
+        border: 3px solid #12030d;
+        clip-path: polygon(50% 0, 61% 22%, 84% 10%, 82% 36%, 100% 46%, 82% 59%, 88% 84%, 64% 79%, 50% 100%, 36% 79%, 12% 84%, 18% 59%, 0 46%, 18% 36%, 16% 10%, 39% 22%);
+      }
+
+      .restart-button {
+        width: 100%;
+        min-height: 50px;
+        background: var(--panel-2);
+        padding: 10px 12px;
+      }
+
+      .tiny-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.86rem;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; }
+        .side-panel { grid-template-columns: 1fr 1fr; }
+        .side-panel .panel:last-child { grid-column: 1 / -1; }
+      }
+
+      @media (max-width: 620px) {
+        .shell { padding: 10px; }
+        .control-row { grid-template-columns: 1fr; }
+        .drop-button { justify-content: center; width: 100%; }
+        .side-panel { grid-template-columns: 1fr; }
+        .stage { box-shadow: 7px 7px 0 var(--stage-shadow); }
+        .panel { box-shadow: 6px 6px 0 var(--shadow); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="layout">
+        <section aria-label="Gutplinko game board">
+          <p class="onboard" id="onboard">Aim with mouse or arrows. Click / Space to drop the heart. Survive 5 descents.</p>
+
+          <div class="stage" id="stage">
+            <canvas id="game" width="720" height="900" aria-label="Living pachinko board. Move the dropper and drop the heart token."></canvas>
+            <div class="vignette" id="vignette" aria-hidden="true"></div>
+
+            <div class="intro-overlay" id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+              <div class="intro-card">
+                <p class="intro-step" id="introStep">Before descent · 1/2</p>
+                <h1 id="introTitle">The city fed you to its last living sewer.</h1>
+                <div class="intro-copy" id="introCopy">
+                  <p>You wake in a gut beneath the streets, holding the only heart it has not digested.</p>
+                  <p>It will release you after five descents. If the heart stops first, you become another peg.</p>
+                </div>
+                <button class="intro-action" id="introAction" type="button">How to survive</button>
+              </div>
+            </div>
+
+            <div class="end-overlay hidden" id="endOverlay" role="dialog" aria-modal="false" aria-labelledby="endTitle">
+              <div class="end-card">
+                <p class="end-kicker" id="endKicker">RUN OVER</p>
+                <h1 id="endTitle">Flatline</h1>
+                <p class="end-detail" id="endDetail"></p>
+                <div class="final-score" aria-label="Final score">
+                  <span>FINAL SCORE</span>
+                  <strong id="finalScore">0</strong>
+                </div>
+                <button class="restart-button" id="restartButton" type="button">Restart run</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <button class="drop-button" id="dropButton" type="button">Drop heart</button>
+            <p class="event-line" id="eventLine" aria-live="polite">The gut is waiting.</p>
+          </div>
+        </section>
+
+        <aside class="side-panel" aria-label="Run status and rules">
+          <section class="panel" aria-labelledby="runHeading">
+            <h2 id="runHeading">Run</h2>
+            <div class="stat-grid">
+              <div class="stat">
+                <span class="stat-label">Depth</span>
+                <span class="stat-value"><span id="depthNow">1</span>/5</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Banked</span>
+                <span class="stat-value" id="bankedScore">0</span>
+              </div>
+              <div class="stat wide">
+                <span class="stat-label">Heartbeats</span>
+                <div class="hearts" id="hearts" aria-label="5 heartbeats remaining"></div>
+              </div>
+              <div class="stat wide">
+                <span class="stat-label">Carried this descent</span>
+                <span class="stat-value" id="carriedScore">0</span>
+              </div>
+            </div>
+            <div class="depth-track" id="depthTrack" aria-hidden="true"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="rulesHeading">
+            <h2 id="rulesHeading">Rules · newest first</h2>
+            <ol class="rules-list" id="rulesList"></ol>
+          </section>
+
+          <section class="panel" aria-labelledby="keyHeading">
+            <h2 id="keyHeading">On the board</h2>
+            <ul class="key-list" id="keyList"></ul>
+            <p class="tiny-note" style="margin-top: 12px;">Peg layouts and slot outcomes reroll every descent.</p>
+            <button class="restart-button" id="sideRestartButton" type="button" style="margin-top: 14px;">Restart run</button>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var stage = document.getElementById("stage");
+        var onboard = document.getElementById("onboard");
+        var introOverlay = document.getElementById("introOverlay");
+        var introStepEl = document.getElementById("introStep");
+        var introTitle = document.getElementById("introTitle");
+        var introCopy = document.getElementById("introCopy");
+        var introAction = document.getElementById("introAction");
+        var dropButton = document.getElementById("dropButton");
+        var eventLine = document.getElementById("eventLine");
+        var endOverlay = document.getElementById("endOverlay");
+        var endKicker = document.getElementById("endKicker");
+        var endTitle = document.getElementById("endTitle");
+        var endDetail = document.getElementById("endDetail");
+        var finalScore = document.getElementById("finalScore");
+        var depthNow = document.getElementById("depthNow");
+        var bankedScore = document.getElementById("bankedScore");
+        var carriedScore = document.getElementById("carriedScore");
+        var heartsEl = document.getElementById("hearts");
+        var depthTrack = document.getElementById("depthTrack");
+        var rulesList = document.getElementById("rulesList");
+        var keyList = document.getElementById("keyList");
+        var vignette = document.getElementById("vignette");
+        var restartButtons = [
+          document.getElementById("restartButton"),
+          document.getElementById("sideRestartButton")
+        ];
+
+        var W = 720;
+        var H = 900;
+        var BOARD = { left: 46, right: 674, top: 42, bottom: 854 };
+        var SLOT_TOP = 690;
+        var SLOT_BOTTOM = 802;
+        var SLOT_COUNT = 5;
+        var TOKEN_R = 17;
+        var MAX_HP = 6;
+        var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var RULES = [
+          { depth: 1, text: "Flesh pegs only" },
+          { depth: 2, text: "Tooth pegs bite" },
+          { depth: 3, text: "Acid slots appear" },
+          { depth: 4, text: "Eye pegs shove toward danger" },
+          { depth: 5, text: "The whole gut sways" }
+        ];
+
+        var PEG_INFO = {
+          flesh: { name: "Flesh peg", note: "+10 meat, first hit", color: "#ff5c8a" },
+          tooth: { name: "Tooth peg", note: "+25 meat · −1 HP", color: "#fff8e7" },
+          eye: { name: "Eye peg", note: "Shoves toward acid", color: "#8b5cf6" },
+          pulse: { name: "Pulsing peg", note: "+15 meat · extra bounce", color: "#ff8a00" }
+        };
+
+        var state = "aim"; // aim | falling | resolved | over | win
+        var introOpen = true;
+        var introPage = 1;
+        var depth = 1;
+        var hp = 5;
+        var score = 0;
+        var carried = 0;
+        var completedDescents = 0;
+        var aimX = W / 2;
+        var pegs = [];
+        var slots = [];
+        var particles = [];
+        var popups = [];
+        var token = { x: W / 2, y: 126, vx: 0, vy: 0, active: false, stuck: 0 };
+        var shake = 0;
+        var lastDamageAt = 0;
+        var resolvedSlot = -1;
+        var resolvedAt = 0;
+        var pendingOutcome = null;
+        var runToken = 0;
+        var backgroundDots = [];
+
+        function rand(min, max) { return min + Math.random() * (max - min); }
+        function randi(min, max) { return Math.floor(rand(min, max + 1)); }
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+        function shuffle(arr) {
+          var a = arr.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+
+        function makeBackgroundDots() {
+          backgroundDots = [];
+          for (var i = 0; i < 110; i++) {
+            backgroundDots.push({
+              x: rand(BOARD.left + 14, BOARD.right - 14),
+              y: rand(BOARD.top + 16, BOARD.bottom - 16),
+              r: rand(1.2, 3.4),
+              a: rand(0.14, 0.42)
+            });
+          }
+        }
+
+        function slotDef(type) {
+          if (type === "meat100") return { type: type, title: "MEAT", sub: "+100", fill: "#00c2a8", text: "#07120f" };
+          if (type === "meat50") return { type: type, title: "MEAT", sub: "+50", fill: "#ff5c8a", text: "#12030d" };
+          if (type === "heat") return { type: type, title: "HEAT", sub: "+1 HP", fill: "#35d461", text: "#07120f" };
+          if (type === "acid") return { type: type, title: "ACID", sub: "−2 HP", fill: "#b6ff00", text: "#12030d" };
+          return { type: type, title: "×2", sub: "MULTIPLY", fill: "#ffe600", text: "#12030d" };
+        }
+
+        function generateSlots() {
+          var types;
+          if (depth < 3) {
+            types = shuffle(["meat100", "meat50", "meat50", "heat", "mult"]);
+          } else {
+            types = shuffle(["meat100", "meat50", "heat", "acid", "mult"]);
+          }
+          slots = types.map(slotDef);
+        }
+
+        function pegTypePlan(count) {
+          var plan = [];
+          var i;
+          for (i = 0; i < count; i++) plan.push("flesh");
+          function setType(type, n) {
+            var placed = 0;
+            var guard = 0;
+            while (placed < n && guard < 500) {
+              var idx = randi(0, count - 1);
+              if (plan[idx] === "flesh") { plan[idx] = type; placed++; }
+              guard++;
+            }
+          }
+          if (depth >= 2) { setType("tooth", depth === 2 ? 6 : 7); setType("pulse", 4); }
+          if (depth >= 3) { setType("pulse", 3); }
+          if (depth >= 4) { setType("eye", depth === 4 ? 6 : 7); setType("tooth", 1); setType("pulse", 1); }
+          return shuffle(plan);
+        }
+
+        function generateBoard() {
+          pegs = [];
+          var rows = 7;
+          var positions = [];
+          var r, c;
+          for (r = 0; r < rows; r++) {
+            var cols = r % 2 === 0 ? 6 : 5;
+            var y = 206 + r * 62;
+            var startX = BOARD.left + 66 + (r % 2 === 0 ? 0 : 42);
+            for (c = 0; c < cols; c++) {
+              if (Math.random() < 0.06) continue;
+              positions.push({
+                x: clamp(startX + c * 96 + rand(-17, 17), BOARD.left + 38, BOARD.right - 38),
+                y: y + rand(-10, 10)
+              });
+            }
+          }
+          var plan = pegTypePlan(positions.length);
+          for (var i = 0; i < positions.length; i++) {
+            var type = plan[i] || "flesh";
+            pegs.push({
+              x: positions[i].x,
+              y: positions[i].y,
+              type: type,
+              r: type === "eye" ? 19 : type === "tooth" ? 18 : 17,
+              counted: false,
+              lastHitAt: -9999,
+              hitAt: -9999,
+              seed: rand(0, Math.PI * 2)
+            });
+          }
+          generateSlots();
+          resolvedSlot = -1;
+          pendingOutcome = null;
+        }
+
+        function setEvent(text) { eventLine.textContent = text; }
+
+        function renderIntro() {
+          if (introPage === 1) {
+            introStepEl.textContent = "Before descent · 1/2";
+            introTitle.textContent = "The city fed you to its last living sewer.";
+            introCopy.innerHTML = "<p>You wake in a gut beneath the streets, holding the only heart it has not digested.</p><p>It will release you after five descents. If the heart stops first, you become another peg.</p>";
+            introAction.textContent = "How to survive";
+          } else {
+            introStepEl.textContent = "How to survive · 2/2";
+            introTitle.textContent = "Aim. Drop. Adapt.";
+            introCopy.innerHTML = "<ul class='intro-list'><li><strong>1</strong><span><b>Aim</b> with mouse or touch. Arrow keys make precise nudges.</span></li><li><strong>2</strong><span><b>Drop</b> on the board, with the button, or with Space. Peg hits build carried meat; the bottom slot banks it.</span></li><li><strong>3</strong><span><b>Survive five descents.</b> New hazards stack each depth, so read the rerolled board before every drop.</span></li></ul>";
+            introAction.textContent = "Begin descent";
+          }
+        }
+
+        function advanceIntro() {
+          if (!introOpen) return;
+          if (introPage === 1) {
+            introPage = 2;
+            renderIntro();
+            introAction.focus();
+          } else {
+            introOpen = false;
+            introOverlay.classList.add("hidden");
+            setEvent("Choose a lane. The gut rerolls after every descent.");
+            updateHUD();
+            dropButton.focus();
+          }
+        }
+
+        function renderHearts() {
+          heartsEl.innerHTML = "";
+          var shown = Math.max(5, hp);
+          for (var i = 0; i < shown; i++) {
+            var s = document.createElement("span");
+            s.className = "heart-icon" + (i < hp ? "" : " empty");
+            heartsEl.appendChild(s);
+          }
+          heartsEl.setAttribute("aria-label", hp + " heartbeats remaining");
+        }
+
+        function renderDepthTrack() {
+          depthTrack.innerHTML = "";
+          for (var i = 1; i <= 5; i++) {
+            var d = document.createElement("div");
+            d.className = "depth-cell" + (i < depth || state === "win" ? " done" : i === depth ? " current" : "");
+            depthTrack.appendChild(d);
+          }
+        }
+
+        function renderRules() {
+          rulesList.innerHTML = "";
+          RULES.filter(function (r) { return r.depth <= depth; })
+            .sort(function (a, b) { return b.depth - a.depth; })
+            .forEach(function (r) {
+              var li = document.createElement("li");
+              li.className = "rule-item";
+              var chip = document.createElement("span");
+              chip.className = "rule-depth";
+              chip.textContent = "D" + r.depth;
+              var text = document.createElement("span");
+              text.textContent = r.text;
+              li.appendChild(chip);
+              li.appendChild(text);
+              rulesList.appendChild(li);
+            });
+        }
+
+        function renderKey() {
+          var seen = {};
+          pegs.forEach(function (p) { seen[p.type] = true; });
+          var order = ["flesh", "tooth", "eye", "pulse"].filter(function (t) { return seen[t]; });
+          var ICONS = {
+            flesh: "<svg viewBox='0 0 40 40' aria-hidden='true'><g fill='#ff5c8a' stroke='#12030d' stroke-width='2.6'><circle cx='20' cy='21' r='10'/><circle cx='10' cy='24' r='6.5'/><circle cx='30' cy='24' r='6.5'/><circle cx='20' cy='11' r='6.5'/></g><circle cx='16' cy='17' r='2' fill='#ffd3e0'/></svg>",
+            tooth: "<svg viewBox='0 0 40 40' aria-hidden='true'><path d='M8 7 H32 L28 20 L20 34 L12 20 Z' fill='#fff8e7' stroke='#12030d' stroke-width='2.6' stroke-linejoin='round'/><path d='M8 7 Q20 13 32 7 L32 3 H8 Z' fill='#ff5c8a' stroke='#12030d' stroke-width='2.4' stroke-linejoin='round'/><path d='M22 11 L19 19 L23 24' fill='none' stroke='#8d99ae' stroke-width='1.8'/></svg>",
+            eye: "<svg viewBox='0 0 40 40' aria-hidden='true'><circle cx='20' cy='20' r='15' fill='#fff8e7' stroke='#12030d' stroke-width='2.6'/><circle cx='20' cy='20' r='8' fill='#673ab7' stroke='#12030d' stroke-width='2.4'/><circle cx='20' cy='20' r='3.6' fill='#12030d'/><circle cx='17' cy='16' r='1.7' fill='#ffffff'/><path d='M7 14 L13 17 M33 12 L27 16 M9 29 L14 25' stroke='#e9283e' stroke-width='1.7' fill='none'/></svg>",
+            pulse: "<svg viewBox='0 0 40 40' aria-hidden='true'><path d='M20 2 L24 13 L34 8 L31 18 L38 23 L29 27 L32 37 L23 31 L20 39 L17 31 L8 37 L11 27 L2 23 L9 18 L6 8 L16 13 Z' fill='#ff8a00' stroke='#12030d' stroke-width='2.4' stroke-linejoin='round'/><circle cx='20' cy='21' r='6.5' fill='#ffe600' stroke='#12030d' stroke-width='2.4'/></svg>"
+          };
+          keyList.innerHTML = "";
+          order.forEach(function (type) {
+            var li = document.createElement("li");
+            li.className = "key-item";
+            var icon = document.createElement("span");
+            icon.className = "key-icon has-svg";
+            icon.setAttribute("aria-hidden", "true");
+            icon.innerHTML = ICONS[type];
+            var copy = document.createElement("span");
+            var strong = document.createElement("strong");
+            strong.textContent = PEG_INFO[type].name;
+            var note = document.createElement("span");
+            note.textContent = PEG_INFO[type].note;
+            copy.appendChild(strong);
+            copy.appendChild(note);
+            li.appendChild(icon);
+            li.appendChild(copy);
+            keyList.appendChild(li);
+          });
+        }
+
+        function updateHUD() {
+          depthNow.textContent = String(depth);
+          bankedScore.textContent = String(score);
+          carriedScore.textContent = String(carried);
+          renderHearts();
+          renderDepthTrack();
+          renderRules();
+          renderKey();
+          var hideDrop = state !== "aim" || introOpen;
+          dropButton.classList.toggle("hidden", hideDrop);
+          dropButton.disabled = hideDrop;
+          vignette.classList.toggle("low", hp <= 2 && state !== "over" && state !== "win" && !reducedMotion);
+        }
+
+        function addPopup(x, y, text, color) {
+          popups.push({ x: x, y: y, text: text, color: color || "#fff8e7", life: 1, vy: -0.75 });
+          if (popups.length > 28) popups.shift();
+        }
+
+        function burst(x, y, color, count, power) {
+          for (var i = 0; i < count; i++) {
+            var a = rand(0, Math.PI * 2);
+            var sp = rand(0.4, power || 2.6);
+            particles.push({
+              x: x, y: y,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp - rand(0.2, 1.1),
+              life: rand(0.45, 1),
+              decay: rand(0.018, 0.035),
+              size: rand(2, 5),
+              color: color,
+              grav: 0.055
+            });
+          }
+          if (particles.length > 260) particles.splice(0, particles.length - 260);
+        }
+
+        function addShake(amount) {
+          if (!reducedMotion) shake = Math.min(16, Math.max(shake, amount));
+        }
+
+        function currentSway(now) {
+          if (depth !== 5 || state === "over" || state === "win") return 0;
+          return Math.sin(now * 0.0021) * 14;
+        }
+
+        function resetTokenToAim() {
+          token.x = aimX;
+          token.y = 126;
+          token.vx = 0;
+          token.vy = 0;
+          token.active = false;
+          token.stuck = 0;
+        }
+
+        function startRun() {
+          runToken++;
+          depth = 1;
+          hp = 5;
+          score = 0;
+          carried = 0;
+          completedDescents = 0;
+          aimX = W / 2;
+          state = "aim";
+          particles = [];
+          popups = [];
+          shake = 0;
+          endOverlay.classList.add("hidden");
+          onboard.classList.remove("done");
+          generateBoard();
+          resetTokenToAim();
+          setEvent(introOpen ? "The gut is listening." : "The gut is waiting.");
+          updateHUD();
+        }
+
+        function dropHeart() {
+          if (state !== "aim" || introOpen) return;
+          onboard.classList.add("done");
+          carried = 0;
+          token.x = aimX;
+          token.y = 126;
+          token.vx = 0;
+          token.vy = 1.2;
+          token.active = true;
+          token.stuck = 0;
+          state = "falling";
+          setEvent("Descent " + depth + " — heart away.");
+          burst(token.x, token.y + 16, "#ff5c8a", 10, 1.6);
+          dropButton.blur();
+          updateHUD();
+        }
+
+        function damage(amount, sourceText) {
+          hp = Math.max(0, hp - amount);
+          addShake(amount >= 2 ? 15 : 10);
+          if (sourceText) setEvent(sourceText);
+          updateHUD();
+        }
+
+        function pegEffect(peg, now) {
+          if (now - peg.lastHitAt < 240) return;
+          peg.lastHitAt = now;
+          peg.hitAt = now;
+          var px = peg.x + currentSway(now);
+          var py = peg.y;
+
+          if (peg.type === "flesh") {
+            burst(px, py, "#ff8fb2", 9, 2.1);
+            if (!peg.counted) {
+              peg.counted = true;
+              carried += 10;
+              addPopup(px, py - 24, "+10", "#ff8fb2");
+              setEvent("Flesh peg: +10 meat carried.");
+            }
+          } else if (peg.type === "tooth") {
+            burst(px, py, "#e9283e", 16, 2.8);
+            burst(px, py, "#fff8e7", 6, 1.8);
+            carried += 25;
+            addPopup(px, py - 26, "+25", "#fff8e7");
+            if (now - lastDamageAt > 260) {
+              lastDamageAt = now;
+              damage(1, "Tooth bite: +25 meat, −1 HP.");
+              addPopup(token.x, token.y - 30, "−1 HP", "#ff5c8a");
+            } else {
+              setEvent("Tooth peg: +25 meat carried.");
+            }
+          } else if (peg.type === "eye") {
+            burst(px, py, "#8b5cf6", 13, 2.4);
+            var acidIndex = -1;
+            for (var i = 0; i < slots.length; i++) if (slots[i].type === "acid") acidIndex = i;
+            var slotW = (BOARD.right - BOARD.left) / SLOT_COUNT;
+            var targetX = acidIndex >= 0 ? BOARD.left + currentSway(now) + slotW * (acidIndex + 0.5) : W / 2;
+            token.vx += clamp((targetX - token.x) * 0.018, -2.6, 2.6);
+            token.vy -= 0.25;
+            addPopup(px, py - 26, "IT SEES", "#c4b5fd");
+            setEvent("Eye peg shoves the heart toward acid.");
+          } else if (peg.type === "pulse") {
+            burst(px, py, "#ffb020", 14, 2.7);
+            carried += 15;
+            addPopup(px, py - 26, "+15", "#ffb020");
+            setEvent("Pulsing peg: +15 meat carried.");
+          }
+          updateHUD();
+
+          if (hp <= 0 && state === "falling") {
+            token.active = false;
+            burst(token.x, token.y, "#e9283e", 34, 3.6);
+            state = "resolved";
+            resolvedAt = now;
+            pendingOutcome = { kind: "over", at: now + 620, run: runToken, note: "A tooth took the last heartbeat." };
+            updateHUD();
+          }
+        }
+
+        function restitutionFor(type) {
+          if (type === "pulse") return 1.08;
+          if (type === "tooth") return 0.9;
+          if (type === "eye") return 0.78;
+          return 0.82;
+        }
+
+        function collidePeg(peg, now) {
+          var px = peg.x + currentSway(now);
+          var py = peg.y;
+          var dx = token.x - px;
+          var dy = token.y - py;
+          var minDist = TOKEN_R + peg.r;
+          var d2 = dx * dx + dy * dy;
+          if (d2 >= minDist * minDist || d2 === 0) return;
+          var d = Math.sqrt(d2);
+          var nx = dx / d;
+          var ny = dy / d;
+          token.x = px + nx * (minDist + 0.4);
+          token.y = py + ny * (minDist + 0.4);
+          var vn = token.vx * nx + token.vy * ny;
+          if (vn < 0) {
+            var rest = restitutionFor(peg.type);
+            token.vx -= (1 + rest) * vn * nx;
+            token.vy -= (1 + rest) * vn * ny;
+            if (peg.type === "pulse") {
+              token.vx += nx * 0.9;
+              token.vy += ny * 0.9;
+            }
+            token.vx += rand(-0.08, 0.08);
+            pegEffect(peg, now);
+          }
+        }
+
+        function collideDividers(now) {
+          var sway = currentSway(now);
+          var slotW = (BOARD.right - BOARD.left) / SLOT_COUNT;
+          for (var i = 1; i < SLOT_COUNT; i++) {
+            var x = BOARD.left + sway + slotW * i;
+            // Top knob.
+            var kx = token.x - x;
+            var ky = token.y - (SLOT_TOP - 8);
+            var kd = Math.sqrt(kx * kx + ky * ky);
+            var kMin = TOKEN_R + 11;
+            if (kd > 0 && kd < kMin) {
+              var knx = kx / kd, kny = ky / kd;
+              token.x = x + knx * kMin;
+              token.y = SLOT_TOP - 8 + kny * kMin;
+              var kvn = token.vx * knx + token.vy * kny;
+              if (kvn < 0) {
+                token.vx -= 1.72 * kvn * knx;
+                token.vy -= 1.72 * kvn * kny;
+              }
+            }
+            // Vertical divider.
+            if (token.y > SLOT_TOP - 4 && token.y < SLOT_BOTTOM && Math.abs(token.x - x) < TOKEN_R + 5) {
+              if (token.x < x) {
+                token.x = x - TOKEN_R - 5;
+                token.vx = -Math.abs(token.vx) * 0.62;
+              } else {
+                token.x = x + TOKEN_R + 5;
+                token.vx = Math.abs(token.vx) * 0.62;
+              }
+            }
+          }
+        }
+
+        function resolveDescent(now) {
+          var sway = currentSway(now);
+          var slotW = (BOARD.right - BOARD.left) / SLOT_COUNT;
+          var idx = clamp(Math.floor((token.x - BOARD.left - sway) / slotW), 0, SLOT_COUNT - 1);
+          var slot = slots[idx];
+          resolvedSlot = idx;
+          token.active = false;
+          token.y = SLOT_BOTTOM - 10;
+          burst(token.x, token.y - 8, slot.fill, 22, 3);
+
+          var bankedNow = carried;
+          var totalAfter = score;
+          var message = "";
+
+          if (slot.type === "meat100" || slot.type === "meat50") {
+            var amount = slot.type === "meat100" ? 100 : 50;
+            bankedNow += amount;
+            totalAfter = score + bankedNow;
+            message = slot.title + " +" + amount + " — +" + bankedNow + " this descent · " + totalAfter + " banked.";
+            addPopup(token.x, token.y - 54, "+" + amount, slot.fill);
+          } else if (slot.type === "heat") {
+            hp = Math.min(MAX_HP, hp + 1);
+            totalAfter = score + bankedNow;
+            message = "HEAT slot: +1 HP. +" + bankedNow + " this descent · " + totalAfter + " banked.";
+            addPopup(token.x, token.y - 54, "+1 HP", "#35d461");
+          } else if (slot.type === "acid") {
+            hp = Math.max(0, hp - 2);
+            totalAfter = score + bankedNow;
+            addShake(15);
+            message = "ACID slot: −2 HP. +" + bankedNow + " this descent · " + totalAfter + " banked.";
+            addPopup(token.x, token.y - 54, "−2 HP", "#b6ff00");
+          } else if (slot.type === "mult") {
+            bankedNow *= 2;
+            totalAfter = score + bankedNow;
+            message = "×2 MULTIPLIER — +" + bankedNow + " this descent · " + totalAfter + " banked.";
+            addPopup(token.x, token.y - 54, "×2", "#ffe600");
+          }
+
+          score += bankedNow;
+          carried = 0;
+          completedDescents = depth;
+          state = "resolved";
+          resolvedAt = now;
+
+          if (hp <= 0) {
+            pendingOutcome = { kind: "over", at: now + 850, run: runToken, note: message + " The last heartbeat stopped." };
+          } else if (depth >= 5) {
+            pendingOutcome = { kind: "win", at: now + 850, run: runToken, note: message };
+          } else {
+            pendingOutcome = { kind: "next", at: now + 850, run: runToken, note: message };
+          }
+          setEvent(message);
+          updateHUD();
+        }
+
+        function finishOutcome(outcome) {
+          if (!outcome || outcome.run !== runToken) return;
+          if (outcome.kind === "next") {
+            depth++;
+            generateBoard();
+            state = "aim";
+            resetTokenToAim();
+            var rule = RULES[depth - 1];
+            setEvent(outcome.note + " Depth " + depth + ": " + (rule ? rule.text.toLowerCase() + "." : ""));
+            pendingOutcome = null;
+            updateHUD();
+          } else if (outcome.kind === "win") {
+            state = "win";
+            pendingOutcome = null;
+            showEnd(true, outcome.note);
+            updateHUD();
+          } else {
+            state = "over";
+            pendingOutcome = null;
+            showEnd(false, outcome.note);
+            updateHUD();
+          }
+        }
+
+        function showEnd(won, note) {
+          endOverlay.classList.remove("hidden");
+          endKicker.textContent = won ? "ESCAPED" : "RUN OVER";
+          endKicker.style.background = won ? "#35d461" : "#ff5c8a";
+          endTitle.textContent = won ? "You escaped the gut" : "Flatline in the gut";
+          finalScore.textContent = String(score);
+          endDetail.textContent = won
+            ? note + " You survived all 5 descents with " + hp + " heartbeat" + (hp === 1 ? "" : "s") + " left."
+            : note + " You reached depth " + depth + " of 5 and banked " + score + " meat.";
+          var btn = document.getElementById("restartButton");
+          if (btn) btn.focus();
+        }
+
+        function updatePhysics(dt, now) {
+          if (state === "falling" && token.active) {
+            var steps = 3;
+            var stepDt = dt / steps;
+            for (var s = 0; s < steps; s++) {
+              token.vy = Math.min(12, token.vy + 0.34 * stepDt);
+              token.x += token.vx * stepDt;
+              token.y += token.vy * stepDt;
+
+              var sway = currentSway(now);
+              var left = BOARD.left + sway + 10 + TOKEN_R;
+              var right = BOARD.right + sway - 10 - TOKEN_R;
+              if (token.x < left) { token.x = left; token.vx = Math.abs(token.vx) * 0.78; }
+              if (token.x > right) { token.x = right; token.vx = -Math.abs(token.vx) * 0.78; }
+              if (token.y < 76) { token.y = 76; token.vy = Math.abs(token.vy) * 0.5; }
+
+              for (var i = 0; i < pegs.length; i++) collidePeg(pegs[i], now);
+              collideDividers(now);
+
+              if (token.y >= SLOT_BOTTOM - 8) {
+                resolveDescent(now);
+                break;
+              }
+            }
+
+            var speed = Math.sqrt(token.vx * token.vx + token.vy * token.vy);
+            if (speed < 0.35 && token.y > 170) {
+              token.stuck += dt;
+              if (token.stuck > 42) {
+                token.vx += (Math.random() < 0.5 ? -1 : 1) * 1.4;
+                token.vy += 1.1;
+                token.stuck = 0;
+              }
+            } else {
+              token.stuck = 0;
+            }
+          }
+
+          if (state === "resolved" && pendingOutcome && now >= pendingOutcome.at) {
+            finishOutcome(pendingOutcome);
+          }
+        }
+
+        function updateParticles(dt) {
+          var i;
+          for (i = particles.length - 1; i >= 0; i--) {
+            var p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.grav * dt;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) particles.splice(i, 1);
+          }
+          for (i = popups.length - 1; i >= 0; i--) {
+            var u = popups[i];
+            u.y += u.vy * dt;
+            u.life -= 0.018 * dt;
+            if (u.life <= 0) popups.splice(i, 1);
+          }
+        }
+
+        function drawBackground(now) {
+          ctx.fillStyle = "#20051f";
+          ctx.fillRect(0, 0, W, H);
+
+          // Fleshy wall folds outside and inside the board.
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+          ctx.clip();
+          ctx.fillStyle = "#35102f";
+          ctx.fillRect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+
+          ctx.fillStyle = "#4b1738";
+          for (var i = 0; i < 7; i++) {
+            var y = 92 + i * 112;
+            ctx.beginPath();
+            ctx.moveTo(BOARD.left - 20, y);
+            ctx.bezierCurveTo(190, y - 54, 312, y + 62, 470, y - 18);
+            ctx.bezierCurveTo(570, y - 62, 650, y + 28, BOARD.right + 22, y - 8);
+            ctx.lineTo(BOARD.right + 22, y + 42);
+            ctx.bezierCurveTo(560, y + 86, 430, y + 18, 300, y + 72);
+            ctx.bezierCurveTo(190, y + 112, 90, y + 52, BOARD.left - 20, y + 70);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.strokeStyle = "rgba(255, 92, 138, 0.28)";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          for (var v = 0; v < 9; v++) {
+            ctx.beginPath();
+            var vx = 92 + v * 68;
+            ctx.moveTo(vx, 70);
+            ctx.bezierCurveTo(vx + 26, 230, vx - 34, 380, vx + 14, 540);
+            ctx.bezierCurveTo(vx + 38, 660, vx - 18, 760, vx + 10, 842);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "#ff8fb2";
+          backgroundDots.forEach(function (d) {
+            ctx.globalAlpha = d.a;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+          ctx.restore();
+
+          // Board frame.
+          ctx.strokeStyle = "#12030d";
+          ctx.lineWidth = 10;
+          ctx.strokeRect(BOARD.left, BOARD.top, BOARD.right - BOARD.left, BOARD.bottom - BOARD.top);
+          ctx.strokeStyle = "#00c2a8";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(BOARD.left + 9, BOARD.top + 9, BOARD.right - BOARD.left - 18, BOARD.bottom - BOARD.top - 18);
+
+          if (hp <= 2 && state !== "over" && state !== "win") {
+            var pulse = reducedMotion ? 0.18 : 0.16 + 0.12 * (0.5 + 0.5 * Math.sin(now * 0.012));
+            ctx.strokeStyle = "rgba(233, 40, 62," + pulse + ")";
+            ctx.lineWidth = 26;
+            ctx.strokeRect(BOARD.left + 12, BOARD.top + 12, BOARD.right - BOARD.left - 24, BOARD.bottom - BOARD.top - 24);
+          }
+        }
+
+        function drawDropper(now) {
+          var x = state === "aim" ? aimX : token.x;
+          var y = 92;
+          ctx.save();
+          ctx.strokeStyle = "#12030d";
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(BOARD.left + 22, 72);
+          ctx.lineTo(BOARD.right - 22, 72);
+          ctx.stroke();
+          ctx.strokeStyle = "#00c2a8";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(BOARD.left + 22, 72);
+          ctx.lineTo(BOARD.right - 22, 72);
+          ctx.stroke();
+
+          if (state === "aim") {
+            ctx.setLineDash([7, 10]);
+            ctx.strokeStyle = "rgba(255, 248, 231, 0.5)";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, 146);
+            ctx.lineTo(x, 184);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Carriage and pincers.
+          ctx.fillStyle = "#00c2a8";
+          ctx.strokeStyle = "#12030d";
+          ctx.lineWidth = 5;
+          ctx.fillRect(x - 34, 58, 68, 30);
+          ctx.strokeRect(x - 34, 58, 68, 30);
+          ctx.beginPath();
+          ctx.moveTo(x - 30, 88);
+          ctx.lineTo(x - 13, 116);
+          ctx.lineTo(x - 4, 92);
+          ctx.moveTo(x + 30, 88);
+          ctx.lineTo(x + 13, 116);
+          ctx.lineTo(x + 4, 92);
+          ctx.stroke();
+
+          if (state === "aim") {
+            var bob = reducedMotion ? 0 : Math.sin(now * 0.005) * 2;
+            drawHeart(x, y + 42 + bob, 1, true);
+          }
+          ctx.restore();
+        }
+
+        function drawHeart(x, y, scale, dripping) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(scale, scale);
+
+          // Arteries behind the heart.
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#12030d";
+          ctx.lineWidth = 11;
+          ctx.beginPath();
+          ctx.moveTo(-10, -18);
+          ctx.lineTo(-13, -32);
+          ctx.moveTo(2, -20);
+          ctx.lineTo(3, -36);
+          ctx.moveTo(13, -17);
+          ctx.lineTo(19, -29);
+          ctx.stroke();
+          ctx.strokeStyle = "#e9283e";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-10, -18);
+          ctx.lineTo(-13, -32);
+          ctx.moveTo(2, -20);
+          ctx.lineTo(3, -36);
+          ctx.moveTo(13, -17);
+          ctx.lineTo(19, -29);
+          ctx.stroke();
+
+          // Heart body.
+          ctx.beginPath();
+          ctx.moveTo(0, 25);
+          ctx.bezierCurveTo(-30, 5, -27, -19, -11, -22);
+          ctx.bezierCurveTo(-4, -23, 0, -18, 0, -13);
+          ctx.bezierCurveTo(0, -18, 5, -23, 12, -22);
+          ctx.bezierCurveTo(28, -19, 29, 6, 0, 25);
+          ctx.closePath();
+          ctx.fillStyle = "#e9283e";
+          ctx.fill();
+          ctx.strokeStyle = "#12030d";
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          // Vein and highlight.
+          ctx.beginPath();
+          ctx.moveTo(7, -15);
+          ctx.bezierCurveTo(3, -4, 8, 5, 3, 16);
+          ctx.strokeStyle = "#673ab7";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-15, -10);
+          ctx.bezierCurveTo(-19, -3, -16, 5, -10, 9);
+          ctx.strokeStyle = "rgba(255,255,255,0.75)";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          if (dripping) {
+            var drip = reducedMotion ? 7 : 6 + Math.sin(Date.now() * 0.01) * 2;
+            ctx.beginPath();
+            ctx.ellipse(3, 31 + drip * 0.3, 3.5, drip, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#e9283e";
+            ctx.fill();
+            ctx.strokeStyle = "#12030d";
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function drawPeg(peg, now) {
+          var sway = currentSway(now);
+          var x = peg.x + sway;
+          var y = peg.y;
+          var sinceHit = now - peg.hitAt;
+          var jiggle = 0;
+          if (sinceHit >= 0 && sinceHit < 340 && !reducedMotion) {
+            jiggle = Math.sin(sinceHit * 0.055) * Math.exp(-sinceHit / 150) * 0.16;
+          }
+          var pulseScale = peg.type === "pulse" && !reducedMotion ? 1 + Math.sin(now * 0.008 + peg.seed) * 0.07 : 1;
+
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale((1 + jiggle) * pulseScale, (1 - jiggle) * pulseScale);
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "#12030d";
+          ctx.lineJoin = "round";
+
+          if (peg.type === "flesh") {
+            ctx.fillStyle = "#ff5c8a";
+            [[0, 0, 17], [-12, 3, 10], [12, 4, 10], [2, -10, 10]].forEach(function (c) {
+              ctx.beginPath();
+              ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            });
+            ctx.fillStyle = "#c21847";
+            [[-6, -3], [7, 7], [2, 2]].forEach(function (p) {
+              ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.fillStyle = "rgba(255,255,255,0.7)";
+            ctx.beginPath(); ctx.arc(-7, -8, 3.4, 0, Math.PI * 2); ctx.fill();
+          } else if (peg.type === "tooth") {
+            ctx.beginPath();
+            ctx.moveTo(-16, -15);
+            ctx.lineTo(16, -15);
+            ctx.bezierCurveTo(15, 0, 9, 12, 0, 24);
+            ctx.bezierCurveTo(-9, 12, -15, 0, -16, -15);
+            ctx.closePath();
+            ctx.fillStyle = "#fff8e7";
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-16, -15);
+            ctx.quadraticCurveTo(0, -7, 16, -15);
+            ctx.lineTo(16, -20);
+            ctx.lineTo(-16, -20);
+            ctx.closePath();
+            ctx.fillStyle = "#ff5c8a";
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(4, -7);
+            ctx.lineTo(1, 4);
+            ctx.lineTo(6, 10);
+            ctx.strokeStyle = "#8d99ae";
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+          } else if (peg.type === "eye") {
+            ctx.beginPath();
+            ctx.arc(0, 0, 19, 0, Math.PI * 2);
+            ctx.fillStyle = "#fff8e7";
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = "#e9283e";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-16, -8); ctx.quadraticCurveTo(-8, -4, -5, -1);
+            ctx.moveTo(16, -10); ctx.quadraticCurveTo(9, -5, 6, -1);
+            ctx.moveTo(-14, 11); ctx.quadraticCurveTo(-7, 7, -4, 4);
+            ctx.stroke();
+            var lookX = clamp((token.x - x) * 0.035, -4, 4);
+            var lookY = clamp((token.y - y) * 0.035, -3, 3);
+            if (state === "aim") { lookX = clamp((aimX - x) * 0.035, -4, 4); lookY = 2; }
+            ctx.beginPath();
+            ctx.arc(lookX, lookY, 10, 0, Math.PI * 2);
+            ctx.fillStyle = "#673ab7";
+            ctx.fill();
+            ctx.strokeStyle = "#12030d";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(lookX, lookY, 4.6, 0, Math.PI * 2);
+            ctx.fillStyle = "#12030d";
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(lookX - 2, lookY - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+          } else {
+            // Pulsing peg: spiked orange core.
+            ctx.beginPath();
+            var spikes = 12;
+            for (var i = 0; i < spikes * 2; i++) {
+              var radius = i % 2 === 0 ? 20 : 13;
+              var a = (Math.PI * i) / spikes + peg.seed;
+              var px = Math.cos(a) * radius;
+              var py = Math.sin(a) * radius;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = "#ff8a00";
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 9, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffe600";
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function drawSlots(now) {
+          var sway = currentSway(now);
+          var slotW = (BOARD.right - BOARD.left) / SLOT_COUNT;
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          for (var i = 0; i < SLOT_COUNT; i++) {
+            var x = BOARD.left + sway + i * slotW;
+            var slot = slots[i];
+            ctx.fillStyle = slot.fill;
+            ctx.strokeStyle = "#12030d";
+            ctx.lineWidth = 5;
+            ctx.fillRect(x, SLOT_TOP, slotW, SLOT_BOTTOM - SLOT_TOP);
+            ctx.strokeRect(x, SLOT_TOP, slotW, SLOT_BOTTOM - SLOT_TOP);
+
+            if (resolvedSlot === i && state === "resolved") {
+              ctx.fillStyle = "rgba(255,255,255," + (reducedMotion ? 0.35 : 0.28 + 0.22 * Math.sin(now * 0.03)) + ")";
+              ctx.fillRect(x + 4, SLOT_TOP + 4, slotW - 8, SLOT_BOTTOM - SLOT_TOP - 8);
+            }
+
+            ctx.fillStyle = slot.text;
+            ctx.font = "900 20px 'Archivo Black','Arial Black',sans-serif";
+            ctx.fillText(slot.title, x + slotW / 2, SLOT_TOP + 38);
+            ctx.font = "800 17px Archivo, Arial, sans-serif";
+            ctx.fillText(slot.sub, x + slotW / 2, SLOT_TOP + 68);
+
+            // Slot teeth along the top edge.
+            ctx.fillStyle = "#12030d";
+            for (var t = 0; t < 4; t++) {
+              var tx = x + 13 + t * ((slotW - 20) / 3);
+              ctx.beginPath();
+              ctx.moveTo(tx - 5, SLOT_TOP + 2);
+              ctx.lineTo(tx + 5, SLOT_TOP + 2);
+              ctx.lineTo(tx, SLOT_TOP + 13);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Dividers.
+          for (var d = 1; d < SLOT_COUNT; d++) {
+            var dx = BOARD.left + sway + d * slotW;
+            ctx.fillStyle = "#3b123d";
+            ctx.strokeStyle = "#12030d";
+            ctx.lineWidth = 5;
+            ctx.fillRect(dx - 6, SLOT_TOP - 16, 12, SLOT_BOTTOM - SLOT_TOP + 16);
+            ctx.strokeRect(dx - 6, SLOT_TOP - 16, 12, SLOT_BOTTOM - SLOT_TOP + 16);
+            ctx.beginPath();
+            ctx.arc(dx, SLOT_TOP - 14, 11, 0, Math.PI * 2);
+            ctx.fillStyle = "#ff5c8a";
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function drawParticlesAndPopups() {
+          particles.forEach(function (p) {
+            ctx.globalAlpha = clamp(p.life, 0, 1);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+
+          ctx.save();
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          popups.forEach(function (u) {
+            ctx.globalAlpha = clamp(u.life, 0, 1);
+            ctx.font = "900 19px 'Archivo Black','Arial Black',sans-serif";
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = "#12030d";
+            ctx.strokeText(u.text, u.x, u.y);
+            ctx.fillStyle = u.color;
+            ctx.fillText(u.text, u.x, u.y);
+          });
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
+
+        function draw(now) {
+          ctx.save();
+          if (shake > 0.2) {
+            ctx.translate(rand(-shake, shake) * 0.35, rand(-shake, shake) * 0.35);
+            shake *= 0.88;
+          } else {
+            shake = 0;
+          }
+
+          drawBackground(now);
+          drawSlots(now);
+          pegs.forEach(function (p) { drawPeg(p, now); });
+          drawDropper(now);
+
+          if (state === "falling" && token.active) {
+            var wobble = reducedMotion ? 0 : Math.sin(now * 0.018) * 0.04;
+            ctx.save();
+            ctx.translate(token.x, token.y);
+            ctx.rotate(wobble);
+            ctx.translate(-token.x, -token.y);
+            drawHeart(token.x, token.y, 1, true);
+            ctx.restore();
+          } else if (state === "resolved" && resolvedSlot >= 0 && hp > 0) {
+            drawHeart(token.x, SLOT_BOTTOM - 24, 0.82, false);
+          }
+
+          drawParticlesAndPopups();
+          ctx.restore();
+        }
+
+        var lastTime = performance.now();
+        function frame(now) {
+          var dt = clamp((now - lastTime) / 16.667, 0.25, 2.2);
+          lastTime = now;
+          updatePhysics(dt, now);
+          updateParticles(dt);
+          draw(now);
+          requestAnimationFrame(frame);
+        }
+
+        function setAimFromEvent(e) {
+          var rect = canvas.getBoundingClientRect();
+          var x = (e.clientX - rect.left) * (W / rect.width);
+          aimX = clamp(x, BOARD.left + 34, BOARD.right - 34);
+          if (state === "aim") {
+            token.x = aimX;
+            updateHUD();
+          }
+        }
+
+        canvas.addEventListener("pointermove", function (e) {
+          setAimFromEvent(e);
+        });
+
+        canvas.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          if (introOpen) return;
+          setAimFromEvent(e);
+          if (state === "aim") dropHeart();
+          else if (state === "over" || state === "win") startRun();
+        });
+
+        introAction.addEventListener("click", advanceIntro);
+        dropButton.addEventListener("click", dropHeart);
+        restartButtons.forEach(function (btn) {
+          btn.addEventListener("click", startRun);
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (introOpen) return;
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            if (state === "aim") {
+              aimX = clamp(aimX + (e.key === "ArrowLeft" ? -18 : 18), BOARD.left + 34, BOARD.right - 34);
+              token.x = aimX;
+              updateHUD();
+            }
+            e.preventDefault();
+          } else if (e.key === " " || e.key === "Spacebar") {
+            e.preventDefault();
+            if (state === "aim") dropHeart();
+            else if (state === "over" || state === "win") startRun();
+          } else if ((e.key === "r" || e.key === "R") && (state === "over" || state === "win")) {
+            startRun();
+          }
+        });
+
+        makeBackgroundDots();
+        renderIntro();
+        startRun();
+        introAction.focus();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Daily Roguelike — Lightkeeper's Dice (2026-10-16)</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --ink:#151515;--paper:#eef7ed;--panel:#fffdf2;--muted:#c7ddd8;
+  --yellow:#ffd83d;--cyan:#62dce5;--pink:#ff6f91;--red:#ec3f37;--green:#7dde71;
+  --night:#123841;--fog:#d4e2dc;--shadow:#151515;--soft:#526763;
+}
+@media(prefers-color-scheme:dark){:root{
+  --ink:#f7f1da;--paper:#10292f;--panel:#173940;--muted:#2f5960;
+  --yellow:#ffd83d;--cyan:#65e1e8;--pink:#ff7897;--red:#ff5a4f;--green:#86e179;
+  --night:#071b20;--fog:#45636a;--shadow:#02090b;--soft:#b7cbc6;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);font-family:Verdana,Geneva,sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:4px solid var(--cyan);outline-offset:3px}
+body{min-height:100vh;background-image:radial-gradient(circle at 15% 20%,color-mix(in srgb,var(--fog) 45%,transparent) 0 2px,transparent 3px);background-size:29px 29px}
+#game{position:relative;min-height:100vh;isolation:isolate}
+.sky{position:fixed;inset:0;z-index:-2;overflow:hidden;background:linear-gradient(180deg,var(--night) 0 29%,var(--paper) 86%)}
+.fog-layer{position:absolute;inset:26% -15% auto;height:34vh;opacity:.45;background:repeating-linear-gradient(172deg,transparent 0 20px,var(--fog) 22px 34px,transparent 36px 58px);filter:blur(5px);animation:drift 18s linear infinite}
+@keyframes drift{to{transform:translateX(12%)}}
+.lighthouse{position:absolute;right:6vw;top:34px;width:74px;height:255px;opacity:.55}
+.tower{position:absolute;bottom:0;left:18px;width:42px;height:190px;background:var(--panel);border:4px solid var(--ink);clip-path:polygon(22% 0,78% 0,100% 100%,0 100%)}
+.lantern{position:absolute;left:7px;top:24px;width:64px;height:44px;background:var(--yellow);border:4px solid var(--ink)}
+.roof{position:absolute;top:0;left:0;width:78px;height:30px;background:var(--pink);border:4px solid var(--ink);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.beam{position:absolute;right:50px;top:49px;width:48vw;height:68px;transform-origin:100% 50%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--yellow) 70%,transparent));clip-path:polygon(0 35%,100% 0,100% 100%,0 65%);opacity:.55;animation:sweep 5s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:rotate(-10deg)}to{transform:rotate(12deg)}}
+.shell{width:min(1180px,100%);margin:0 auto;padding:18px clamp(12px,3vw,34px) 52px}
+.topbar{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px;position:relative;z-index:2}
+.brand h1{font-family:Georgia,serif;font-size:clamp(24px,5vw,48px);line-height:.92;margin:0;text-transform:uppercase;max-width:650px;letter-spacing:-.045em;text-shadow:4px 4px 0 var(--pink);color:var(--yellow)}
+.brand p{margin:10px 0 0;font:700 12px/1.2 "Courier New",monospace;color:#fff;letter-spacing:.08em}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mini{border:3px solid var(--ink);background:var(--panel);box-shadow:3px 3px 0 var(--shadow);padding:7px 9px;font-weight:900;font-size:12px;cursor:pointer;min-height:38px}
+.tally{background:var(--cyan);cursor:default}
+.hud{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:20px 0 12px}
+.stat{background:var(--panel);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--shadow);padding:9px 10px;min-width:0}
+.stat b{display:block;font:900 clamp(19px,3vw,30px)/1 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{display:block;margin-top:5px;font:700 10px/1 "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.stat.danger b{color:var(--red)}.stat.light b{color:#a26c00}.stat.oil b{color:#007d89}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.board{border:4px solid var(--ink);background:var(--panel);box-shadow:8px 8px 0 var(--shadow);min-width:0;position:relative;overflow:hidden}
+.night-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;background:var(--cyan);border-bottom:4px solid var(--ink);font-weight:900}
+.night-strip .threat{font:700 12px/1.2 "Courier New",monospace;text-align:right}
+.sea-stage{padding:clamp(14px,4vw,32px);min-height:405px;position:relative;background:linear-gradient(0deg,color-mix(in srgb,var(--cyan) 25%,var(--panel)) 0 27%,transparent 28%)}
+.phase-title{text-align:center;margin:0 0 5px;font:900 13px/1 "Courier New",monospace;letter-spacing:.1em;text-transform:uppercase}
+.instruction{text-align:center;margin:0 auto 16px;min-height:38px;max-width:600px;font-size:13px;line-height:1.45;color:var(--soft)}
+.dice{display:grid;grid-template-columns:repeat(3,minmax(0,142px));justify-content:center;gap:clamp(8px,2.5vw,18px);margin:8px auto 18px}
+.die{aspect-ratio:1;border:4px solid var(--ink);background:var(--yellow);box-shadow:6px 6px 0 var(--shadow);padding:8px;cursor:pointer;position:relative;transition:transform .12s,background .12s;touch-action:manipulation}
+.die:hover{transform:translate(-2px,-2px)}
+.die.held{background:var(--pink);transform:translateY(-8px);box-shadow:6px 14px 0 var(--shadow)}
+.die.held:after{content:"HELD";position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);background:var(--ink);color:var(--panel);font:900 10px/1 "Courier New",monospace;padding:3px 7px}
+.die svg{display:block;width:76%;height:76%;margin:2% auto;stroke:var(--ink);fill:none;stroke-width:7;stroke-linecap:square;stroke-linejoin:miter}
+.die .face-name{font:900 clamp(9px,2vw,12px)/1 "Courier New",monospace;text-align:center;display:block}
+.die.blank{background:var(--muted)}.die.blank svg{opacity:.25}
+.die.rolling{animation:diceShake .38s steps(5)}
+@keyframes diceShake{0%{transform:rotate(0) translate(0)}25%{transform:rotate(7deg) translate(3px,-5px)}50%{transform:rotate(-7deg) translate(-3px,2px)}75%{transform:rotate(4deg) translate(4px,2px)}100%{transform:rotate(0)}}
+.preview{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;min-height:31px;margin-bottom:14px}
+.chip{border:2px solid var(--ink);background:var(--paper);padding:5px 8px;font:900 11px/1 "Courier New",monospace;box-shadow:2px 2px 0 var(--shadow)}
+.chip.hot{background:var(--yellow)}
+.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.action{border:4px solid var(--ink);box-shadow:5px 5px 0 var(--shadow);background:var(--green);padding:12px 16px;font-weight:900;text-transform:uppercase;cursor:pointer;min-width:145px;min-height:52px;touch-action:manipulation}
+.action.secondary{background:var(--yellow)}.action.danger{background:var(--pink)}
+.action:active:not(:disabled),.mini:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--shadow)}
+.action:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+.action .key{font:700 9px/1 "Courier New",monospace;display:block;margin-top:4px}
+.burn-panel{border:4px solid var(--ink);background:var(--yellow);padding:15px;max-width:520px;margin:3px auto 15px;box-shadow:6px 6px 0 var(--shadow);text-align:center}
+.burn-panel h2{font:900 21px/1 Georgia,serif;margin:0 0 7px}.burn-panel p{margin:4px 0 12px;font-size:12px}
+.sidebar{display:grid;gap:14px}
+.sidebox{border:4px solid var(--ink);background:var(--panel);box-shadow:6px 6px 0 var(--shadow)}
+.sidehead{padding:9px 11px;border-bottom:3px solid var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--yellow)}
+.sidehead h2{font:900 14px/1 Georgia,serif;margin:0;text-transform:uppercase}.sidehead span{font:700 9px/1 "Courier New",monospace}
+.omen-list{padding:10px;display:grid;gap:8px}
+.omen{border:3px solid var(--ink);padding:10px;background:var(--paper);position:relative;overflow:hidden}
+.omen:before{content:"";position:absolute;width:13px;height:100%;left:0;top:0;background:var(--pink)}
+.omen b,.omen p{display:block;margin-left:11px}.omen b{font:900 12px/1.1 "Courier New",monospace}.omen p{font-size:11px;line-height:1.35;margin-top:4px;margin-bottom:0}
+.law-list{padding:0;margin:0;list-style:none}
+.law{padding:10px 11px;border-bottom:2px solid var(--ink);font-size:11px;line-height:1.35;background:var(--panel)}
+.law:first-child{background:var(--cyan)}.law:last-child{border-bottom:0}.law b{display:block;font:900 11px/1.1 "Courier New",monospace;margin-bottom:3px}
+.logbox{padding:10px 11px;min-height:88px;font:700 11px/1.5 "Courier New",monospace}
+.logline{margin:0 0 4px}.logline.new{color:var(--red)}
+.overlay{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--night) 90%,transparent);display:grid;place-items:center;padding:16px}
+.modal{width:min(620px,100%);border:5px solid var(--ink);background:var(--panel);box-shadow:10px 10px 0 var(--pink);padding:clamp(20px,5vw,38px);position:relative}
+.modal .chapter{font:900 11px/1 "Courier New",monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--soft)}
+.modal h2{font:900 clamp(30px,7vw,62px)/.9 Georgia,serif;text-transform:uppercase;letter-spacing:-.045em;margin:10px 0 16px;text-shadow:3px 3px 0 var(--yellow)}
+.modal p{font-size:clamp(14px,2.8vw,18px);line-height:1.55;margin:0 0 20px}
+.modal .plain{font-size:13px;background:var(--muted);border:3px solid var(--ink);padding:13px;line-height:1.5}
+.modal .keys{font:700 11px/1.5 "Courier New",monospace;margin:12px 0}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.hidden{display:none!important}
+.toast{position:fixed;z-index:40;left:50%;bottom:24px;transform:translateX(-50%);border:4px solid var(--ink);background:var(--yellow);box-shadow:5px 5px 0 var(--shadow);padding:11px 16px;font-weight:900;max-width:calc(100vw - 28px);text-align:center;pointer-events:none;animation:toast 1.65s both}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,16px)}12%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-10px)}}
+.flash:after{content:"";position:absolute;inset:0;background:var(--yellow);z-index:8;pointer-events:none;animation:flash .35s both}
+@keyframes flash{to{opacity:0}}
+.shake{animation:screenShake .5s steps(6)}
+@keyframes screenShake{0%,100%{transform:none}20%{transform:translate(9px,-5px) rotate(1deg)}40%{transform:translate(-9px,4px) rotate(-1deg)}60%{transform:translate(7px,5px)}80%{transform:translate(-5px,-3px)}}
+.particles{position:fixed;inset:0;pointer-events:none;z-index:31;overflow:hidden}
+.particle{position:absolute;width:12px;height:12px;border:2px solid var(--ink);background:var(--yellow);animation:burst 1s ease-out forwards}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(250deg);opacity:0}}
+.wreck{font-size:74px;line-height:1;text-align:center;height:80px;position:relative;margin:5px 0 12px}
+.wreck svg{height:80px;width:180px;stroke:var(--ink);fill:var(--pink);stroke-width:6;animation:sink 1.2s ease-in both}
+@keyframes sink{to{transform:translateY(24px) rotate(-12deg);opacity:.45}}
+.resultstats{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0 22px}.resultstats .chip{font-size:12px}
+@media(max-width:850px){
+ .layout{grid-template-columns:1fr}.sidebar{grid-template-columns:1fr 1fr}.log-side{grid-column:1/-1}.lighthouse{opacity:.28}.hud{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:540px){
+ .shell{padding:10px 10px 38px}.topbar{align-items:center}.brand p{display:none}.brand h1{font-size:25px;max-width:225px;text-shadow:3px 3px 0 var(--pink)}
+ .tools{max-width:115px}.tally{display:none}.mini{padding:6px 7px;min-height:34px}
+ .hud{gap:5px;margin-top:13px}.stat{padding:7px 6px;border-width:2px;box-shadow:3px 3px 0 var(--shadow)}.stat b{font-size:19px}.stat span{font-size:8px}
+ .layout{gap:11px}.board{border-width:3px;box-shadow:5px 5px 0 var(--shadow)}.night-strip{border-bottom-width:3px;padding:8px 9px;font-size:12px}.night-strip .threat{font-size:9px}
+ .sea-stage{padding:14px 8px 20px;min-height:370px}.instruction{font-size:11px;min-height:34px;margin-bottom:8px}
+ .dice{gap:7px;margin-bottom:21px}.die{padding:4px;border-width:3px;box-shadow:4px 4px 0 var(--shadow)}.die.held{box-shadow:4px 10px 0 var(--shadow)}
+ .action{padding:10px 9px;min-width:126px;min-height:48px;font-size:12px}.controls{gap:8px}
+ .sidebar{grid-template-columns:1fr}.log-side{grid-column:auto}.sidebox{box-shadow:4px 4px 0 var(--shadow);border-width:3px}
+ .omen-list{grid-template-columns:1fr}.modal{padding:19px;box-shadow:7px 7px 0 var(--pink);border-width:4px}.modal h2{font-size:35px}.modal p{font-size:14px}.modal .plain{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="sky" aria-hidden="true"><div class="fog-layer"></div><div class="lighthouse"><div class="beam"></div><div class="roof"></div><div class="lantern"></div><div class="tower"></div></div></div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><h1>Lightkeeper's Dice</h1><p>GULLROCK LIGHT · SIX NIGHTS · ONE SHIP</p></div>
+      <div class="tools"><div id="tally" class="mini tally">0 SAVED / 0 LOST</div><button id="mute" class="mini" type="button" aria-label="Toggle sound">SOUND ON</button><button id="restart" class="mini" type="button">NEW RUN</button></div>
+    </header>
+    <section class="hud" aria-label="Run status">
+      <div class="stat"><b id="nightStat">1 / 6</b><span>Night</span></div>
+      <div class="stat light"><b id="thresholdStat">4</b><span>Light needed</span></div>
+      <div class="stat oil"><b id="oilStat">0</b><span>Banked oil</span></div>
+      <div class="stat danger"><b id="fogStat">0 / 6</b><span>Fog</span></div>
+      <div class="stat"><b id="rerollStat">2</b><span>Rerolls</span></div>
+    </section>
+    <div class="layout">
+      <section id="board" class="board" aria-label="Dice board">
+        <div class="night-strip"><span id="nightLabel">NIGHT 1 · THE FIRST WATCH</span><span id="threatLabel" class="threat">THRESHOLD 4 · 0 BOARDERS</span></div>
+        <div class="sea-stage">
+          <p id="phaseTitle" class="phase-title">THE DICE ARE COLD</p>
+          <p id="instruction" class="instruction">Roll all three cursed dice. Hold the faces worth keeping.</p>
+          <div id="dice" class="dice" aria-label="Three cursed dice"></div>
+          <div id="preview" class="preview" aria-live="polite"></div>
+          <div id="burnPanel" class="burn-panel hidden">
+            <h2>FEED THE LAMP?</h2><p id="burnReadout">Light 0 / 4 · Oil 0</p>
+            <div class="controls"><button id="burn" class="action danger" type="button">BURN 1 OIL → +2 LIGHT</button><button id="holdOil" class="action secondary" type="button">HOLD OIL <span class="key">ENTER</span></button></div>
+          </div>
+          <div id="mainControls" class="controls">
+            <button id="roll" class="action" type="button">ROLL 3 DICE <span class="key">SPACE</span></button>
+            <button id="commit" class="action secondary" type="button" disabled>COMMIT <span class="key">ENTER</span></button>
+          </div>
+        </div>
+      </section>
+      <aside class="sidebar">
+        <section class="sidebox"><div class="sidehead"><h2>Omens dealt</h2><span>3 / RUN</span></div><div id="omens" class="omen-list"></div></section>
+        <section class="sidebox"><div class="sidehead"><h2>Keeper laws</h2><span>NEWEST FIRST</span></div><ol id="laws" class="law-list"></ol></section>
+        <section class="sidebox log-side"><div class="sidehead"><h2>Night log</h2><span>RECENT</span></div><div id="log" class="logbox" aria-live="polite"></div></section>
+      </aside>
+    </div>
+  </main>
+  <div id="particles" class="particles" aria-hidden="true"></div>
+  <div id="overlay" class="overlay"><section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></section></div>
+</div>
+<script>
+(function(){
+'use strict';
+const FACE_NAMES=['BEAM','OIL','BELL','SKULL'];
+const THRESHOLDS=[4,5,6,7,7,8];
+const NIGHT_NAMES=['THE FIRST WATCH','BOARDERS','THICK FOG','DEAD CALM','PAIRED BOARDERS','THE FOG CALLS'];
+const LAWS=[
+ ['FIRST WATCH','Reach the light threshold.'],
+ ['BOARDERS','From here on, N−1 boarders climb each night.'],
+ ['THICK FOG','Thresholds rise. The fog takes every edge.'],
+ ['DEAD CALM','Only 1 reroll from here on.'],
+ ['PAIRED BOARDERS','One extra boarder attacks each night.'],
+ ['THE FOG CALLS','The final threshold rises by 2.']
+];
+const OMEN_POOL=[
+ {id:'ebb',name:'EBB TIDE',text:'Oil burns for +1 light, not +2.'},
+ {id:'moon',name:'FULL MOON',text:'Every threshold is +1.'},
+ {id:'restless',name:'RESTLESS SEAS',text:'+1 reroll and +1 boarder each night.'},
+ {id:'bargain',name:"WRECKER'S BARGAIN",text:'Triples pay double again.'},
+ {id:'salt',name:'SALT AIR',text:'Each skull also repels 1 boarder.'},
+ {id:'low',name:'LOW TIDE',text:'Banked oil is capped at 4.'},
+ {id:'blessing',name:'LANTERN BLESSING',text:'Begin with 2 banked oil.'},
+ {id:'false',name:'FALSE DAWN',text:'Night 6 threshold is −2.'}
+];
+const S={night:1,dice:[null,null,null],held:[false,false,false],rolled:false,rerolls:2,oil:0,fog:0,phase:'intro',omens:[],pending:null,logs:[],muted:false,audio:null,wins:0,losses:0,introStep:0,lastResult:null};
+const $=id=>document.getElementById(id);
+function has(id){return S.omens.some(o=>o.id===id)}
+function icon(face){
+ if(face==='BEAM')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 18v15M22 29l11 11M78 29L67 40M15 58h18M85 58H67M27 84l11-16M73 84L62 68"/><path d="M38 65V49l12-9 12 9v16z" fill="currentColor"/></svg>';
+ if(face==='OIL')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 31h38l8 12v39H25V43z"/><path d="M34 21h27v10H34zM66 38l11-12 10 7-13 16M42 54c11-12 18 0 8 10-6 6-15-2-8-10z"/></svg>';
+ if(face==='BELL')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M25 70h50l-8-13V43c0-13-8-22-17-22s-17 9-17 22v14zM43 78c2 9 12 9 15 0"/><path d="M20 70h60"/></svg>';
+ if(face==='SKULL')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M21 47c0-19 12-31 29-31s29 12 29 31c0 12-5 20-14 24v13H35V71c-9-4-14-12-14-24z"/><path d="M32 49l11 4-10 8zM68 49l-11 4 10 8zM44 70v14M56 70v14"/></svg>';
+ return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M25 25l50 50M75 25L25 75"/></svg>';
+}
+function setupRun(){
+ const shuffled=OMEN_POOL.slice();
+ for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ S.night=1;S.dice=[null,null,null];S.held=[false,false,false];S.rolled=false;S.omens=shuffled.slice(0,3);S.oil=S.omens.some(o=>o.id==='blessing')?2:0;S.fog=0;S.phase='intro';S.pending=null;S.logs=['The lamp wakes. Three omens turn face-up.'];S.introStep=0;S.lastResult=null;setRerolls();render();showIntro();
+}
+function setRerolls(){S.rerolls=(S.night>=4?1:2)+(has('restless')?1:0)}
+function threshold(){return THRESHOLDS[S.night-1]+(has('moon')?1:0)+(has('false')&&S.night===6?-2:0)}
+function boarders(){if(S.night<2)return has('restless')?1:0;return (S.night-1)+(S.night>=5?1:0)+(has('restless')?1:0)}
+function oilPower(){return has('ebb')?1:2}
+function oilCap(){return has('low')?4:99}
+function addLog(text){S.logs.unshift(text);S.logs=S.logs.slice(0,5)}
+function playTone(kind){
+ if(S.muted)return;
+ try{
+  if(!S.audio)S.audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(S.audio.state==='suspended')S.audio.resume();
+  const o=S.audio.createOscillator(),g=S.audio.createGain();o.connect(g);g.connect(S.audio.destination);
+  const now=S.audio.currentTime;const map={roll:[150,260,.08],hold:[340,420,.05],commit:[220,520,.16],oil:[120,620,.18],bad:[100,45,.45],win:[300,880,.65]};const v=map[kind]||map.hold;
+  o.type=kind==='bad'?'sawtooth':'square';o.frequency.setValueAtTime(v[0],now);o.frequency.exponentialRampToValueAtTime(Math.max(40,v[1]),now+v[2]);g.gain.setValueAtTime(.035,now);g.gain.exponentialRampToValueAtTime(.001,now+v[2]);o.start(now);o.stop(now+v[2]);
+ }catch(e){S.audio=null}
+}
+function showIntro(){
+ const m=$('modal'),overlay=$('overlay');overlay.classList.remove('hidden');
+ if(S.introStep===0)m.innerHTML='<span class="chapter">Gullrock · Eleven years dark</span><h2 id="modalTitle">The ships keep coming.</h2><p>Gullrock Light has been dark for eleven years. The charts say the port is gone. But the ships keep coming — and something in the fog keeps calling them in.</p><div class="modal-actions"><button class="action" data-next>LIGHT THE LAMP</button></div>';
+ else if(S.introStep===1)m.innerHTML='<span class="chapter">The keeper’s bargain</span><h2 id="modalTitle">Three cursed dice.</h2><p>You lit the lamp. Three cursed dice decide what the night holds: BEAM holds the rocks, OIL burns brighter, BELL turns the boarders. Skulls feed the fog. Hold six nights. If the light fails, the rocks take a ship — and you.</p><div class="modal-actions"><button class="action" data-next>SEE THE RULES</button></div>';
+ else m.innerHTML='<span class="chapter">How to keep the light</span><h2 id="modalTitle">Roll. Hold. Commit.</h2><p class="plain">Each night: ROLL 3 dice, reroll any of them up to 2 times (click a die to hold it, ROLL rerolls the rest), then COMMIT. Each BEAM = 2 light. OIL banks automatically — burn it for extra light. Each BELL repels 1 boarder. Meet the night’s light threshold or the run ends. Skulls raise the fog — fog 6 ends the run.</p><div class="keys">KEYS · SPACE roll · 1 / 2 / 3 hold dice · ENTER commit</div><div class="modal-actions"><button class="action" data-begin>BEGIN NIGHT 1</button></div>';
+ m.querySelector('[data-next]')?.addEventListener('click',()=>{S.introStep++;playTone('hold');showIntro()});
+ m.querySelector('[data-begin]')?.addEventListener('click',()=>{S.phase='roll';overlay.classList.add('hidden');playTone('commit');render()});
+}
+function rollDice(){
+ if(S.phase!=='roll')return;
+ if(S.rolled&&S.rerolls<=0){toast('NO REROLLS LEFT');return}
+ if(S.rolled&&S.held.every(Boolean)){toast('ALL DICE ARE HELD');return}
+ const rerolling=S.rolled;
+ for(let i=0;i<3;i++)if(!S.held[i])S.dice[i]=FACE_NAMES[Math.floor(Math.random()*4)];
+ if(rerolling)S.rerolls--;S.rolled=true;addLog(rerolling?'The loose dice turn again.':'The cursed dice are cast.');playTone('roll');render();
+ document.querySelectorAll('.die:not(.held)').forEach(d=>{d.classList.add('rolling');setTimeout(()=>d.classList.remove('rolling'),390)});
+}
+function toggleHold(i){if(S.phase!=='roll'||!S.rolled)return;S.held[i]=!S.held[i];playTone('hold');render()}
+function tallyFaces(){const c={BEAM:0,OIL:0,BELL:0,SKULL:0};S.dice.forEach(f=>c[f]++);return c}
+function isTriple(){return S.dice[0]&&S.dice.every(f=>f===S.dice[0])}
+function commitDice(){
+ if(S.phase!=='roll'||!S.rolled)return;
+ const c=tallyFaces(),triple=isTriple(),face=triple?S.dice[0]:null,mult=triple&&has('bargain')?2:1;
+ let light=c.BEAM*2,bank=c.OIL,repel=c.BELL,fog=c.SKULL;
+ if(triple&&face==='BEAM')light=12*mult;
+ if(triple&&face==='OIL')bank=3*mult;
+ if(triple&&face==='BELL')repel=3*mult;
+ if(triple&&face==='SKULL')fog=6*mult;
+ if(has('salt'))repel+=c.SKULL*(triple&&face==='SKULL'?(fog/c.SKULL):1);
+ const before=S.oil;S.oil=Math.min(oilCap(),S.oil+bank);const banked=S.oil-before;
+ S.fog+=fog;S.pending={light,repel,fog,banked,triple,face,burned:0};S.phase='burn';addLog((triple?'TRIPLE '+face+'! ':'')+'Committed: '+light+' light, +'+banked+' oil, +'+fog+' fog.');playTone('commit');render();
+ $('board').classList.add('flash');setTimeout(()=>$('board').classList.remove('flash'),360);
+ if(triple)burst(has('bargain')?34:20);
+ if(bank>banked)toast((bank-banked)+' OIL LOST TO LOW TIDE');
+ if(S.fog>=6)endRun(false,'THE FOG TOOK THE LAMP');
+}
+function burnOil(){
+ if(S.phase!=='burn'||S.oil<=0)return;
+ S.oil--;S.pending.light+=oilPower();S.pending.burned++;addLog('Oil burned: +'+oilPower()+' light.');playTone('oil');render();
+}
+function finishNight(){
+ if(S.phase!=='burn')return;
+ const p=S.pending,t=threshold();
+ if(p.light<t){endRun(false,'A SHIP GROUNDED IN THE DARK');return}
+ const attackers=boarders(),unrepelled=Math.max(0,attackers-p.repel),smashed=Math.min(S.oil,unrepelled);S.oil-=smashed;const through=unrepelled-smashed;S.fog+=through;
+ addLog('Light held at '+p.light+'. '+p.repel+' boarder'+(p.repel===1?'':'s')+' repelled; '+smashed+' oil smashed; +'+through+' fog.');
+ if(S.fog>=6){endRun(false,'THE BOARDERS OPENED THE FOG');return}
+ if(S.night===6){endRun(true,'SIX NIGHTS. THE SHIP PASSED GULLROCK.');return}
+ S.lastResult={light:p.light,threshold:t,smashed,through};S.night++;S.dice=[null,null,null];S.held=[false,false,false];S.rolled=false;S.pending=null;S.phase='roll';setRerolls();playTone('commit');render();toast('NIGHT '+S.night+' · '+NIGHT_NAMES[S.night-1]);
+}
+function endRun(win,reason){
+ S.phase=win?'won':'lost';if(win)S.wins++;else S.losses++;S.lastResult={reason};playTone(win?'win':'bad');render();
+ if(!win){$('game').classList.add('shake');setTimeout(()=>$('game').classList.remove('shake'),520)}else burst(70);
+ const m=$('modal');$('overlay').classList.remove('hidden');
+ m.innerHTML='<span class="chapter">'+(win?'Dawn · The sixth morning':'Run over · Night '+S.night)+'</span><h2 id="modalTitle">'+reason+'</h2>'+(win?'<p>The beam cuts clean across the water. For one moment, the ship answers with a bell. Then there is only dawn.</p>':'<div class="wreck"><svg viewBox="0 0 180 80" aria-hidden="true"><path d="M18 47l27 19h91l27-29-53 8-14-24H70L58 48z"/><path d="M95 21v-15M68 21h55"/></svg></div><p>The rocks collect another name. Gullrock goes dark.</p>')+'<div class="resultstats"><span class="chip">NIGHT '+S.night+'/6</span><span class="chip">FOG '+Math.min(S.fog,6)+'/6</span><span class="chip">'+S.wins+' SAVED · '+S.losses+' LOST</span></div><div class="modal-actions"><button class="action" data-new>DEAL NEW OMENS</button></div>';
+ m.querySelector('[data-new]').addEventListener('click',setupRun);
+}
+function preview(){
+ if(!S.rolled)return '';
+ const c=tallyFaces(),tri=isTriple();let light=c.BEAM*2,oil=c.OIL,bell=c.BELL,fog=c.SKULL;
+ if(tri){const m=has('bargain')?2:1;if(S.dice[0]==='BEAM')light=12*m;if(S.dice[0]==='OIL')oil=3*m;if(S.dice[0]==='BELL')bell=3*m;if(S.dice[0]==='SKULL')fog=6*m}
+ if(has('salt'))bell+=c.SKULL*(tri&&S.dice[0]==='SKULL'?(fog/c.SKULL):1);
+ return (tri?'<span class="chip hot">TRIPLE '+S.dice[0]+'</span>':'')+'<span class="chip">LIGHT '+light+'</span><span class="chip">OIL +'+oil+'</span><span class="chip">REPEL '+bell+'</span><span class="chip">FOG +'+fog+'</span>';
+}
+function render(){
+ $('nightStat').textContent=S.night+' / 6';$('thresholdStat').textContent=threshold();$('oilStat').textContent=S.oil+(has('low')?' / 4':'');$('fogStat').textContent=Math.min(S.fog,6)+' / 6';$('rerollStat').textContent=S.rerolls;$('tally').textContent=S.wins+' SAVED / '+S.losses+' LOST';$('mute').textContent=S.muted?'SOUND OFF':'SOUND ON';
+ $('nightLabel').textContent='NIGHT '+S.night+' · '+NIGHT_NAMES[S.night-1];$('threatLabel').textContent='THRESHOLD '+threshold()+' · '+boarders()+' BOARDER'+(boarders()===1?'':'S');
+ $('omens').innerHTML=S.omens.map(o=>'<article class="omen"><b>'+o.name+'</b><p>'+o.text+'</p></article>').join('');
+ $('laws').innerHTML=LAWS.slice(0,S.night).reverse().map((l,i)=>'<li class="law"><b>N'+(S.night-i)+' · '+l[0]+'</b>'+l[1]+'</li>').join('');
+ $('log').innerHTML=S.logs.map((x,i)=>'<p class="logline '+(i===0?'new':'')+'">'+x+'</p>').join('');
+ $('dice').innerHTML=S.dice.map((f,i)=>'<button class="die '+(!f?'blank ':'')+(S.held[i]?'held':'')+'" type="button" data-die="'+i+'" aria-label="Die '+(i+1)+': '+(f||'not rolled')+(S.held[i]?', held':'')+'">'+icon(f)+'<span class="face-name">'+(f||'DIE '+(i+1))+'</span></button>').join('');
+ document.querySelectorAll('[data-die]').forEach(el=>el.addEventListener('click',()=>toggleHold(Number(el.dataset.die))));$('preview').innerHTML=preview();
+ const burn=S.phase==='burn';$('burnPanel').classList.toggle('hidden',!burn);$('mainControls').classList.toggle('hidden',burn||S.phase==='won'||S.phase==='lost');
+ if(burn){$('phaseTitle').textContent=S.pending.triple?'THE TRIPLE RINGS OUT':'THE DICE ARE BOUND';$('instruction').textContent='Burn only what the beam needs. Boarders strike after the light is judged.';$('burnReadout').textContent='Light '+S.pending.light+' / '+threshold()+' · Oil '+S.oil+' · '+Math.max(0,boarders()-S.pending.repel)+' boarders unrepelled';$('burn').textContent='BURN 1 OIL → +'+oilPower()+' LIGHT';$('burn').disabled=S.oil<=0}
+ else if(S.rolled){$('phaseTitle').textContent='CHOOSE WHAT TO HOLD';$('instruction').textContent=S.rerolls?S.rerolls+' reroll'+(S.rerolls===1?'':'s')+' left. Click dice to hold, then roll the rest or commit.':'No rerolls left. Commit the three faces.'}
+ else{$('phaseTitle').textContent='THE DICE ARE COLD';$('instruction').textContent='Roll all three cursed dice. Hold the faces worth keeping.'}
+ const roll=$('roll'),commit=$('commit');roll.disabled=S.phase!=='roll'||(S.rolled&&S.rerolls<=0);roll.innerHTML=(S.rolled?'REROLL LOOSE':'ROLL 3 DICE')+' <span class="key">SPACE</span>';commit.disabled=S.phase!=='roll'||!S.rolled;
+}
+function toast(text){const old=document.querySelector('.toast');if(old)old.remove();const t=document.createElement('div');t.className='toast';t.textContent=text;document.body.appendChild(t);setTimeout(()=>t.remove(),1700)}
+function burst(count){
+ const box=$('particles');for(let i=0;i<count;i++){const p=document.createElement('i');p.className='particle';p.style.left=(45+Math.random()*10)+'%';p.style.top=(35+Math.random()*20)+'%';p.style.background=['var(--yellow)','var(--pink)','var(--cyan)','var(--green)'][i%4];p.style.setProperty('--dx',(Math.random()*800-400)+'px');p.style.setProperty('--dy',(Math.random()*600-360)+'px');p.style.animationDelay=(Math.random()*.12)+'s';box.appendChild(p);setTimeout(()=>p.remove(),1200)}}
+$('roll').addEventListener('click',rollDice);$('commit').addEventListener('click',commitDice);$('burn').addEventListener('click',burnOil);$('holdOil').addEventListener('click',finishNight);$('mute').addEventListener('click',()=>{S.muted=!S.muted;render()});$('restart').addEventListener('click',setupRun);
+document.addEventListener('keydown',e=>{
+ if(!$('overlay').classList.contains('hidden'))return;
+ if(e.code==='Space'){e.preventDefault();rollDice()}else if(['Digit1','Digit2','Digit3'].includes(e.code)){toggleHold(Number(e.code.slice(-1))-1)}else if(e.code==='Enter'){e.preventDefault();S.phase==='burn'?finishNight():commitDice()}
+});
+setupRun();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — The Card Catalog (2026-11-20)</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+    </style>
+    <style>
+      :root{
+        --ink:#171208;
+        --bg:#ffd9a3;
+        --bg2:#ffc98a;
+        --panel:#fff6e3;
+        --cell:#fffdf4;
+        --cell-line:#171208;
+        --accent:#e63946;
+        --good:#1d9e57;
+        --linefill:#8bf0ae;
+        --darkcell:#2e2a33;
+        --darknum:#9a93a5;
+        --warn:#ffe1e1;
+        --warnink:#8f1020;
+        --cB:#ff6b9d; --cI:#1fbfae; --cN:#ffc61a; --cG:#ff8c42; --cO:#4d96ff;
+        --card-size:min(94vw, calc(100dvh - 362px));
+        --ball-zone:150px;
+        --ball-size:104px;
+        --shadow:5px 5px 0 #171208;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --ink:#171208;
+          --bg:#2b2135;
+          --bg2:#241b2e;
+          --panel:#fff6e3;
+          --cell:#fffdf4;
+          --warn:#ffe1e1;
+        }
+      }
+      @media (max-height: 640px){
+        :root{ --card-size:min(94vw, calc(100dvh - 328px)); --ball-zone:116px; --ball-size:84px; }
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ height:100%; }
+      body{
+        margin:0; overflow:hidden; color:var(--ink);
+        font-family:"Avenir Next","Trebuchet MS",system-ui,sans-serif;
+        background:
+          repeating-linear-gradient(0deg, transparent 0 46px, rgba(23,18,8,.05) 46px 48px),
+          linear-gradient(180deg, var(--bg), var(--bg2));
+      }
+      #app{ height:100dvh; display:flex; flex-direction:column; overflow:hidden; position:relative; max-width:560px; margin:0 auto; }
+      #app.shake{ animation:shk .45s ease; }
+      @keyframes shk{ 0%,100%{transform:translate(0,0)} 15%{transform:translate(-7px,2px)} 30%{transform:translate(6px,-2px)} 45%{transform:translate(-5px,-3px)} 60%{transform:translate(5px,3px)} 75%{transform:translate(-3px,1px)} }
+      .disp{ font-family:"Archivo Black","Arial Black",system-ui,sans-serif; letter-spacing:.02em; }
+
+      /* ---------- top bar ---------- */
+      #topbar{ height:48px; flex:0 0 48px; display:flex; align-items:center; gap:8px; padding:6px 10px; }
+      .chip{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+        padding:4px 10px; font-weight:800; font-size:15px; line-height:1; white-space:nowrap;
+      }
+      #tally{ background:var(--linefill); }
+      #tally.hide{ visibility:hidden; }
+      #topbar .spacer{ flex:1; }
+      #soundBtn{
+        width:42px; height:38px; flex:0 0 42px; display:grid; place-items:center; cursor:pointer;
+        background:var(--cN); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink); padding:0;
+      }
+      #soundBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+      #soundBtn svg{ width:22px; height:22px; display:block; }
+      #soundBtn .off{ display:none; }
+      #soundBtn.muted .on{ display:none; }
+      #soundBtn.muted .off{ display:block; }
+
+      /* ---------- message slot (how-to / tour) ---------- */
+      #msgslot{ height:56px; flex:0 0 56px; padding:2px 10px 4px; position:relative; z-index:50; }
+      #msgbox{
+        height:100%; display:none; align-items:center; gap:8px;
+        background:var(--ink); color:#fff6e3; border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:6px 8px 6px 12px; font-size:14px; font-weight:700; line-height:1.25;
+      }
+      #msgbox.show{ display:flex; }
+      #msgbox .txt{ flex:1; }
+      #msgBtn{
+        flex:0 0 auto; min-height:36px; padding:6px 14px; cursor:pointer;
+        background:var(--cN); color:var(--ink); border:3px solid #fff6e3;
+        font-family:inherit; font-weight:900; font-size:14px;
+      }
+      #msgBtn:active{ transform:translate(1px,1px); }
+      .hl{ outline:4px solid var(--accent) !important; outline-offset:2px; animation:hlp 0.8s ease-in-out infinite alternate; }
+      @keyframes hlp{ from{ outline-offset:1px; } to{ outline-offset:5px; } }
+
+      /* ---------- ball zone ---------- */
+      #ballzone{ height:var(--ball-zone); flex:0 0 var(--ball-zone); position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+      #shelf{ position:absolute; left:0; right:0; bottom:0; height:34px; display:flex; align-items:flex-end; justify-content:center; gap:3px; border-bottom:7px solid var(--ink); padding:0 14px; }
+      #shelf i{ display:block; width:15px; border:2.5px solid var(--ink); border-bottom:none; }
+      #shelf i:nth-child(1){height:24px;background:var(--cB)} #shelf i:nth-child(2){height:30px;background:var(--cI)}
+      #shelf i:nth-child(3){height:20px;background:var(--cN)} #shelf i:nth-child(4){height:28px;background:var(--cG)}
+      #shelf i:nth-child(5){height:22px;background:var(--cO)} #shelf i:nth-child(6){height:31px;background:var(--cB)}
+      #shelf i:nth-child(7){height:19px;background:var(--cN)} #shelf i:nth-child(8){height:27px;background:var(--cI)}
+      #shelf i:nth-child(9){height:24px;background:var(--cG)} #shelf i:nth-child(10){height:30px;background:var(--cO)}
+      #shelf i:nth-child(11){height:21px;background:var(--cB)} #shelf i:nth-child(12){height:29px;background:var(--cN)}
+      #shelf i:nth-child(13){height:23px;background:var(--cI)} #shelf i:nth-child(14){height:26px;background:var(--cG)}
+      #ballwrap{ position:relative; z-index:2; display:flex; flex-direction:row; align-items:center; gap:10px; padding:0 8px; }
+      #ball{
+        width:var(--ball-size); height:var(--ball-size); border-radius:50%;
+        border:4px solid var(--ink); box-shadow:var(--shadow);
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        background:radial-gradient(circle at 32% 28%, #ffffff 0 18%, var(--bc,#ccc) 42%, var(--bc,#ccc) 100%);
+        color:var(--ink); user-select:none; cursor:default;
+      }
+      #ball.bounce{ animation:bin .5s cubic-bezier(.2,2.2,.4,1); }
+      @keyframes bin{ 0%{ transform:translateY(-46px) scale(.6); opacity:0; } 60%{ transform:translateY(4px) scale(1.06); opacity:1; } 100%{ transform:translateY(0) scale(1); } }
+      #ball .bl{ font-size:calc(var(--ball-size) * .26); line-height:1; }
+      #ball .bn{ font-size:calc(var(--ball-size) * .44); line-height:.95; }
+      #ballsleft{ font-size:12.5px; font-weight:800; background:var(--panel); border:2.5px solid var(--ink); padding:2px 8px; box-shadow:2px 2px 0 var(--ink); }
+
+      /* ---------- warning banner slot ---------- */
+      #bannerslot{ height:32px; flex:0 0 32px; padding:3px 10px 1px; }
+      #banner{
+        display:none; height:100%; align-items:center; justify-content:center; gap:6px;
+        background:var(--warn); color:var(--warnink); border:3px solid var(--accent);
+        font-weight:900; font-size:14.5px; letter-spacing:.03em;
+      }
+      #banner.show{ display:flex; animation:blink 1s steps(2) infinite; }
+      @keyframes blink{ 50%{ border-color:var(--ink); } }
+
+      /* ---------- card zone ---------- */
+      #cardzone{ flex:1 1 auto; display:grid; place-items:center; overflow:hidden; padding:2px 0; }
+      #card{
+        width:var(--card-size); height:var(--card-size);
+        display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(6,1fr);
+        gap:4px; padding:6px; background:var(--panel); border:4px solid var(--ink); box-shadow:var(--shadow);
+      }
+      .hcell{
+        display:grid; place-items:center; border:3px solid var(--ink);
+        font-size:calc(var(--card-size) * .062); line-height:1;
+      }
+      .hcell.doomed{ background:var(--accent) !important; color:#fff; animation:blink 1s steps(2) infinite; }
+      .cell{
+        position:relative; display:grid; place-items:center; overflow:hidden;
+        background:var(--cell); border:3px solid var(--cell-line); cursor:pointer; user-select:none;
+        font-weight:800; font-size:calc(var(--card-size) * .068); color:var(--ink);
+      }
+      .cell .num{ position:relative; z-index:1; }
+      .cell.free{ background:var(--cN); font-size:calc(var(--card-size) * .045); }
+      .cell.target{ animation:tgt .7s ease-in-out infinite alternate; }
+      @keyframes tgt{ from{ box-shadow:inset 0 0 0 3px var(--accent); } to{ box-shadow:inset 0 0 0 6px var(--accent); background:#ffe9ec; } }
+      .cell.wrong{ animation:shk .3s ease; }
+      .cell.doomed{ background:var(--warn); box-shadow:inset 0 0 0 3px var(--accent); }
+      .cell.inline{ background:var(--linefill); }
+      .cell.dead{
+        background:var(--darkcell); color:var(--darknum); cursor:default;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cpath d='M8 2 L22 20 L14 34 L30 58 M44 0 L38 18 L50 30 L42 52' stroke='%237d7689' stroke-width='2.5' fill='none'/%3E%3C/svg%3E");
+      }
+      .cell.dead .num{ text-decoration:line-through; }
+      .cell.falling{ animation:fall .7s ease forwards; }
+      @keyframes fall{ 0%{ transform:translateY(0) rotate(0); opacity:1; } 40%{ transform:translateY(3px) rotate(-2deg); } 100%{ transform:translateY(14px) rotate(3deg); opacity:.25; } }
+      .stamp{
+        position:absolute; inset:9%; border-radius:50%; z-index:2;
+        background:rgba(230,57,70,.88); border:3px solid var(--ink);
+        display:grid; place-items:center; color:#fff; transform:rotate(-9deg);
+        font-size:calc(var(--card-size) * .05); line-height:1;
+        animation:stampin .22s cubic-bezier(.2,2.4,.4,1);
+      }
+      @keyframes stampin{ from{ transform:rotate(-9deg) scale(1.7); opacity:0; } to{ transform:rotate(-9deg) scale(1); opacity:1; } }
+      .gonetag{
+        position:absolute; z-index:3; top:2px; right:2px; background:var(--accent); color:#fff;
+        border:2px solid var(--ink); font-size:10px; font-weight:900; padding:1px 4px; line-height:1.2;
+      }
+
+      /* ---------- skip zone ---------- */
+      #skipzone{ height:66px; flex:0 0 66px; display:grid; place-items:center; padding:4px 12px 10px; }
+      #skipBtn{
+        width:100%; max-width:340px; height:48px; cursor:pointer;
+        background:var(--ink); color:#fff6e3; border:3px solid var(--ink); box-shadow:var(--shadow);
+        font-family:"Archivo Black","Arial Black",system-ui,sans-serif; font-size:19px; letter-spacing:.14em;
+      }
+      #skipBtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--ink); }
+      #skipBtn:disabled{ opacity:.45; }
+
+      /* ---------- overlays ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:40; display:none; place-items:center; padding:18px;
+        background:rgba(23,18,8,.55);
+      }
+      .overlay.show{ display:grid; }
+      .panel{
+        width:100%; max-width:340px; background:var(--panel); border:4px solid var(--ink); box-shadow:8px 8px 0 var(--ink);
+        padding:22px 20px; text-align:center;
+      }
+      .panel h1{ margin:0 0 12px; font-size:27px; line-height:1.15; }
+      .panel h2{ margin:0 0 10px; font-size:22px; line-height:1.2; }
+      .panel p{ margin:0 0 16px; font-size:17px; font-weight:600; line-height:1.45; }
+      .panel .bigwarn{ font-size:20px; font-weight:900; color:var(--warnink); background:var(--warn); border:3px solid var(--accent); padding:8px 6px; margin:0 0 14px; }
+      .panel .stat{ font-size:16px; font-weight:900; margin:0 0 16px; }
+      .bigbtn{
+        min-height:50px; padding:10px 26px; cursor:pointer; width:100%;
+        background:var(--cN); color:var(--ink); border:3.5px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+        font-family:"Archivo Black","Arial Black",system-ui,sans-serif; font-size:18px; letter-spacing:.06em;
+      }
+      .bigbtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      .bigbtn.red{ background:var(--accent); color:#fff; }
+      .bigbtn.green{ background:var(--good); color:#fff; }
+      #fx{ position:absolute; inset:0; z-index:60; pointer-events:none; overflow:hidden; }
+      .p{ position:absolute; width:9px; height:9px; border:2px solid var(--ink); pointer-events:none; }
+      @media (prefers-reduced-motion: reduce){
+        #ball.bounce, .stamp, #app.shake, .cell.wrong{ animation:none !important; }
+        #banner.show, .hcell.doomed{ animation:none !important; }
+        .cell.target{ animation:none !important; box-shadow:inset 0 0 0 5px var(--accent); }
+      }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="topbar">
+        <div class="chip disp" id="roundChip">ROUND 1/6</div>
+        <div class="chip disp hide" id="tally">LINES 0/4</div>
+        <div class="spacer"></div>
+        <button id="soundBtn" aria-label="Toggle sound">
+          <svg class="on" viewBox="0 0 24 24" fill="none" stroke="#171208" stroke-width="2.4"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#171208"/><path d="M16 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.4 3.2 2.4 7.8 0 11"/></svg>
+          <svg class="off" viewBox="0 0 24 24" fill="none" stroke="#171208" stroke-width="2.4"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#171208"/><path d="M16 9l6 6M22 9l-6 6"/></svg>
+        </button>
+      </div>
+
+      <div id="msgslot">
+        <div id="msgbox"><span class="txt" id="msgTxt"></span><button id="msgBtn">NEXT</button></div>
+      </div>
+
+      <div id="ballzone">
+        <div id="ballwrap">
+          <div id="ball"><span class="bl disp" id="ballL">B</span><span class="bn disp" id="ballN">7</span></div>
+          <div id="ballsleft">BALLS LEFT THIS ROUND: 5</div>
+        </div>
+        <div id="shelf"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <div id="bannerslot"><div id="banner"></div></div>
+
+      <div id="cardzone"><div id="card"></div></div>
+
+      <div id="skipzone"><button id="skipBtn">SKIP</button></div>
+
+      <!-- story / start -->
+      <div class="overlay show" id="storyOv">
+        <div class="panel">
+          <h1 class="disp" id="storyTitle">THE CARD CATALOG</h1>
+          <p id="storyTxt">The card catalog woke at midnight. The books are calling their numbers.</p>
+          <button class="bigbtn" id="storyBtn">NEXT</button>
+        </div>
+      </div>
+
+      <!-- intermission -->
+      <div class="overlay" id="midOv">
+        <div class="panel">
+          <h2 class="disp" id="midTitle">ROUND 1 DONE</h2>
+          <div class="bigwarn" id="midWarn"></div>
+          <p id="midTxt"></p>
+          <button class="bigbtn green" id="midBtn">ROUND 2</button>
+        </div>
+      </div>
+
+      <!-- chapter 2 story -->
+      <div class="overlay" id="chapOv">
+        <div class="panel">
+          <h2 class="disp">CHAPTER 2</h2>
+          <p>Half the shelves are gone. The books whisper faster now.</p>
+          <button class="bigbtn" id="chapBtn">CONTINUE</button>
+        </div>
+      </div>
+
+      <!-- end -->
+      <div class="overlay" id="endOv">
+        <div class="panel">
+          <h1 class="disp" id="endTitle">THE CATALOG RESTS</h1>
+          <p class="stat" id="endStat">LINES 4/4</p>
+          <button class="bigbtn red" id="retryBtn">RETRY</button>
+        </div>
+      </div>
+
+      <div id="fx"></div>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      var LETTERS=["B","I","N","G","O"];
+      var RANGES=[[1,15],[16,30],[31,45],[46,60],[61,75]];
+      var COLCSS=["var(--cB)","var(--cI)","var(--cN)","var(--cG)","var(--cO)"];
+      var HOWTO="Tap the matching square to daub each called ball, or SKIP \u2014 complete 4 lines before the shelves collapse.";
+
+      var $=function(id){return document.getElementById(id);};
+      var app=$("app"), cardEl=$("card"), ballEl=$("ball"), ballL=$("ballL"), ballN=$("ballN"),
+          ballsLeftEl=$("ballsleft"), roundChip=$("roundChip"), tallyEl=$("tally"),
+          bannerEl=$("banner"), msgbox=$("msgbox"), msgTxt=$("msgTxt"), msgBtn=$("msgBtn"),
+          skipBtn=$("skipBtn"), soundBtn=$("soundBtn"), fx=$("fx");
+
+      /* ---------- audio (all guarded) ---------- */
+      var actx=null, soundOn=true;
+      function ac(){ try{ if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) actx=new AC(); } if(actx&&actx.state==="suspended") actx.resume(); return actx; }catch(e){ return null; } }
+      function tone(f0,f1,dur,type,vol){
+        if(!soundOn) return; var c=ac(); if(!c) return;
+        try{
+          var o=c.createOscillator(), g=c.createGain(), t=c.currentTime;
+          o.type=type||"square"; o.frequency.setValueAtTime(f0,t);
+          if(f1) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+          g.gain.setValueAtTime(vol||0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+        }catch(e){}
+      }
+      function sndDaub(){ tone(520,880,0.12,"square",0.14); }
+      function sndSkip(){ tone(220,120,0.14,"triangle",0.14); }
+      function sndWrong(){ tone(140,110,0.09,"sawtooth",0.07); }
+      function sndLine(){ tone(523,0,0.11,"square",0.12); setTimeout(function(){tone(659,0,0.11,"square",0.12);},90); setTimeout(function(){tone(784,0,0.16,"square",0.13);},180); }
+      function sndFall(){ tone(160,42,0.55,"sawtooth",0.16); }
+      function sndWin(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ tone(f,0,0.18,"square",0.13); }, i*110); }); }
+      function sndLose(){ [392,330,262,196].forEach(function(f,i){ setTimeout(function(){ tone(f,0,0.2,"triangle",0.13); }, i*140); }); }
+
+      /* ---------- helpers ---------- */
+      function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+      function burst(x,y,colors,n,big){
+        for(var i=0;i<n;i++){
+          var s=document.createElement("div"); s.className="p";
+          s.style.background=colors[i%colors.length];
+          s.style.left=x+"px"; s.style.top=y+"px";
+          if(big) s.style.width=s.style.height=(8+Math.random()*8)+"px";
+          fx.appendChild(s);
+          var ang=Math.random()*Math.PI*2, dist=(big?90:55)+Math.random()*(big?130:60);
+          var dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-30;
+          try{
+            var an=s.animate([
+              { transform:"translate(0,0) rotate(0deg)", opacity:1 },
+              { transform:"translate("+dx+"px,"+(dy+120)+"px) rotate("+(Math.random()*360-180)+"deg)", opacity:0 }
+            ], { duration: big?1100:650, easing:"cubic-bezier(.2,.7,.3,1)" });
+            (function(el,anim){ anim.onfinish=function(){ el.remove(); }; setTimeout(function(){ el.remove(); },1400); })(s,an);
+          }catch(e){ s.remove(); }
+        }
+      }
+      function burstAt(el,colors,n,big){
+        var r=el.getBoundingClientRect(), a=app.getBoundingClientRect();
+        burst(r.left-a.left+r.width/2, r.top-a.top+r.height/2, colors, n, big);
+      }
+
+      /* ---------- game state ---------- */
+      var card=[], daubed=[], cellEls=[], headEls=[];
+      var collapsed={}, doomed=-1, pile=[], current=null;
+      var round=1, resolved=0, linesDone={}, linesCount=0, tallyShown=false;
+      var phase="story"; // story | howto | play | resolving | mid | chap | over
+      var storyIdx=0, tour=0, tourWarnSeen=false, chapShown=false;
+      var roundLineCols={};
+
+      var LINES=[];
+      (function(){
+        var r,c,i;
+        for(r=0;r<5;r++){ var row=[]; for(c=0;c<5;c++) row.push([r,c]); LINES.push(row); }
+        for(c=0;c<5;c++){ var col=[]; for(r=0;r<5;r++) col.push([r,c]); LINES.push(col); }
+        var d1=[],d2=[];
+        for(i=0;i<5;i++){ d1.push([i,i]); d2.push([i,4-i]); }
+        LINES.push(d1); LINES.push(d2);
+      })();
+
+      function genCard(){
+        card=[]; daubed=[];
+        for(var c=0;c<5;c++){
+          var nums=[];
+          for(var n=RANGES[c][0]; n<=RANGES[c][1]; n++) nums.push(n);
+          shuffle(nums);
+          for(var r=0;r<5;r++){
+            if(!card[r]){ card[r]=[]; daubed[r]=[]; }
+            card[r][c]=nums[r]; daubed[r][c]=false;
+          }
+        }
+        card[2][2]=0; daubed[2][2]=true; // FREE
+      }
+      function buildPile(){
+        var onCard=[], off=[], n, r, c, seen={};
+        for(r=0;r<5;r++) for(c=0;c<5;c++){ if(card[r][c]){ onCard.push(card[r][c]); seen[card[r][c]]=1; } }
+        for(n=1;n<=75;n++) if(!seen[n]) off.push(n);
+        shuffle(onCard); shuffle(off);
+        var k=19+Math.floor(Math.random()*3); // 19-21 of the 30 balls land on the card
+        pile=shuffle(onCard.slice(0,k).concat(off.slice(0,30-k)));
+      }
+      function buildCardDOM(){
+        cardEl.innerHTML=""; cellEls=[]; headEls=[];
+        var c,r;
+        for(c=0;c<5;c++){
+          var h=document.createElement("div");
+          h.className="hcell disp"; h.textContent=LETTERS[c];
+          h.style.background=COLCSS[c];
+          cardEl.appendChild(h); headEls.push(h);
+        }
+        for(r=0;r<5;r++){
+          cellEls.push([]);
+          for(c=0;c<5;c++){
+            var d=document.createElement("div");
+            d.className="cell"; d.setAttribute("data-r",r); d.setAttribute("data-c",c);
+            d.setAttribute("role","button");
+            d.setAttribute("aria-label", (r===2&&c===2) ? "Free square" : "Square "+card[r][c]);
+            if(r===2&&c===2){ d.classList.add("free"); d.innerHTML='<span class="num">\u2605 FREE</span>'; }
+            else d.innerHTML='<span class="num">'+card[r][c]+"</span>";
+            (function(rr,cc){ d.addEventListener("click",function(){ onCell(rr,cc); }); })(r,c);
+            cardEl.appendChild(d); cellEls[r].push(d);
+          }
+        }
+      }
+      function letterOf(n){ return n<=15?0 : n<=30?1 : n<=45?2 : n<=60?3 : 4; }
+      function findCell(n){ for(var r=0;r<5;r++) for(var c=0;c<5;c++) if(card[r][c]===n) return [r,c]; return null; }
+
+      /* ---------- rendering ---------- */
+      function renderCells(){
+        for(var r=0;r<5;r++) for(var c=0;c<5;c++){
+          var el=cellEls[r][c];
+          el.classList.toggle("dead", !!collapsed[c]);
+          el.classList.toggle("doomed", doomed===c && !collapsed[c]);
+          var st=el.querySelector(".stamp");
+          if(daubed[r][c] && !(r===2&&c===2)){
+            if(!st){ st=document.createElement("div"); st.className="stamp"; st.textContent="\u2605"; el.appendChild(st); }
+          } else if(st){ st.remove(); }
+          var gt=el.querySelector(".gonetag"); if(gt) gt.remove();
+        }
+        for(var c2=0;c2<5;c2++) headEls[c2].classList.toggle("doomed", doomed===c2 && !collapsed[c2]);
+        // completed-line fill
+        Object.keys(linesDone).forEach(function(k){
+          LINES[+k].forEach(function(p){ cellEls[p[0]][p[1]].classList.add("inline"); });
+        });
+        // current target / gone hint
+        if(current!==null && phase==="play"){
+          var pos=findCell(current);
+          if(pos){
+            var el2=cellEls[pos[0]][pos[1]];
+            if(collapsed[pos[1]]){
+              var g=document.createElement("span"); g.className="gonetag"; g.textContent="GONE";
+              el2.appendChild(g);
+            } else if(!daubed[pos[0]][pos[1]]){
+              el2.classList.add("target");
+            }
+          }
+        }
+      }
+      function clearTarget(){ cardEl.querySelectorAll(".target").forEach(function(e){ e.classList.remove("target"); }); }
+      function updateHUD(){
+        roundChip.textContent="ROUND "+round+"/6";
+        ballsLeftEl.textContent="BALLS LEFT THIS ROUND: "+(5-resolved);
+        tallyEl.textContent="LINES "+linesCount+"/4";
+        tallyEl.classList.toggle("hide", !tallyShown);
+        if(doomed>=0 && !collapsed[doomed]){
+          bannerEl.textContent="\u26A0 "+LETTERS[doomed]+" FALLS NEXT ROUND";
+          bannerEl.classList.add("show");
+        } else bannerEl.classList.remove("show");
+      }
+
+      /* ---------- message / tour ---------- */
+      var hlEls=[];
+      function setHL(el,on){
+        if(!el) return;
+        el.classList.toggle("hl",on);
+        if(on) hlEls.push(el); else hlEls=hlEls.filter(function(e){return e!==el;});
+      }
+      function clearHL(){ hlEls.forEach(function(e){ e.classList.remove("hl"); }); hlEls=[]; }
+      function showMsg(text,btn){
+        msgTxt.textContent=text; msgBtn.textContent=btn||"NEXT";
+        msgbox.classList.add("show");
+      }
+      function hideMsg(){ msgbox.classList.remove("show"); clearHL(); }
+      function setTour(step){
+        tour=step; clearHL();
+        if(step===1){ showMsg("This is the called ball","NEXT"); setHL(ballEl,true); }
+        else if(step===2){ showMsg("Tap its square to daub","NEXT"); setHL(cardEl,true); }
+        else if(step===3){ showMsg("Or SKIP the ball","NEXT"); setHL(skipBtn,true); }
+        else if(step===4){ showMsg("This column falls next round","GOT IT"); setHL(bannerEl,true); }
+        else hideMsg();
+      }
+      msgBtn.addEventListener("click",function(){
+        if(phase==="howto"){ phase="play"; setTour(1); drawBall(); return; }
+        if(tour===1) setTour(2);
+        else if(tour===2) setTour(3);
+        else if(tour===3||tour===4) setTour(0);
+      });
+      ballEl.addEventListener("click",function(){ if(tour===1) setTour(2); });
+      function tourAction(kind){
+        if(tour===2 && kind==="daub") setTour(3);
+        else if(tour===3 && kind==="skip") setTour(0);
+        else if((tour===1||tour===2||tour===3) && (kind==="daub"||kind==="skip")) setTour(0);
+      }
+
+      /* ---------- play flow ---------- */
+      function newRun(){
+        genCard(); buildPile(); buildCardDOM();
+        collapsed={}; doomed=-1; pile=pile; current=null;
+        round=1; resolved=0; linesDone={}; linesCount=0; tallyShown=false;
+        chapShown=false; roundLineCols={};
+        renderCells(); updateHUD();
+        skipBtn.disabled=false;
+      }
+      function drawBall(){
+        if(pile.length===0){ current=null; return; }
+        current=pile.pop(); resolved++;
+        ballL.textContent=LETTERS[letterOf(current)];
+        ballN.textContent=current;
+        ballEl.style.setProperty("--bc", COLCSS[letterOf(current)]);
+        ballEl.classList.remove("bounce"); void ballEl.offsetWidth; ballEl.classList.add("bounce");
+        renderCells(); updateHUD();
+      }
+      function checkLines(daubR,daubC){
+        var newLines=[];
+        for(var i=0;i<LINES.length;i++){
+          if(linesDone[i]) continue;
+          var ok=true;
+          for(var j=0;j<5;j++){ var p=LINES[i][j]; if(!daubed[p[0]][p[1]]){ ok=false; break; } }
+          if(ok){ linesDone[i]=1; newLines.push(i); }
+        }
+        if(newLines.length){
+          linesCount=Object.keys(linesDone).length;
+          roundLineCols[daubC]=1;
+          newLines.forEach(function(i){ if(i>=5&&i<10) roundLineCols[i-5]=1; });
+          var first=!tallyShown; tallyShown=true;
+          sndLine();
+          burstAt(cardEl,["#e63946","#ffc61a","#1fbfae","#ff6b9d","#4d96ff"], first?46:30, true);
+        }
+        renderCells(); updateHUD();
+        return linesCount>=4;
+      }
+      function onCell(r,c){
+        if(phase!=="play"||current===null) return;
+        var el=cellEls[r][c];
+        if(collapsed[c] || daubed[r][c] || card[r][c]!==current){
+          el.classList.remove("wrong"); void el.offsetWidth; el.classList.add("wrong");
+          sndWrong(); return;
+        }
+        // daub it
+        daubed[r][c]=true; sndDaub();
+        renderCells();
+        burstAt(el,["#e63946","#ffc61a","#fff6e3"],14,false);
+        tourAction("daub");
+        var won=checkLines(r,c);
+        if(won){ winGame(); return; }
+        afterBall();
+      }
+      skipBtn.addEventListener("click",function(){
+        if(phase!=="play"||current===null) return;
+        sndSkip(); tourAction("skip");
+        afterBall();
+      });
+      function afterBall(){
+        clearTarget();
+        if(resolved>=5){ endRound(); return; }
+        drawBall();
+      }
+      function chooseDoomed(){
+        var cand=[], avoid=[], c;
+        for(c=0;c<5;c++) if(!collapsed[c]) cand.push(c);
+        avoid=cand.filter(function(x){ return !roundLineCols[x]; });
+        var pool=avoid.length?avoid:cand;
+        return pool[Math.floor(Math.random()*pool.length)];
+      }
+      function endRound(){
+        phase="resolving"; current=null; clearTarget(); renderCells(); updateHUD();
+        if(round>=6){ setTimeout(loseGame,450); return; }
+        if(round===1){
+          doomed=chooseDoomed();
+          renderCells(); updateHUD();
+          setTimeout(function(){ showMid(); },450);
+          return;
+        }
+        // collapse the doomed column
+        var col=doomed;
+        if(col>=0){
+          sndFall();
+          app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+          for(var r=0;r<5;r++) cellEls[r][col].classList.add("falling");
+          setTimeout(function(){
+            collapsed[col]=1; doomed=-1;
+            if(round<5) doomed=chooseDoomed();
+            roundLineCols={};
+            renderCells(); updateHUD();
+            showMid();
+          },760);
+        } else { showMid(); }
+      }
+      function showMid(){
+        phase="mid";
+        $("midTitle").textContent="ROUND "+round+" DONE";
+        var warn=$("midWarn"), txt=$("midTxt");
+        if(round===1){
+          warn.style.display="block";
+          warn.textContent="\u26A0 COLUMN "+LETTERS[doomed]+" FALLS NEXT";
+          txt.textContent="Plan your lines around it.";
+        } else if(doomed>=0){
+          warn.style.display="block";
+          warn.textContent="\u26A0 COLUMN "+LETTERS[doomed]+" FALLS NEXT";
+          txt.textContent="Another shelf is doomed.";
+        } else {
+          warn.style.display="none";
+          txt.textContent="One shelf still stands.";
+        }
+        $("midBtn").textContent="ROUND "+(round+1);
+        $("midOv").classList.add("show");
+        if(round===1 && !tourWarnSeen){ tourWarnSeen=true; setTour(4); }
+      }
+      $("midBtn").addEventListener("click",function(){
+        $("midOv").classList.remove("show");
+        if(tour===4) setTour(0);
+        if(round===3 && !chapShown){ chapShown=true; phase="chap"; $("chapOv").classList.add("show"); return; }
+        startRound();
+      });
+      $("chapBtn").addEventListener("click",function(){
+        $("chapOv").classList.remove("show");
+        startRound();
+      });
+      function startRound(){
+        round++; resolved=0; phase="play";
+        renderCells(); updateHUD(); drawBall();
+      }
+      function winGame(){
+        phase="over"; current=null;
+        sndWin();
+        burstAt(cardEl,["#e63946","#ffc61a","#1fbfae","#ff6b9d","#4d96ff"],70,true);
+        $("endTitle").textContent="THE CATALOG RESTS";
+        $("endStat").textContent="LINES "+linesCount+"/4 \u2022 ROUND "+round;
+        setTimeout(function(){ $("endOv").classList.add("show"); },650);
+      }
+      function loseGame(){
+        phase="over";
+        sndLose();
+        app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+        $("endTitle").textContent="THE SHELVES TOOK YOU";
+        $("endStat").textContent="LINES "+linesCount+"/4";
+        $("endOv").classList.add("show");
+      }
+      $("retryBtn").addEventListener("click",function(){
+        $("endOv").classList.remove("show");
+        setTour(0); hideMsg();
+        newRun(); phase="play"; drawBall();
+      });
+
+      /* ---------- story ---------- */
+      $("storyBtn").addEventListener("click",function(){
+        ac();
+        if(storyIdx===0){
+          storyIdx=1;
+          $("storyTxt").textContent="Shelve them before the shelves collapse \u2014 or the library keeps you.";
+          $("storyBtn").textContent="START";
+        } else {
+          $("storyOv").classList.remove("show");
+          phase="howto";
+          showMsg(HOWTO,"BEGIN");
+        }
+      });
+
+      /* ---------- sound toggle ---------- */
+      soundBtn.addEventListener("click",function(){
+        soundOn=!soundOn;
+        soundBtn.classList.toggle("muted",!soundOn);
+        if(soundOn) sndDaub();
+      });
+
+      /* ---------- init ---------- */
+      newRun();
+      phase="story";
+    })();
+    </script>
+  </body>
+</html>

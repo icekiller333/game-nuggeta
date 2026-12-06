@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Daily Roguelike — Static Signal (2026-10-14)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --ink:#111111; --paper:#fff8e8; --panel:#fffdf4; --pink:#ff77ad;
+      --cyan:#5ce1e6; --yellow:#ffe156; --orange:#ff985c; --green:#8ee66b;
+      --violet:#a99bff; --muted:#5d564f; --danger:#ff4d4d; --shadow:#111;
+      --grid:rgba(17,17,17,.075);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink:#f7f2e7; --paper:#14131a; --panel:#201e27; --pink:#ff79b4;
+        --cyan:#4ed8df; --yellow:#f6d950; --orange:#ff9256; --green:#81da67;
+        --violet:#aca0ff; --muted:#c9c0b4; --danger:#ff6262; --shadow:#050505;
+        --grid:rgba(255,255,255,.07); }
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;overflow-x:hidden}
+    body{
+      background-color:var(--paper);color:var(--ink);
+      background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+      background-size:22px 22px;
+      font-family:"Trebuchet MS","Avenir Next",Avenir,sans-serif;
+      font-weight:700;
+    }
+    button{font:inherit;color:inherit}
+    button:focus-visible,.reel:focus-visible{outline:4px solid var(--cyan);outline-offset:3px}
+    .shell{width:min(1180px,100%);margin:0 auto;padding:14px 14px 36px}
+    .topline{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px}
+    .timecode{font:900 clamp(24px,5vw,48px)/.9 Impact,"Arial Black",sans-serif;letter-spacing:.02em}
+    .subline{font-size:12px;margin-top:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+    .sound-btn,.mini-btn{border:3px solid var(--ink);background:var(--panel);padding:9px 12px;box-shadow:4px 4px 0 var(--shadow);cursor:pointer;text-transform:uppercase;font-size:12px}
+    .sound-btn:active,.mini-btn:active,.action:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow)}
+    .marquee{border:4px solid var(--ink);background:var(--yellow);box-shadow:6px 6px 0 var(--shadow);padding:9px 12px;margin-bottom:18px;overflow:hidden}
+    .marquee-track{white-space:nowrap;display:inline-block;animation:marquee 16s linear infinite;text-transform:uppercase;font-size:13px;letter-spacing:.08em}
+    @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+    @media(prefers-reduced-motion:reduce){.marquee-track{animation:none}.particle{display:none!important}}
+    .board{display:grid;grid-template-columns:minmax(180px,.75fr) minmax(430px,1.65fr) minmax(210px,.85fr);gap:16px;align-items:start}
+    .panel{border:4px solid var(--ink);background:var(--panel);box-shadow:7px 7px 0 var(--shadow);padding:14px}
+    .panel h2{font:900 18px/1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;margin:0 0 13px;text-transform:uppercase}
+    .stat{border-top:3px solid var(--ink);padding:10px 0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+    .stat-value{font:900 27px/1 Impact,"Arial Black",sans-serif}
+    .static-wrap{margin-top:8px}
+    .meter-label{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;margin-bottom:6px}
+    .meter{height:20px;border:3px solid var(--ink);background:var(--paper);overflow:hidden}
+    .meter-fill{height:100%;width:0;background:repeating-linear-gradient(90deg,var(--pink) 0 10px,var(--orange) 10px 18px);transition:width .15s}
+    .meter.danger .meter-fill{background:repeating-linear-gradient(90deg,var(--danger) 0 8px,var(--yellow) 8px 12px);animation:warn .15s steps(2) infinite}
+    @keyframes warn{50%{filter:brightness(1.45)}}
+    .console{position:relative;padding:18px;background:var(--cyan);overflow:hidden}
+    .console:before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 5px,rgba(0,0,0,.035) 5px 6px)}
+    .frequency{display:flex;justify-content:space-between;align-items:center;border:3px solid var(--ink);background:var(--ink);color:var(--yellow);padding:8px 10px;margin-bottom:14px;font-family:"Courier New",monospace;font-size:12px;letter-spacing:.08em}
+    .lamp{width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--yellow),0 0 12px var(--green)}
+    .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;position:relative}
+    .reel{position:relative;min-width:0;height:196px;border:4px solid var(--ink);background:var(--panel);box-shadow:5px 5px 0 var(--shadow);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;touch-action:manipulation;user-select:none}
+    .reel:before,.reel:after{content:"";position:absolute;left:0;right:0;height:34px;z-index:2;pointer-events:none}
+    .reel:before{top:0;background:linear-gradient(var(--panel),transparent)}
+    .reel:after{bottom:0;background:linear-gradient(transparent,var(--panel))}
+    .reel.spinning .symbol-card{animation:jitter .09s steps(2) infinite}
+    .reel.stopped{background:var(--yellow)}
+    .reel.stopped .symbol-card{animation:stopPop .18s ease-out}
+    @keyframes jitter{50%{transform:translateY(3px) rotate(1deg)}}
+    @keyframes stopPop{0%{transform:scale(.72)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+    .reel-tag{position:absolute;top:6px;left:8px;z-index:4;font:900 11px/1 "Courier New",monospace;background:var(--ink);color:var(--paper);padding:4px 6px}
+    .symbol-card{text-align:center;position:relative;z-index:1;width:100%;padding:12px 4px}
+    .symbol-card svg{width:min(88px,78%);height:96px;display:block;margin:0 auto 5px;overflow:visible}
+    .symbol-name{font:900 clamp(15px,2.2vw,22px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.05em}
+    .controls{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;margin-top:18px;min-height:68px}
+    .action{border:4px solid var(--ink);box-shadow:6px 6px 0 var(--shadow);padding:13px 10px;cursor:pointer;text-transform:uppercase;font:900 20px/1 Impact,"Arial Black",sans-serif;letter-spacing:.05em}
+    .action.spin{background:var(--pink)}.action.bank{background:var(--green)}
+    .action[hidden]{display:none}
+    .hint{text-align:center;font-size:11px;margin-top:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+    .result-strip{margin-top:14px;border:3px solid var(--ink);background:var(--panel);padding:10px;text-align:center;min-height:45px;font-size:13px;text-transform:uppercase}
+    .result-strip strong{font:900 20px/1 Impact,"Arial Black",sans-serif;color:var(--ink)}
+    .laws{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+    .law{border:3px solid var(--ink);padding:9px 9px 9px 39px;position:relative;background:var(--paper);font-size:12px;line-height:1.25}
+    .law .hour-chip{position:absolute;left:-3px;top:-3px;bottom:-3px;width:32px;display:grid;place-items:center;border-right:3px solid var(--ink);background:var(--violet);font:900 12px/1 "Arial Black",sans-serif}
+    .law.new{background:var(--yellow);animation:newlaw .45s ease-out}
+    @keyframes newlaw{0%{transform:translateX(15px)}100%{transform:translateX(0)}}
+    .upcoming{opacity:.45;filter:grayscale(.5)}
+    .legend{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:14px}
+    .legend-item{display:flex;align-items:center;gap:5px;font-size:10px;text-transform:uppercase}
+    .swatch{width:11px;height:11px;border:2px solid var(--ink)}
+    .swatch.good{background:var(--green)}.swatch.dead{background:var(--pink)}
+    .screen-flash{position:fixed;inset:0;background:var(--yellow);opacity:0;pointer-events:none;z-index:40}
+    .screen-flash.go{animation:flash .3s ease-out}
+    @keyframes flash{0%{opacity:.8}100%{opacity:0}}
+    .shake{animation:shake .42s steps(2)}
+    @keyframes shake{0%,100%{transform:none}20%{transform:translate(-8px,4px) rotate(-1deg)}40%{transform:translate(7px,-5px) rotate(1deg)}60%{transform:translate(-5px,-2px)}80%{transform:translate(4px,3px)}}
+    .particle{position:fixed;width:8px;height:8px;border:2px solid var(--ink);z-index:60;pointer-events:none;animation:burst .7s ease-out forwards}
+    @keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(240deg);opacity:0}}
+    .modal-layer{position:fixed;inset:0;background:rgba(5,5,8,.8);display:grid;place-items:center;padding:16px;z-index:100}
+    .modal-layer[hidden]{display:none}
+    .modal{width:min(540px,100%);border:5px solid var(--ink);background:var(--paper);box-shadow:10px 10px 0 #000;padding:clamp(18px,5vw,34px);position:relative}
+    .modal:before{content:"";position:absolute;left:10px;right:10px;top:10px;height:8px;background:repeating-linear-gradient(90deg,var(--pink) 0 18px,var(--cyan) 18px 36px,var(--yellow) 36px 54px)}
+    .chapter{font:900 12px/1 "Courier New",monospace;text-transform:uppercase;letter-spacing:.1em;margin:8px 0 22px;color:var(--muted)}
+    .modal h1,.modal h2{font:900 clamp(31px,8vw,58px)/.86 Impact,"Arial Black",sans-serif;letter-spacing:.01em;margin:0 0 18px;text-transform:uppercase}
+    .modal p{font-size:clamp(15px,3.7vw,19px);line-height:1.35;margin:0 0 15px}
+    .modal ul{margin:0 0 20px;padding-left:20px;line-height:1.5;font-size:14px}
+    .modal .continue{width:100%;margin-top:8px;background:var(--yellow);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--shadow);padding:14px;cursor:pointer;text-transform:uppercase;font:900 18px/1 Impact,"Arial Black",sans-serif;letter-spacing:.05em}
+    .modal .continue:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--shadow)}
+    .modal .big-number{font:900 72px/.8 Impact,"Arial Black",sans-serif;color:var(--pink);text-shadow:4px 4px 0 var(--ink);margin:12px 0 20px}
+    .burn-list{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}
+    .burn-item{border:3px solid var(--ink);background:var(--orange);padding:9px 4px;text-align:center;font-size:11px;text-transform:uppercase}
+    .sync-banner{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%) rotate(-4deg);z-index:10;background:var(--yellow);border:4px solid var(--ink);box-shadow:5px 5px 0 var(--shadow);padding:10px 17px;font:900 28px/1 Impact,"Arial Black",sans-serif;animation:sync .65s ease-out forwards;pointer-events:none}
+    @keyframes sync{0%{transform:translate(-50%,-50%) scale(.3) rotate(-12deg);opacity:0}35%{transform:translate(-50%,-50%) scale(1.16) rotate(3deg);opacity:1}100%{transform:translate(-50%,-85%) scale(.95) rotate(-4deg);opacity:0}}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:850px){
+      .board{grid-template-columns:1fr 1.65fr}.laws-panel{grid-column:1/-1}.laws{grid-template-columns:repeat(3,1fr)}
+    }
+    @media(max-width:600px){
+      .shell{padding:10px 10px 28px}.board{display:flex;flex-direction:column}.status-panel,.console,.laws-panel{width:100%}
+      .status-panel{display:grid;grid-template-columns:repeat(2,1fr);gap:0 15px}.status-panel h2,.static-wrap{grid-column:1/-1}
+      .stat-value{font-size:23px}.console{padding:12px}.reels{gap:6px}.reel{height:152px;box-shadow:3px 3px 0 var(--shadow)}
+      .reel .symbol-card svg{height:72px;width:min(70px,80%)}.symbol-name{font-size:14px}.controls{gap:8px}.action{font-size:17px;padding:12px 4px}
+      .laws{grid-template-columns:1fr 1fr}.marquee{margin-bottom:14px}.burn-list{grid-template-columns:1fr}
+    }
+    @media(max-width:380px){.reel{height:137px}.reel .symbol-card svg{height:61px}.laws{grid-template-columns:1fr}.topline{align-items:center}.subline{display:none}}
+  </style>
+</head>
+<body>
+  <div class="screen-flash" id="flash"></div>
+  <main class="shell" id="gameShell" aria-live="polite">
+    <header class="topline">
+      <div><div class="timecode" id="clock">01:00 / 06:00</div><div class="subline">Station VEX · dawn carrier test</div></div>
+      <button class="sound-btn" id="soundBtn" type="button" aria-pressed="true">Sound: on</button>
+    </header>
+    <div class="marquee" aria-hidden="true"><div class="marquee-track">KEEP THE CARRIER CLEAN • MATCH THE SIGNAL • BANK BEFORE BLACKOUT • KEEP THE CARRIER CLEAN • MATCH THE SIGNAL • BANK BEFORE BLACKOUT • </div></div>
+
+    <section class="board">
+      <aside class="panel status-panel" aria-label="Broadcast status">
+        <h2>Transmission</h2>
+        <div class="stat"><span class="stat-label">Banked</span><span class="stat-value"><span id="banked">0</span><small>m</small></span></div>
+        <div class="stat"><span class="stat-label">On deck</span><span class="stat-value"><span id="unbanked">0</span><small>m</small></span></div>
+        <div class="stat"><span class="stat-label">Spins left</span><span class="stat-value" id="spins">10</span></div>
+        <div class="stat"><span class="stat-label">Hour rate</span><span class="stat-value" id="rate">×1</span></div>
+        <div class="static-wrap">
+          <div class="meter-label"><span>Static load</span><strong id="staticNum">0 / 100</strong></div>
+          <div class="meter" id="staticMeter"><div class="meter-fill" id="staticFill"></div></div>
+        </div>
+      </aside>
+
+      <section class="panel console" aria-label="Transmitter reels">
+        <div class="frequency"><span>VEX // 66.6 MHz</span><span class="lamp" id="lamp"></span></div>
+        <div class="reels" id="reels">
+          <button class="reel stopped" type="button" data-reel="0" aria-label="Stop reel one">
+            <span class="reel-tag">R1</span><span class="symbol-card" id="symbol0"></span>
+          </button>
+          <button class="reel stopped" type="button" data-reel="1" aria-label="Stop reel two">
+            <span class="reel-tag">R2</span><span class="symbol-card" id="symbol1"></span>
+          </button>
+          <button class="reel stopped" type="button" data-reel="2" aria-label="Stop reel three">
+            <span class="reel-tag">R3</span><span class="symbol-card" id="symbol2"></span>
+          </button>
+        </div>
+        <div class="result-strip" id="result">Tune the reels. Match two or three.</div>
+        <div class="controls">
+          <button class="action spin" id="spinBtn" type="button">Spin <span aria-hidden="true">[S]</span></button>
+          <button class="action bank" id="bankBtn" type="button">Go dark <span aria-hidden="true">[G]</span></button>
+        </div>
+        <div class="hint">Tap a reel to stop · Space stops left → right</div>
+      </section>
+
+      <aside class="panel laws-panel" aria-label="Stacking broadcast laws">
+        <h2>Broadcast laws</h2>
+        <ol class="laws" id="laws"></ol>
+        <div class="legend"><div class="legend-item"><span class="swatch good"></span> scores</div><div class="legend-item"><span class="swatch dead"></span> ghost = dead</div></div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="modal-layer" id="modalLayer" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+    var symbols = ['TOWER','TAPE','DIAL','VALVE'];
+    var basePools = [
+      ['TOWER','TAPE','DIAL','VALVE','TOWER','DIAL','TAPE','VALVE'],
+      ['DIAL','TOWER','VALVE','TAPE','TOWER','TAPE','DIAL','VALVE'],
+      ['VALVE','TAPE','TOWER','DIAL','TAPE','VALVE','DIAL','TOWER']
+    ];
+    var laws = [
+      {h:6,t:'FINAL BROADCAST — 8 spins, ×2 payout, maximum reel speed.'},
+      {h:5,t:'STATIC SURGE — each spin adds 12 STATIC.'},
+      {h:4,t:'DEADMAN TIMER — untouched reels stop after 4 seconds.'},
+      {h:3,t:'GHOST joins every reel. It never matches.'},
+      {h:2,t:'OVERCLOCK — reels run 20% faster.'},
+      {h:1,t:'PAIR = 2m · TRIPLE = 6m · stop within 0.8s for ×2 SYNC.'}
+    ];
+    var S, intervals=[null,null,null], autoTimer=null, soundOn=true, audio=null;
+    var el={
+      shell:document.getElementById('gameShell'),clock:document.getElementById('clock'),banked:document.getElementById('banked'),unbanked:document.getElementById('unbanked'),spins:document.getElementById('spins'),rate:document.getElementById('rate'),staticNum:document.getElementById('staticNum'),staticFill:document.getElementById('staticFill'),staticMeter:document.getElementById('staticMeter'),result:document.getElementById('result'),spinBtn:document.getElementById('spinBtn'),bankBtn:document.getElementById('bankBtn'),modalLayer:document.getElementById('modalLayer'),modal:document.getElementById('modal'),laws:document.getElementById('laws'),flash:document.getElementById('flash'),soundBtn:document.getElementById('soundBtn'),lamp:document.getElementById('lamp'),reels:document.getElementById('reels')
+    };
+    function freshState(){return {hour:1,banked:0,unbanked:0,static:0,spinsLeft:10,spinning:false,stopped:[true,true,true],shown:['TOWER','DIAL','VALVE'],indices:[0,0,0],stopTimes:[0,0,0],pools:basePools.map(function(p){return p.slice()}),intro:0,gameOver:false};}
+    function fmt(n){return Math.round(n*10)%10===0?String(Math.round(n)):n.toFixed(1)}
+    function multiplier(){return S.hour===6?2:1+.25*(S.hour-1)}
+    function icon(name){
+      var stroke='currentColor';
+      if(name==='TOWER') return '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="'+stroke+'" stroke-width="7" stroke-linecap="square"><path d="M50 18v14M38 86l12-54 12 54M31 86h38M43 58h14M39 71h22"/><path d="M34 28c-10 10-10 24 0 34M66 28c10 10 10 24 0 34M24 18C6 37 6 60 24 78M76 18c18 19 18 42 0 60"/></g></svg>';
+      if(name==='TAPE') return '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="'+stroke+'" stroke-width="6"><rect x="13" y="21" width="74" height="59" rx="2" fill="var(--pink)"/><circle cx="34" cy="46" r="12" fill="var(--panel)"/><circle cx="66" cy="46" r="12" fill="var(--panel)"/><path d="M27 73l8-13h30l8 13z" fill="var(--yellow)"/><path d="M34 46h32" fill="none"/></g></svg>';
+      if(name==='DIAL') return '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="'+stroke+'" stroke-width="6"><circle cx="50" cy="53" r="34" fill="var(--orange)"/><circle cx="50" cy="53" r="20" fill="var(--panel)"/><path d="M50 53L66 31"/><path d="M50 11v10M20 22l8 8M8 53h12M80 53h12M72 30l8-8" fill="none"/></g></svg>';
+      if(name==='VALVE') return '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="'+stroke+'" stroke-width="6"><path d="M32 20h36l-4 51H36z" fill="var(--violet)"/><path d="M39 29c0 19 22 19 22 0M50 46v19M39 66h22" fill="none"/><rect x="29" y="71" width="42" height="14" fill="var(--yellow)"/><path d="M40 85v8M60 85v8"/></g></svg>';
+      return '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="'+stroke+'" stroke-width="6"><path d="M18 82c8-16 2-35 9-50 8-18 39-21 49-1 8 16 1 34 8 51-10-7-15 7-23 0-8 8-15-6-23 0-7-7-12 6-20 0z" fill="var(--pink)"/><circle cx="40" cy="47" r="6" fill="var(--ink)"/><circle cx="63" cy="47" r="6" fill="var(--ink)"/><path d="M42 66c5-5 11-5 16 0" fill="none"/></g></svg>';
+    }
+    function card(name){return icon(name)+'<span class="symbol-name">'+name+'</span>'}
+    function renderSymbols(){for(var i=0;i<3;i++)document.getElementById('symbol'+i).innerHTML=card(S.shown[i]);}
+    function renderLaws(){
+      el.laws.innerHTML='';
+      laws.forEach(function(l){
+        var li=document.createElement('li');li.className='law '+(l.h===S.hour?'new ':'')+(l.h>S.hour?'upcoming':'');
+        li.innerHTML='<span class="hour-chip">H'+l.h+'</span>'+l.t; el.laws.appendChild(li);
+      });
+    }
+    function render(){
+      el.clock.textContent='0'+S.hour+':00 / 06:00';el.banked.textContent=fmt(S.banked);el.unbanked.textContent=fmt(S.unbanked);
+      el.spins.textContent=S.spinsLeft;el.rate.textContent='×'+fmt(multiplier());el.staticNum.textContent=S.static+' / 100';el.staticFill.style.width=Math.min(100,S.static)+'%';
+      el.staticMeter.classList.toggle('danger',S.static>=76);el.spinBtn.hidden=S.spinning||S.spinsLeft<=0||S.gameOver;el.bankBtn.hidden=S.spinning||S.gameOver;
+      renderSymbols();renderLaws();
+    }
+    function initAudio(){if(!soundOn)return;try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();}catch(e){audio=null;}}
+    function tone(freq,dur,type,vol){if(!soundOn)return;try{initAudio();if(!audio)return;var o=audio.createOscillator(),g=audio.createGain();o.type=type||'square';o.frequency.value=freq;g.gain.setValueAtTime(vol||.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur);}catch(e){}}
+    function noise(){if(!soundOn)return;try{initAudio();if(!audio)return;var len=Math.floor(audio.sampleRate*.11),b=audio.createBuffer(1,len,audio.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*.17;var src=audio.createBufferSource(),g=audio.createGain();src.buffer=b;g.gain.value=.13;src.connect(g);g.connect(audio.destination);src.start();}catch(e){}}
+    function burst(color,count){
+      var rect=el.reels.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+      for(var i=0;i<count;i++){var p=document.createElement('i');p.className='particle';p.style.background=color;p.style.left=x+'px';p.style.top=y+'px';var a=Math.random()*Math.PI*2,r=45+Math.random()*130;p.style.setProperty('--dx',(Math.cos(a)*r)+'px');p.style.setProperty('--dy',(Math.sin(a)*r)+'px');document.body.appendChild(p);setTimeout(function(n){if(n.parentNode)n.parentNode.removeChild(n)},720,p)}
+    }
+    function flash(){el.flash.classList.remove('go');void el.flash.offsetWidth;el.flash.classList.add('go')}
+    function setModal(html){el.modal.innerHTML=html;el.modalLayer.hidden=false;var b=el.modal.querySelector('button');if(b)b.focus()}
+    function storyOne(){
+      setModal('<div class="chapter">01 · LAST SHIFT</div><h1 id="modalTitle">The city went quiet at 00:17.</h1><p>Only Station VEX still breathes. You are its last broadcast engineer.</p><button class="continue" id="nextStory">Open the transmitter</button>');
+      document.getElementById('nextStory').onclick=storyTwo;
+    }
+    function storyTwo(){
+      setModal('<div class="chapter">02 · THE THING IN THE BAND</div><h2 id="modalTitle">Something answers between stations.</h2><p>Hold a clean signal until dawn. It is already eating the reel positions.</p><button class="continue" id="nextStory">Tune through it</button>');
+      document.getElementById('nextStory').onclick=tutorial;
+    }
+    function tutorial(){
+      setModal('<div class="chapter">How to transmit</div><h2 id="modalTitle">Bank 60 minutes.</h2><ul><li><b>SPIN</b>, then tap each reel to stop it. SPACE stops left → right.</li><li>PAIR = 2m. TRIPLE = 6m. Stop all three within 0.8s to double it.</li><li><b>GO DARK</b> banks this hour. At 100 STATIC, unbanked minutes burn.</li><li>Laws stack. Burned reel positions never return.</li></ul><button class="continue" id="startGame">Start hour one</button>');
+      document.getElementById('startGame').onclick=function(){initAudio();el.modalLayer.hidden=true;render();document.getElementById('spinBtn').focus()};
+    }
+    function spin(){
+      if(S.spinning||S.spinsLeft<=0||S.gameOver)return;
+      initAudio();S.spinsLeft--;S.static+=S.hour>=5?12:8;S.spinning=true;S.stopped=[false,false,false];S.stopTimes=[0,0,0];el.result.textContent='SIGNAL SEARCHING…';tone(120,.12,'sawtooth',.045);
+      for(var i=0;i<3;i++)(function(r){
+        var node=document.querySelector('.reel[data-reel="'+r+'"]');node.classList.remove('stopped');node.classList.add('spinning');
+        var speeds=[165,183,201],factor=S.hour===1?1:(S.hour===2?.8:S.hour===3?.72:S.hour===4?.65:S.hour===5?.58:.42);
+        intervals[r]=setInterval(function(){S.indices[r]=(S.indices[r]+1)%S.pools[r].length;S.shown[r]=S.pools[r][S.indices[r]];document.getElementById('symbol'+r).innerHTML=card(S.shown[r]);tone(70+r*18,.025,'square',.006)},Math.max(55,speeds[r]*factor));
+      })(i);
+      if(S.hour>=4)autoTimer=setTimeout(function(){for(var r=0;r<3;r++)if(!S.stopped[r])stopReel(r,true)},4000);
+      render();
+      if(S.static>=100)blackout();
+    }
+    function stopReel(r,auto){
+      if(!S.spinning||S.stopped[r])return;
+      clearInterval(intervals[r]);intervals[r]=null;S.stopped[r]=true;S.stopTimes[r]=performance.now();
+      var node=document.querySelector('.reel[data-reel="'+r+'"]');node.classList.remove('spinning');node.classList.add('stopped');tone(auto?110:260+r*70,.08,'square',.045);
+      if(S.stopped.every(Boolean)){clearTimeout(autoTimer);autoTimer=null;resolveSpin()}
+    }
+    function resolveSpin(){
+      S.spinning=false;var a=S.shown,base=0,kind='NO MATCH';
+      if(a[0]!=='GHOST'&&a[0]===a[1]&&a[1]===a[2]){base=6;kind='TRIPLE'}
+      else if((a[0]!=='GHOST'&&a[0]===a[1])||(a[0]!=='GHOST'&&a[0]===a[2])||(a[1]!=='GHOST'&&a[1]===a[2])){base=2;kind='PAIR'}
+      var span=Math.max.apply(Math,S.stopTimes)-Math.min.apply(Math,S.stopTimes),sync=span<=800,earned=base*multiplier()*(sync?2:1);
+      if(base>0){S.unbanked+=earned;el.result.innerHTML='<strong>'+kind+(sync?' + SYNC':'')+'</strong> · +'+fmt(earned)+' MIN';tone(sync?680:480,.2,'square',.06);burst(sync?'var(--yellow)':'var(--green)',sync?24:12);flash();if(sync){var b=document.createElement('b');b.className='sync-banner';b.textContent='SYNC ×2';el.reels.appendChild(b);setTimeout(function(){if(b.parentNode)b.parentNode.removeChild(b)},680)}}
+      else{el.result.innerHTML='<strong>STATIC</strong> · NO CLEAN MINUTES';noise()}
+      render();
+    }
+    function burnPositions(){
+      var burned=[];
+      for(var r=0;r<3;r++){
+        var pool=S.pools[r],choices=[];for(var i=0;i<pool.length;i++)if(pool[i]!=='GHOST')choices.push(i);
+        if(choices.length){var pick=choices[(S.hour+r*2)%choices.length],gone=pool.splice(pick,1)[0];burned.push('R'+(r+1)+' '+gone)}else burned.push('R'+(r+1)+' EMPTY');
+        S.indices[r]=0;S.shown[r]=pool[0]||'GHOST';
+      }
+      return burned;
+    }
+    function goDark(){if(S.spinning||S.gameOver)return;initAudio();S.banked+=S.unbanked;var secured=S.unbanked;S.unbanked=0;tone(330,.12,'square',.05);setTimeout(function(){tone(520,.18,'square',.05)},80);burst('var(--green)',28);endHour(false,secured)}
+    function blackout(){
+      for(var i=0;i<3;i++){clearInterval(intervals[i]);intervals[i]=null;S.stopped[i]=true;var n=document.querySelector('.reel[data-reel="'+i+'"]');n.classList.remove('spinning');n.classList.add('stopped')}
+      clearTimeout(autoTimer);S.spinning=false;var lost=S.unbanked;S.unbanked=0;noise();el.shell.classList.remove('shake');void el.shell.offsetWidth;el.shell.classList.add('shake');el.result.innerHTML='<strong>BLACKOUT</strong> · '+fmt(lost)+' MIN BURNED';render();setTimeout(function(){endHour(true,lost)},450)
+    }
+    function endHour(wasBlackout,amount){
+      if(S.hour>=6){finish();return}
+      var oldHour=S.hour,burned=burnPositions();S.hour++;if(S.hour===3){for(var i=0;i<3;i++)S.pools[i].push('GHOST')}
+      S.static=0;S.spinsLeft=S.hour===6?8:10;S.shown=S.pools.map(function(p){return p[0]});
+      var status=wasBlackout?'<b>'+fmt(amount)+' minutes burned in blackout.</b>':'<b>'+fmt(amount)+' minutes secured.</b>';
+      var nextLaw=laws.filter(function(l){return l.h===S.hour})[0].t;
+      setModal('<div class="chapter">Hour '+oldHour+' closed</div><h2 id="modalTitle">The signal decays.</h2><p>'+status+' Three reel positions are gone for good:</p><div class="burn-list"><div class="burn-item">'+burned[0]+'</div><div class="burn-item">'+burned[1]+'</div><div class="burn-item">'+burned[2]+'</div></div><p><b>NEW LAW — '+nextLaw+'</b></p><button class="continue" id="nextHour">Enter hour '+S.hour+'</button>');
+      document.getElementById('nextHour').onclick=function(){el.modalLayer.hidden=true;el.result.textContent='Hour '+S.hour+' carrier ready.';render();el.spinBtn.focus()};
+    }
+    function finish(){
+      S.gameOver=true;var win=S.banked>=60;
+      setModal('<div class="chapter">06:00 · final carrier</div><h1 id="modalTitle">'+(win?'Dawn carried.':'Signal lost.')+'</h1><div class="big-number">'+fmt(S.banked)+'m</div><p>'+(win?'Sixty clean minutes cross the city. In the first pale light, a thousand dead radios whisper your name.':'The carrier collapses before sunrise. Station VEX goes dark, and the thing between stations inherits the dial.')+'</p><button class="continue" id="retry">Run the night again</button>');
+      tone(win?720:80,.7,win?'square':'sawtooth',.07);document.getElementById('retry').onclick=restart;
+    }
+    function restart(){
+      for(var i=0;i<3;i++){clearInterval(intervals[i]);intervals[i]=null}
+      clearTimeout(autoTimer);S=freshState();el.shell.classList.remove('shake');el.result.textContent='Tune the reels. Match two or three.';render();storyOne();
+    }
+    document.querySelectorAll('.reel').forEach(function(node){node.addEventListener('click',function(){stopReel(Number(node.getAttribute('data-reel')),false)})});
+    el.spinBtn.addEventListener('click',spin);el.bankBtn.addEventListener('click',goDark);
+    el.soundBtn.addEventListener('click',function(){soundOn=!soundOn;el.soundBtn.textContent='Sound: '+(soundOn?'on':'off');el.soundBtn.setAttribute('aria-pressed',String(soundOn));if(soundOn){initAudio();tone(440,.08,'square',.04)}});
+    document.addEventListener('keydown',function(e){
+      if(!el.modalLayer.hidden)return;
+      if(e.code==='Space'){e.preventDefault();for(var i=0;i<3;i++)if(!S.stopped[i]){stopReel(i,false);break}}
+      else if(e.key==='s'||e.key==='S'){e.preventDefault();spin()}
+      else if(e.key==='g'||e.key==='G'){e.preventDefault();goDark()}
+    });
+    S=freshState();render();storyOne();
+  })();
+  </script>
+</body>
+</html>

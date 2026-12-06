@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — Bog Craps (2026-10-25)</title>
+    <style>
+      :root{
+        --ink:#101408;
+        --paper:#fffdf4;
+        --yellow:#ffd23f;
+        --gold:#ffb703;
+        --green:#8ee06a;
+        --bog:#3f9e4d;
+        --bogdeep:#2c6e35;
+        --pink:#ffb3d9;
+        --blue:#8fd0ff;
+        --red:#ff6b57;
+        --orange:#ff9f43;
+        --bg:#ffe45e;
+        --shadow:6px 6px 0 var(--ink);
+        --shadow-sm:4px 4px 0 var(--ink);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#12240e;
+          --bogdeep:#1d4526;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg);
+        color:var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        overflow-x:hidden;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #app{
+        max-width:600px;
+        margin:0 auto;
+        padding:12px 12px 28px;
+      }
+      #app.shake{ animation:shk .45s linear; }
+      @keyframes shk{
+        0%,100%{transform:translate(0,0);}
+        15%{transform:translate(-9px,3px) rotate(-.6deg);}
+        30%{transform:translate(8px,-4px) rotate(.6deg);}
+        45%{transform:translate(-7px,-3px);}
+        60%{transform:translate(6px,4px);}
+        75%{transform:translate(-4px,2px);}
+      }
+
+      /* ---------- header ---------- */
+      .topbar{
+        display:flex; align-items:center; justify-content:space-between; gap:10px;
+        margin-bottom:12px;
+      }
+      .brand{
+        font-weight:900; font-size:22px; letter-spacing:.5px;
+        background:var(--ink); color:var(--yellow);
+        border:3px solid var(--ink);
+        padding:6px 12px;
+        box-shadow:var(--shadow-sm);
+      }
+      .brand small{ display:block; font-size:11px; letter-spacing:2px; color:var(--paper); font-weight:800; }
+      #muteBtn{
+        font:inherit; font-weight:900; font-size:14px; cursor:pointer;
+        background:var(--paper); color:var(--ink);
+        border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:10px 12px; min-height:48px;
+      }
+      #muteBtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+
+      /* ---------- HUD ---------- */
+      .hud{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+      .stat{
+        background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:10px 12px 12px;
+      }
+      .stat .lab{ font-size:12px; font-weight:900; letter-spacing:1.5px; }
+      .stat .num{ font-size:34px; font-weight:900; line-height:1.05; }
+      .stat .num span{ font-size:15px; font-weight:800; }
+      .bar{
+        height:18px; border:3px solid var(--ink); background:#fff;
+        margin-top:6px; position:relative; overflow:hidden;
+      }
+      .bar .fill{ height:100%; width:0%; transition:width .35s ease; }
+      #goldFill{ background:var(--gold); }
+      #wakeFill{ background:var(--bog); }
+      .ticks{ position:relative; height:31px; margin-top:2px; font-size:9px; font-weight:900; }
+      .ticks i{ position:absolute; transform:translateX(-50%); font-style:normal; white-space:nowrap; }
+      .ticks i::before{ content:""; display:block; width:3px; height:5px; background:var(--ink); margin:0 auto 1px; }
+      .ticks i.drop{ top:16px; }
+      .ticks i.drop::before{ height:19px; margin-top:-14px; }
+
+      /* ---------- bog strip ---------- */
+      .bog{
+        position:relative; height:74px; overflow:hidden;
+        background:var(--bog); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        margin-bottom:12px;
+      }
+      .bog .mud{
+        position:absolute; left:0; right:0; bottom:0; height:22px; background:var(--bogdeep);
+        border-top:3px solid var(--ink);
+      }
+      .bog .boglab{
+        position:absolute; top:6px; left:10px; z-index:3;
+        font-weight:900; font-size:12px; letter-spacing:1.5px;
+        background:var(--paper); border:2px solid var(--ink); padding:2px 7px;
+      }
+      .bubble{
+        position:absolute; bottom:8px; border:3px solid var(--ink); border-radius:50%;
+        background:#d8ffd0; opacity:.9; animation:rise 2.6s ease-in infinite; z-index:2;
+      }
+      @keyframes rise{
+        0%{ transform:translateY(10px) scale(.6); opacity:0; }
+        25%{ opacity:.95; }
+        100%{ transform:translateY(-52px) scale(1.15); opacity:0; }
+      }
+      .bog.fast .bubble{ animation-duration:1.3s; }
+      .eyes{ position:absolute; right:16px; top:20px; z-index:2; display:none; gap:14px; }
+      .bog.eyes-on .eyes{ display:flex; }
+      .eye{ width:20px; height:26px; background:#fff; border:3px solid var(--ink); border-radius:50%; position:relative; }
+      .eye::after{ content:""; position:absolute; left:5px; top:9px; width:8px; height:8px; background:var(--ink); border-radius:50%; }
+
+      /* ---------- laws ---------- */
+      .laws{
+        background:var(--pink); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:10px 12px; margin-bottom:12px;
+      }
+      .laws h2{ margin:0 0 6px; font-size:13px; font-weight:900; letter-spacing:1.5px; }
+      .laws ul{ margin:0; padding:0; list-style:none; }
+      .laws li{
+        background:var(--paper); border:2px solid var(--ink); padding:6px 8px;
+        font-size:14px; font-weight:700; margin-top:6px; line-height:1.3;
+      }
+      .laws li b{ font-weight:900; }
+      .laws .none{ font-size:14px; font-weight:700; }
+
+      /* ---------- table ---------- */
+      .table{
+        background:var(--green); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:14px 12px 16px; margin-bottom:14px; position:relative;
+      }
+      .phaseRow{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+      #phaseLab{
+        font-weight:900; font-size:15px; letter-spacing:1px;
+        background:var(--ink); color:#fff; padding:5px 10px;
+      }
+      #pointBadge{
+        font-weight:900; font-size:15px; background:var(--yellow);
+        border:3px solid var(--ink); padding:3px 10px; display:none;
+      }
+      .diceRow{
+        display:flex; align-items:center; justify-content:center; gap:18px;
+        margin:16px 0 6px; position:relative;
+      }
+      .dieWrap{ text-align:center; }
+      .die{
+        width:96px; height:96px; background:#fff; border:4px solid var(--ink);
+        box-shadow:5px 5px 0 var(--ink);
+        display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+        padding:13px; position:relative;
+      }
+      .die .pip{ width:17px; height:17px; border-radius:50%; background:var(--ink); align-self:center; justify-self:center; visibility:hidden; }
+      .die .pip.on{ visibility:visible; }
+      .die.muddie{ background:#d9c49a; }
+      .die.muddie::before,.die.muddie::after{
+        content:""; position:absolute; background:#7a5c2e; border:3px solid var(--ink); border-radius:50%;
+      }
+      .die.muddie::before{ width:30px; height:22px; left:-8px; top:-8px; }
+      .die.muddie::after{ width:24px; height:18px; right:-7px; bottom:-6px; }
+      .die.tumbling{ animation:tmb .38s linear; }
+      @keyframes tmb{
+        0%{ transform:rotate(0) translate(0,0); }
+        25%{ transform:rotate(-14deg) translate(-5px,-9px); }
+        50%{ transform:rotate(11deg) translate(5px,-4px); }
+        75%{ transform:rotate(-7deg) translate(-3px,-8px); }
+        100%{ transform:rotate(0) translate(0,0); }
+      }
+      .dieLab{ font-size:11px; font-weight:900; letter-spacing:1px; margin-top:8px; }
+      .plusSign{ font-size:30px; font-weight:900; }
+      .totalBox{ text-align:center; margin-top:8px; }
+      #totalNum{ font-size:20px; font-weight:900; background:var(--paper); border:3px solid var(--ink); padding:3px 14px; display:inline-block; }
+      #msg{
+        margin-top:12px; background:var(--paper); border:3px solid var(--ink);
+        padding:10px 12px; font-size:16px; font-weight:800; line-height:1.35; min-height:56px;
+      }
+      #msg.win{ background:var(--yellow); }
+      #msg.lose{ background:var(--red); color:#1a0500; }
+      #msg.bad{ background:var(--orange); }
+
+      /* ---------- controls ---------- */
+      .stakeLab{ font-size:12px; font-weight:900; letter-spacing:1.5px; margin-bottom:8px; }
+      .stakeRow{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:12px; }
+      .stakeBtn{
+        font:inherit; cursor:pointer; min-height:58px;
+        font-size:22px; font-weight:900;
+        background:var(--paper); color:var(--ink);
+        border:3px solid var(--ink); box-shadow:var(--shadow-sm); padding:8px 4px;
+      }
+      .stakeBtn small{ display:block; font-size:11px; font-weight:800; letter-spacing:1px; }
+      .stakeBtn.sel{ background:var(--yellow); transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+      .stakeBtn:disabled{ opacity:.38; cursor:not-allowed; box-shadow:none; }
+      .stakeBtn:not(:disabled):active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      #rollBtn{
+        width:100%; font:inherit; cursor:pointer; min-height:72px;
+        font-size:30px; font-weight:900; letter-spacing:2px;
+        background:var(--yellow); color:var(--ink);
+        border:4px solid var(--ink); box-shadow:var(--shadow); padding:12px;
+      }
+      #rollBtn:not(:disabled):active{ transform:translate(4px,4px); box-shadow:2px 2px 0 var(--ink); }
+      #rollBtn:disabled{ opacity:.45; cursor:not-allowed; }
+      #walkBtn{
+        width:100%; font:inherit; cursor:pointer; min-height:58px; margin-top:12px;
+        font-size:19px; font-weight:900; letter-spacing:1px;
+        background:var(--blue); color:var(--ink);
+        border:3px solid var(--ink); box-shadow:var(--shadow-sm); padding:10px;
+        display:none;
+      }
+      #walkBtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      .keyHint{ text-align:center; font-size:12px; font-weight:800; margin-top:10px; }
+
+      /* ---------- tallies + rules ---------- */
+      .tallies{
+        margin-top:14px; background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:9px 12px; font-size:13px; font-weight:800; line-height:1.5;
+      }
+      .rules{
+        margin-top:12px; background:var(--paper); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:10px 12px;
+      }
+      .rules h2{ margin:0 0 6px; font-size:13px; font-weight:900; letter-spacing:1.5px; }
+      .rules p{ margin:4px 0; font-size:14px; font-weight:600; line-height:1.4; }
+
+      /* ---------- overlay ---------- */
+      #overlay{
+        position:fixed; inset:0; z-index:50;
+        background:rgba(10,16,4,.72);
+        display:flex; align-items:center; justify-content:center;
+        padding:16px;
+      }
+      #overlay[hidden]{ display:none; }
+      .panel{
+        background:var(--paper); border:4px solid var(--ink); box-shadow:8px 8px 0 var(--ink);
+        max-width:520px; width:100%; max-height:92dvh; overflow-y:auto;
+        padding:20px 18px 18px;
+      }
+      .panel .kick{ font-size:12px; font-weight:900; letter-spacing:2px; background:var(--ink); color:var(--yellow); display:inline-block; padding:4px 9px; margin-bottom:12px; }
+      .panel h1{ margin:0 0 10px; font-size:27px; font-weight:900; line-height:1.15; }
+      .panel p{ font-size:16px; font-weight:600; line-height:1.5; margin:8px 0; }
+      .panel .bigBtn{
+        width:100%; font:inherit; cursor:pointer; min-height:60px; margin-top:14px;
+        font-size:20px; font-weight:900; letter-spacing:1px;
+        background:var(--yellow); color:var(--ink);
+        border:3px solid var(--ink); box-shadow:var(--shadow-sm); padding:12px;
+      }
+      .panel .bigBtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      .obRow{ border:3px solid var(--ink); padding:9px 11px; margin-top:10px; font-size:15px; font-weight:700; line-height:1.4; }
+      .obRow b{ font-weight:900; letter-spacing:.5px; }
+      .obRow.what{ background:var(--green); }
+      .obRow.how{ background:var(--blue); }
+      .obRow.why{ background:var(--pink); }
+      .panel ul.rulesList{ margin:10px 0 0; padding-left:20px; }
+      .panel ul.rulesList li{ font-size:15px; font-weight:600; line-height:1.45; margin:5px 0; }
+      .endStats{ background:var(--green); border:3px solid var(--ink); padding:10px 12px; font-weight:800; font-size:15px; line-height:1.6; margin-top:12px; }
+
+      /* ---------- burst particles ---------- */
+      #burst{ position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden; }
+      #burst .coin{
+        position:absolute; width:16px; height:16px; border-radius:50%;
+        background:var(--gold); border:3px solid var(--ink);
+        animation:burstfly .85s ease-out forwards;
+      }
+      @keyframes burstfly{
+        0%{ transform:translate(0,0) scale(1); opacity:1; }
+        100%{ transform:translate(var(--dx),var(--dy)) scale(.5); opacity:0; }
+      }
+
+      @media (max-width:420px){
+        .die{ width:84px; height:84px; padding:11px; }
+        .die .pip{ width:15px; height:15px; }
+        .stat .num{ font-size:29px; }
+        #rollBtn{ font-size:26px; }
+        .brand{ font-size:19px; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        #app.shake,.die.tumbling{ animation:none; }
+        .bubble{ animation:none; opacity:.5; }
+        #burst .coin{ display:none; }
+        .bar .fill{ transition:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="topbar">
+        <div class="brand">BOG CRAPS<small>DAILY ROGUELIKE · OCT 25</small></div>
+        <button id="muteBtn" type="button" aria-label="Toggle sound">SOUND: ON</button>
+      </div>
+
+      <div class="hud">
+        <div class="stat" aria-label="Gold">
+          <div class="lab">GOLD</div>
+          <div class="num"><span id="goldNum">10</span><span> / 50 GOAL</span></div>
+          <div class="bar"><div class="fill" id="goldFill"></div></div>
+        </div>
+        <div class="stat" aria-label="Wake meter">
+          <div class="lab">BOG WAKE</div>
+          <div class="num"><span id="wakeNum">0</span><span> / 100 = EATEN</span></div>
+          <div class="bar"><div class="fill" id="wakeFill"></div></div>
+          <div class="ticks" aria-hidden="true">
+            <i style="left:40%">40 MIRE</i>
+            <i class="drop" style="left:66%">70 LEECH</i>
+            <i style="left:93%">90 THICK</i>
+          </div>
+        </div>
+      </div>
+
+      <div class="bog" id="bogBox" aria-hidden="true">
+        <div class="boglab">THE BOG BELOW</div>
+        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+        <div class="mud"></div>
+      </div>
+
+      <div class="laws" aria-label="Bog laws in effect">
+        <h2>BOG LAWS — NEWEST FIRST · LAWS NEVER LIFT</h2>
+        <div class="none" id="lawsNone">No laws yet. The bog still sleeps… mostly.</div>
+        <ul id="lawsList"></ul>
+      </div>
+
+      <div class="table">
+        <div class="phaseRow">
+          <div id="phaseLab">COME-OUT ROLL</div>
+          <div id="pointBadge">POINT: —</div>
+        </div>
+        <div class="diceRow">
+          <div class="dieWrap">
+            <div class="die" id="dieL" role="img" aria-label="Left die"></div>
+            <div class="dieLab">LEFT DIE</div>
+          </div>
+          <div class="plusSign" aria-hidden="true">+</div>
+          <div class="dieWrap">
+            <div class="die" id="dieR" role="img" aria-label="Right die"></div>
+            <div class="dieLab" id="dieRLab">RIGHT DIE</div>
+          </div>
+        </div>
+        <div class="totalBox"><span id="totalNum">TOTAL —</span></div>
+        <div id="msg" role="status">Pick a stake, then press ROLL.</div>
+      </div>
+
+      <div class="stakeLab" id="stakeLab">YOUR STAKE — TAP TO PICK</div>
+      <div class="stakeRow" role="group" aria-label="Choose your stake">
+        <button class="stakeBtn" type="button" data-stake="1">1<small>GOLD</small></button>
+        <button class="stakeBtn" type="button" data-stake="3">3<small>GOLD</small></button>
+        <button class="stakeBtn" type="button" data-stake="5">5<small>GOLD</small></button>
+      </div>
+
+      <button id="rollBtn" type="button">ROLL THE BONES</button>
+      <button id="walkBtn" type="button">WALK AWAY</button>
+      <div class="keyHint">SPACE = ROLL · CLICK / TAP WORKS TOO</div>
+
+      <div class="tallies" id="tallies">ROLLS 0 · HANDS WON 0 · LOST 0 · WALKED 0 · BEST GOLD 10</div>
+
+      <div class="rules">
+        <h2>TABLE RULES — THE SHORT VERSION</h2>
+        <p><b>Come-out:</b> 7 or 11 wins your stake · 2, 3, 12 loses it · anything else sets your POINT.</p>
+        <p><b>Point:</b> roll your point before a 7 to win. A 7 first loses. WALK AWAY quits the hand for half your stake (rounded up).</p>
+        <p><b>Wake:</b> every roll +2 wake · a come-out 7 adds +2 extra. At 100, the bog takes you.</p>
+      </div>
+    </div>
+
+    <div id="burst" aria-hidden="true"></div>
+
+    <div id="overlay">
+      <div class="panel" id="panelBox"></div>
+    </div>
+
+    <script>
+      "use strict";
+      var REDUCED = false;
+      try { REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { REDUCED = false; }
+
+      /* ---------------- single state object ---------------- */
+      var S = null;
+      function freshState() {
+        return {
+          gold: 10, wake: 0, stake: 1, point: null, phase: "comeout",
+          over: false, rolling: false, muted: false,
+          laws: { mire: false, leech: false, thickening: false },
+          lawList: [],
+          lastDice: [6, 1],
+          stats: { rolls: 0, won: 0, lost: 0, walks: 0, peak: 10 }
+        };
+      }
+      S = freshState();
+
+      /* ---------------- tiny helpers ---------------- */
+      function $(id) { return document.getElementById(id); }
+      function rnd(n) { return 1 + Math.floor(Math.random() * n); }
+
+      /* ---------------- audio (never allowed to break input) ---------------- */
+      var AC = null;
+      function beep(freq, dur, type, delay, vol) {
+        try {
+          if (S.muted) return;
+          if (!AC) {
+            var Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return;
+            AC = new Ctor();
+          }
+          if (AC.state === "suspended") { AC.resume(); }
+          var t = AC.currentTime + (delay || 0);
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = type || "square";
+          o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(vol || 0.07, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(AC.destination);
+          o.start(t); o.stop(t + dur + 0.03);
+        } catch (e) { /* sound is decoration */ }
+      }
+      function sfx(name) {
+        try {
+          if (name === "roll") { beep(170, .05, "square", 0, .05); beep(130, .05, "square", .06, .05); beep(210, .05, "square", .12, .04); }
+          else if (name === "win") { beep(523, .11, "square", 0); beep(659, .11, "square", .09); beep(784, .2, "square", .18); }
+          else if (name === "lose") { beep(220, .16, "sawtooth", 0, .06); beep(147, .26, "sawtooth", .1, .06); }
+          else if (name === "point") { beep(392, .1, "square", 0); beep(392, .1, "square", .15); }
+          else if (name === "law") { beep(98, .3, "sawtooth", 0, .08); beep(131, .36, "sawtooth", .13, .08); }
+          else if (name === "walk") { beep(330, .1, "triangle", 0, .07); beep(262, .16, "triangle", .09, .07); }
+          else if (name === "click") { beep(440, .05, "square", 0, .04); }
+        } catch (e) { /* ignore */ }
+      }
+
+      /* ---------------- dice faces ---------------- */
+      var PIPS = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
+      };
+      function buildDie(el) {
+        el.innerHTML = "";
+        for (var i = 0; i < 9; i++) {
+          var p = document.createElement("div");
+          p.className = "pip";
+          el.appendChild(p);
+        }
+      }
+      function setDie(el, val) {
+        var pips = el.children;
+        var on = PIPS[val] || [];
+        for (var i = 0; i < 9; i++) {
+          pips[i].className = "pip" + (on.indexOf(i) >= 0 ? " on" : "");
+        }
+        el.setAttribute("aria-label", "Die showing " + val);
+      }
+
+      /* ---------------- juice (pure decoration, runs AFTER state resolves) ---------------- */
+      var tumbleGen = 0;
+      function tumbleDice(d1, d2) {
+        var gen = ++tumbleGen;
+        var L = $("dieL"), R = $("dieR");
+        if (REDUCED) { setDie(L, d1); setDie(R, d2); return; }
+        L.classList.remove("tumbling"); R.classList.remove("tumbling");
+        void L.offsetWidth;
+        L.classList.add("tumbling"); R.classList.add("tumbling");
+        var maxR = S.laws.mire ? 4 : 6;
+        var iv = setInterval(function () {
+          if (gen !== tumbleGen) { clearInterval(iv); return; }
+          setDie(L, rnd(6)); setDie(R, rnd(maxR));
+        }, 60);
+        setTimeout(function () {
+          clearInterval(iv);
+          if (gen !== tumbleGen) return;
+          setDie(L, d1); setDie(R, d2);
+          L.classList.remove("tumbling"); R.classList.remove("tumbling");
+        }, 390);
+      }
+      function shake() {
+        if (REDUCED) return;
+        var app = $("app");
+        app.classList.remove("shake");
+        void app.offsetWidth;
+        app.classList.add("shake");
+        setTimeout(function () { app.classList.remove("shake"); }, 500);
+      }
+      function goldBurst() {
+        if (REDUCED) return;
+        try {
+          var host = $("burst");
+          var table = document.querySelector(".table").getBoundingClientRect();
+          var cx = table.left + table.width / 2, cy = table.top + table.height / 2;
+          for (var i = 0; i < 12; i++) {
+            var c = document.createElement("div");
+            c.className = "coin";
+            var ang = (Math.PI * 2 * i) / 12 + Math.random() * .4;
+            var dist = 70 + Math.random() * 90;
+            c.style.left = cx + "px"; c.style.top = cy + "px";
+            c.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+            c.style.setProperty("--dy", Math.sin(ang) * dist - 40 + "px");
+            host.appendChild(c);
+            (function (node) { setTimeout(function () { node.remove(); }, 900); })(c);
+          }
+        } catch (e) { /* decoration only */ }
+      }
+
+      /* ---------------- bog bubbles ---------------- */
+      (function makeBubbles() {
+        var bog = $("bogBox");
+        for (var i = 0; i < 9; i++) {
+          var b = document.createElement("div");
+          b.className = "bubble";
+          var size = 8 + Math.random() * 14;
+          b.style.width = size + "px"; b.style.height = size + "px";
+          b.style.left = (4 + Math.random() * 90) + "%";
+          b.style.animationDelay = (Math.random() * 2.4) + "s";
+          bog.appendChild(b);
+        }
+      })();
+
+      /* ---------------- render (reads S only) ---------------- */
+      function clampStake() {
+        if (S.stake <= S.gold) return;
+        var opts = [5, 3, 1];
+        for (var i = 0; i < opts.length; i++) {
+          if (opts[i] <= S.gold) { S.stake = opts[i]; return; }
+        }
+        S.stake = 1;
+      }
+      function render() {
+        clampStake();
+        $("goldNum").textContent = S.gold;
+        $("wakeNum").textContent = S.wake;
+        $("goldFill").style.width = Math.max(0, Math.min(100, S.gold / 50 * 100)) + "%";
+        $("wakeFill").style.width = Math.min(100, S.wake) + "%";
+        $("wakeFill").style.background =
+          S.wake >= 90 ? "#ff6b57" : S.wake >= 70 ? "#ff9f43" : S.wake >= 40 ? "#ffd23f" : "#3f9e4d";
+
+        var bog = $("bogBox");
+        bog.classList.toggle("fast", S.wake >= 40);
+        bog.classList.toggle("eyes-on", S.wake >= 70);
+        bog.style.background = S.wake >= 90 ? "#7a4a21" : S.wake >= 70 ? "#35703c" : "#3f9e4d";
+
+        /* laws, newest first */
+        var ul = $("lawsList");
+        ul.innerHTML = "";
+        $("lawsNone").style.display = S.lawList.length ? "none" : "block";
+        S.lawList.forEach(function (law) {
+          var li = document.createElement("li");
+          li.innerHTML = "<b>" + law.name + "</b> — " + law.text;
+          ul.appendChild(li);
+        });
+
+        /* phase + point */
+        var inPoint = S.phase === "point";
+        $("phaseLab").textContent = inPoint ? "POINT PHASE — ROLL AGAIN" : "COME-OUT ROLL";
+        var pb = $("pointBadge");
+        pb.style.display = inPoint ? "inline-block" : "none";
+        if (inPoint) pb.textContent = "POINT: " + S.point;
+
+        /* dice */
+        $("dieR").classList.toggle("muddie", S.laws.mire);
+        $("dieRLab").textContent = S.laws.mire ? "RIGHT DIE · MUD 1–4" : "RIGHT DIE";
+        $("totalNum").textContent = "TOTAL " + (S.lastDice[0] + S.lastDice[1]);
+
+        /* stake buttons */
+        var btns = document.querySelectorAll(".stakeBtn");
+        btns.forEach(function (b) {
+          var v = parseInt(b.getAttribute("data-stake"), 10);
+          b.classList.toggle("sel", v === S.stake);
+          b.disabled = inPoint || S.over || v > S.gold;
+        });
+        $("stakeLab").textContent = inPoint
+          ? "STAKE LOCKED — " + S.stake + " GOLD RIDING ON POINT " + S.point
+          : "YOUR STAKE — TAP TO PICK";
+
+        /* roll + walk buttons */
+        var rb = $("rollBtn");
+        rb.disabled = S.over || S.rolling;
+        rb.textContent = inPoint ? "ROLL FOR POINT " + S.point : "ROLL THE BONES";
+        var wb = $("walkBtn");
+        wb.style.display = inPoint && !S.over ? "block" : "none";
+        if (inPoint) wb.textContent = "WALK AWAY — LOSE ONLY " + Math.ceil(S.stake / 2) + " GOLD";
+
+        /* tallies */
+        var st = S.stats;
+        $("tallies").textContent =
+          "ROLLS " + st.rolls + " · HANDS WON " + st.won + " · LOST " + st.lost +
+          " · WALKED " + st.walks + " · BEST GOLD " + st.peak;
+      }
+      function setMsg(text, kind) {
+        var m = $("msg");
+        m.textContent = text;
+        m.className = kind || "";
+        m.id = "msg";
+      }
+
+      /* ---------------- laws ---------------- */
+      function checkLaws(newLaws) {
+        if (!S.laws.mire && S.wake >= 40) {
+          S.laws.mire = true;
+          var l1 = { name: "MIRE (wake 40)", text: "the right die is mud-caked and rolls only 1–4." };
+          S.lawList.unshift(l1); newLaws.push("MIRE");
+        }
+        if (!S.laws.leech && S.wake >= 70) {
+          S.laws.leech = true;
+          var l2 = { name: "LEECH (wake 70)", text: "every roll costs 1 gold, win or lose." };
+          S.lawList.unshift(l2); newLaws.push("LEECH");
+        }
+        if (!S.laws.thickening && S.wake >= 90) {
+          S.laws.thickening = true;
+          var l3 = { name: "THICKENING (wake 90)", text: "wake gain doubles — +4 per roll, +8 on a come-out 7." };
+          S.lawList.unshift(l3); newLaws.push("THICKENING");
+        }
+      }
+
+      /* ---------------- end of run ---------------- */
+      function endCheck() {
+        if (S.wake >= 100) { S.over = true; showEnd("bog"); return true; }
+        if (S.gold >= 50) { S.over = true; showEnd("win"); return true; }
+        if (S.gold <= 0) { S.over = true; showEnd("broke"); return true; }
+        return false;
+      }
+
+      /* ---------------- the roll — everything resolves HERE, synchronously ---------------- */
+      function doRoll() {
+        if (S.over || S.rolling) return;
+        if (!$("overlay").hidden) return;
+        clampStake();
+
+        /* snapshot of laws in force for THIS roll */
+        var mireNow = S.laws.mire, leechNow = S.laws.leech, thickNow = S.laws.thickening;
+        var isComeout = S.phase === "comeout";
+
+        var d1 = rnd(6);
+        var d2 = mireNow ? rnd(4) : rnd(6);
+        var sum = d1 + d2;
+        S.lastDice = [d1, d2];
+        S.stats.rolls++;
+
+        /* wake: +2 base, come-out 7 stirs +2 more, doubled while THICKENING */
+        var gain = thickNow ? 4 : 2;
+        if (isComeout && sum === 7) gain = thickNow ? 8 : 4;
+        S.wake = Math.min(100, S.wake + gain);
+
+        /* leech bites on every roll */
+        var leechNote = "";
+        if (leechNow) { S.gold -= 1; leechNote = " The leech takes 1 gold."; }
+
+        /* resolve the hand */
+        var text = "", kind = "", fx = "roll";
+        if (isComeout) {
+          if (sum === 7 || sum === 11) {
+            S.gold += S.stake; S.stats.won++;
+            text = (sum === 7 ? "NATURAL 7!" : "ELEVEN!") + " You win +" + S.stake + " gold." +
+              (sum === 7 ? " But the bog STIRS at sevens — extra wake." : "");
+            kind = "win"; fx = "win";
+          } else if (sum === 2 || sum === 3 || sum === 12) {
+            S.gold -= S.stake; S.stats.lost++;
+            text = (sum === 2 ? "SNAKE EYES — CRAPS!" : sum === 3 ? "CRAPS 3!" : "BOXCARS 12 — CRAPS!") +
+              " You lose " + S.stake + " gold.";
+            kind = "lose"; fx = "lose";
+          } else {
+            S.point = sum; S.phase = "point";
+            text = "POINT IS " + sum + ". Roll " + sum + " again before a 7 to win +" + S.stake +
+              " gold — or WALK AWAY and lose only " + Math.ceil(S.stake / 2) + ".";
+            kind = "bad"; fx = "point";
+          }
+        } else {
+          if (sum === S.point) {
+            S.gold += S.stake; S.stats.won++;
+            text = "POINT " + sum + " — MADE IT! You win +" + S.stake + " gold.";
+            S.point = null; S.phase = "comeout";
+            kind = "win"; fx = "win";
+          } else if (sum === 7) {
+            S.gold -= S.stake; S.stats.lost++;
+            text = "SEVEN OUT! The 7 lands first — you lose " + S.stake + " gold.";
+            S.point = null; S.phase = "comeout";
+            kind = "lose"; fx = "sevenout";
+          } else {
+            text = "Rolled " + sum + ". Not the point (" + S.point + "), not a 7. Roll again — or walk away for −" +
+              Math.ceil(S.stake / 2) + " gold.";
+            kind = ""; fx = "roll";
+          }
+        }
+        if (S.gold > S.stats.peak) S.stats.peak = S.gold;
+
+        /* new laws unlocked by this roll's wake */
+        var newLaws = [];
+        checkLaws(newLaws);
+        if (newLaws.length) {
+          text += " NEW BOG LAW: " + newLaws.join(" + ") + "!";
+          fx = "law";
+        }
+        text += leechNote;
+
+        var ended = endCheck();
+        setMsg(text, kind);
+        render();
+
+        /* decoration only — the result above is already final */
+        S.rolling = true; render();
+        tumbleDice(d1, d2);
+        if (fx === "win") { sfx("win"); goldBurst(); }
+        else if (fx === "sevenout") { sfx("lose"); shake(); }
+        else if (fx === "lose") { sfx("lose"); }
+        else if (fx === "law") { sfx("law"); }
+        else if (fx === "point") { sfx("point"); }
+        else { sfx("roll"); }
+        setTimeout(function () { S.rolling = false; render(); }, REDUCED ? 30 : 400);
+      }
+
+      function doWalk() {
+        if (S.over || S.rolling) return;
+        if (S.phase !== "point") return;
+        var cost = Math.ceil(S.stake / 2);
+        var pt = S.point;
+        S.gold -= cost;
+        S.stats.walks++;
+        S.point = null; S.phase = "comeout";
+        setMsg("You slip away from point " + pt + " and leave " + cost + " gold in the mud. Cheaper than a 7.", "");
+        sfx("walk");
+        var ended = endCheck();
+        render();
+        if (ended) return;
+      }
+
+      /* ---------------- overlay: story → onboarding → end screens ---------------- */
+      var PANELS = {
+        story1: {
+          kick: "THE WITCH-BOG DICE DEN · 1 OF 2",
+          h: "The last gambler",
+          body: "<p>Rain hammers the roof of the witch-bog's dice den. One by one, every gambler has grabbed their coat and fled into the night.</p><p>Every gambler except <b>you</b>. Your stool is the only one still warm.</p>",
+          btn: "STAY AT THE TABLE →"
+        },
+        story2: {
+          kick: "THE WITCH-BOG DICE DEN · 2 OF 2",
+          h: "The bog is waking up",
+          body: "<p>Under the floorboards, something enormous turns over in the mud. The bog itself sleeps beneath this table — and <b>every rattle of the dice stirs it</b>.</p><p>Win big and walk out rich. Take too long, and the bog collects a different kind of debt.</p>",
+          btn: "LEARN THE GAME →"
+        },
+        howto: {
+          kick: "HOW TO PLAY",
+          h: "Beat the bog to 50 gold",
+          body:
+            '<div class="obRow what"><b>WHAT:</b> Reach <b>50 gold</b> before the bog wakes (wake hits 100) or you go broke (0 gold).</div>' +
+            '<div class="obRow how"><b>HOW:</b> Pick a stake — <b>1, 3, or 5 gold</b> — then press <b>ROLL</b> (or hit SPACE).</div>' +
+            '<div class="obRow why"><b>WHY IT\'S RISKY:</b> Every roll adds WAKE. The longer you play, the worse the bog\'s laws get.</div>' +
+            '<ul class="rulesList">' +
+            "<li><b>Come-out roll:</b> 7 or 11 — you WIN your stake.</li>" +
+            "<li><b>Come-out roll:</b> 2, 3, or 12 — you LOSE your stake.</li>" +
+            "<li><b>Any other number</b> becomes your POINT.</li>" +
+            "<li><b>Point:</b> roll the point again before a 7 to WIN. A 7 first — you LOSE.</li>" +
+            "<li><b>WALK AWAY</b> during a point: end the hand, lose only HALF your stake (rounded up).</li>" +
+            "</ul>",
+          btn: "TO THE TABLE — START WITH 10 GOLD"
+        }
+      };
+      var flow = ["story1", "story2", "howto"];
+      var flowIdx = 0;
+
+      function showPanel(html) {
+        $("panelBox").innerHTML = html;
+        $("overlay").hidden = false;
+      }
+      function showFlowPanel() {
+        var p = PANELS[flow[flowIdx]];
+        showPanel('<div class="kick">' + p.kick + '</div><h1>' + p.h + "</h1>" + p.body +
+          '<button class="bigBtn" type="button" id="panelBtn">' + p.btn + "</button>");
+        $("panelBtn").addEventListener("click", function () {
+          sfx("click");
+          flowIdx++;
+          if (flowIdx >= flow.length) {
+            $("overlay").hidden = true;
+            setMsg("Pick a stake, then press ROLL. Reach 50 gold before the bog wakes.", "");
+            render();
+          } else {
+            showFlowPanel();
+          }
+        });
+        $("panelBtn").focus();
+      }
+      function endStatsLine() {
+        var st = S.stats;
+        return "ROLLS " + st.rolls + " · HANDS WON " + st.won + " · LOST " + st.lost +
+          " · WALKED " + st.walks + " · BEST GOLD " + st.peak + " · FINAL WAKE " + S.wake;
+      }
+      function showEnd(type) {
+        var kick, h, body;
+        if (type === "win") {
+          kick = "VICTORY"; h = "You beat the bog!";
+          body = "<p><b>50 gold.</b> You tip your hat to the mud, cash out, and walk into the rain while the bog is still rubbing its eyes.</p>";
+        } else if (type === "broke") {
+          kick = "DEFEAT"; h = "Broke.";
+          body = "<p>Your pockets are empty and the table is done with you. The bog, at least, is patient — it can wait for the next gambler.</p>";
+        } else {
+          kick = "DEFEAT"; h = "The bog takes you.";
+          body = "<p>Wake hit <b>100</b>. The floorboards sigh, the floor gives way to warm mud, and the dice den goes very, very quiet.</p>";
+        }
+        showPanel('<div class="kick">' + kick + '</div><h1>' + h + "</h1>" + body +
+          '<div class="endStats">' + endStatsLine() + "</div>" +
+          '<button class="bigBtn" type="button" id="panelBtn">RETRY — NEW RUN, 10 GOLD</button>');
+        if (type === "win") sfx("win"); else sfx("lose");
+        $("panelBtn").addEventListener("click", function () {
+          var muted = S.muted;
+          S = freshState();
+          S.muted = muted;
+          tumbleGen++;
+          buildDie($("dieL")); buildDie($("dieR"));
+          setDie($("dieL"), 6); setDie($("dieR"), 1);
+          $("overlay").hidden = true;
+          setMsg("Fresh run. Pick a stake, then press ROLL.", "");
+          render();
+        });
+        $("panelBtn").focus();
+      }
+
+      /* ---------------- wiring ---------------- */
+      document.querySelectorAll(".stakeBtn").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (S.phase !== "comeout" || S.over) return;
+          var v = parseInt(b.getAttribute("data-stake"), 10);
+          if (v > S.gold) return;
+          S.stake = v;
+          sfx("click");
+          render();
+        });
+      });
+      $("rollBtn").addEventListener("click", doRoll);
+      $("walkBtn").addEventListener("click", doWalk);
+      $("muteBtn").addEventListener("click", function () {
+        S.muted = !S.muted;
+        $("muteBtn").textContent = S.muted ? "SOUND: OFF" : "SOUND: ON";
+        if (!S.muted) sfx("click");
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.code !== "Space" || e.repeat) return;
+        e.preventDefault();
+        if (!$("overlay").hidden) {
+          var pb = $("panelBtn");
+          if (pb) pb.click();
+          return;
+        }
+        doRoll();
+      });
+      document.addEventListener("keyup", function (e) {
+        if (e.code === "Space") e.preventDefault();
+      });
+
+      /* ---------------- init ---------------- */
+      buildDie($("dieL")); buildDie($("dieR"));
+      setDie($("dieL"), 6); setDie($("dieR"), 1);
+      render();
+      showFlowPanel();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Daily Roguelike — Dead Toll (2026-10-12)</title>
+  <style>
+    :root{
+      color-scheme:light dark;
+      --ink:#111016; --paper:#d8f2ea; --storm:#86b9bd; --deep:#183b47;
+      --panel:#f4ffc9; --gold:#ffd93d; --gold2:#ff9d00; --danger:#f04e5e;
+      --dread:#7e1739; --moss:#8fb996; --ghost:#d5eee4; --white:#fffdf5;
+      --line:#b8fff0; --shadow:#111016; --muted:#324d54;
+    }
+    @media(prefers-color-scheme:dark){
+      :root{--paper:#11272d;--storm:#214c57;--deep:#071c24;--panel:#d4e78d;--ghost:#b7d8ce;--white:#f6f5e8;--muted:#b6d3d0;}
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;overflow-x:hidden}
+    body{font-family:"Trebuchet MS",Verdana,sans-serif;background:var(--deep);color:var(--ink);font-weight:700}
+    button{font:inherit;color:inherit}
+    button:focus-visible{outline:4px solid var(--line);outline-offset:3px}
+    #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:linear-gradient(180deg,var(--storm),var(--deep) 82%)}
+    .hud{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;position:relative;z-index:5;max-width:1180px;width:100%;margin:0 auto 8px}
+    .stat{background:var(--paper);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--shadow);padding:7px 8px;min-height:58px;overflow:hidden}
+    .stat.wide{grid-column:span 2}.stat-label{display:block;font-size:10px;line-height:1;letter-spacing:.08em;margin-bottom:6px}.stat-value{display:block;font-family:Impact,"Arial Narrow",sans-serif;font-size:21px;line-height:1;letter-spacing:.02em;white-space:nowrap}
+    .bar{height:8px;border:2px solid var(--ink);background:color-mix(in srgb,var(--paper),var(--ink) 18%);margin-top:6px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}.dreadbar>i{background:var(--danger)}
+    .sound{position:absolute;right:5px;top:66px;z-index:12;width:42px;height:42px;border:3px solid var(--ink);background:var(--gold);box-shadow:4px 4px 0 var(--ink);cursor:pointer;font-size:19px;padding:0}
+    .shell{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:10px;flex:1;min-height:0;max-width:1180px;width:100%;margin:0 auto}
+    .arena-wrap{position:relative;min-height:470px;border:4px solid var(--ink);box-shadow:7px 7px 0 var(--ink);overflow:hidden;background:var(--deep);touch-action:manipulation;user-select:none;isolation:isolate}
+    .arena-wrap::before{content:"";position:absolute;inset:-80px 0 0;background:repeating-linear-gradient(104deg,transparent 0 29px,rgba(197,255,241,.23) 30px 32px,transparent 33px 57px);animation:rain .8s linear infinite;z-index:-1}
+    .arena-wrap::after{content:"";position:absolute;left:50%;bottom:-35px;width:70%;height:64%;transform:translateX(-50%);background:linear-gradient(90deg,transparent 0 8%,var(--ink) 8% 16%,transparent 16% 23%,var(--ink) 23% 32%,transparent 32% 42%,var(--ink) 42% 58%,transparent 58% 68%,var(--ink) 68% 77%,transparent 77% 84%,var(--ink) 84% 92%,transparent 92%),linear-gradient(var(--ink),var(--ink));clip-path:polygon(0 100%,0 34%,8% 34%,8% 22%,16% 22%,16% 37%,25% 37%,25% 17%,32% 17%,32% 32%,43% 32%,43% 6%,50% 0,57% 6%,57% 32%,68% 32%,68% 17%,75% 17%,75% 37%,84% 37%,84% 22%,92% 22%,92% 34%,100% 34%,100% 100%);opacity:.35;z-index:-1}
+    @keyframes rain{to{transform:translateY(58px)}}
+    .moon{position:absolute;right:7%;top:8%;width:92px;height:92px;border:4px solid var(--ink);border-radius:50%;background:var(--panel);opacity:.8;z-index:-1}
+    .catch-line{position:absolute;left:3%;right:3%;top:80%;height:7px;background:var(--line);border:2px solid var(--ink);box-shadow:0 0 12px var(--line),4px 4px 0 var(--ink);z-index:1}
+    .catch-line::before{content:"CATCH";position:absolute;left:8px;top:-25px;background:var(--ink);color:var(--line);font:15px Impact,"Arial Narrow",sans-serif;padding:2px 7px;letter-spacing:.1em}
+    #coinLayer,#fxLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+    .coin{position:absolute;width:66px;height:66px;margin:-33px 0 0 -33px;border:4px solid var(--ink);border-radius:50%;box-shadow:5px 5px 0 var(--ink);display:grid;place-items:center;transform-origin:center;will-change:transform,top;overflow:hidden}
+    .coin.fast{box-shadow:5px 5px 0 var(--ink),0 0 0 4px var(--danger)}
+    .coin .mark{width:100%;height:100%;display:grid;place-items:center;position:relative}
+    .coin .face-name{position:absolute;bottom:3px;font:10px Impact,"Arial Narrow",sans-serif;letter-spacing:.08em;background:var(--ink);color:var(--white);padding:1px 5px}
+    .coin.heads{background:var(--gold);animation:coinPulse .38s alternate infinite}.coin.tails{background:var(--moss);animation:coinPulse .38s alternate-reverse infinite}
+    .heads .symbol{width:25px;height:31px;background:var(--ink);border-radius:50% 48% 35% 45%;position:relative;transform:translateY(-5px)}.heads .symbol::after{content:"";position:absolute;width:28px;height:12px;background:var(--ink);left:-6px;bottom:-8px;border-radius:50% 50% 0 0}.heads .symbol::before{content:"";position:absolute;width:8px;height:8px;background:inherit;right:-4px;top:12px;transform:rotate(45deg)}
+    .tails .symbol{font:36px Georgia,serif;line-height:1;transform:translateY(-4px) rotate(-8deg)}
+    @keyframes coinPulse{from{filter:brightness(.9)}to{filter:brightness(1.17)}}
+    .law-panel{background:var(--paper);border:4px solid var(--ink);box-shadow:7px 7px 0 var(--ink);padding:12px;overflow:auto;min-height:0}
+    .law-panel h2{font:27px/1 Impact,"Arial Narrow",sans-serif;margin:0 0 10px;letter-spacing:.035em}.law-list{list-style:none;padding:0;margin:0;display:grid;gap:9px}.law{border:3px solid var(--ink);background:var(--ghost);padding:8px;font-size:12px;line-height:1.25}.law strong{display:block;font-size:13px;margin-bottom:3px}.law.newest{background:var(--danger);color:var(--white);animation:lawThrob .7s 2}.baseline{opacity:.7}
+    @keyframes lawThrob{50%{transform:translateX(4px)}}
+    .overlay{position:absolute;inset:0;z-index:10;background:rgba(7,20,27,.84);display:grid;place-items:center;padding:18px;overflow:auto}.overlay[hidden]{display:none}
+    .card{width:min(560px,100%);background:var(--panel);border:4px solid var(--ink);box-shadow:9px 9px 0 var(--ink);padding:clamp(18px,4vw,34px);position:relative}.card::before{content:"";position:absolute;inset:7px;border:2px dashed var(--ink);pointer-events:none;opacity:.25}
+    .artifact-name{font:16px/1.2 Impact,"Arial Narrow",sans-serif;letter-spacing:.035em;margin:0 0 13px}.kicker{display:inline-block;background:var(--ink);color:var(--gold);padding:5px 9px;font:13px Impact,"Arial Narrow",sans-serif;letter-spacing:.1em;margin-bottom:13px}.card h1,.card h2{font-family:Impact,"Arial Narrow",sans-serif;letter-spacing:.035em;line-height:.93;margin:0 0 16px}.card h1{font-size:clamp(42px,9vw,74px)}.card h2{font-size:clamp(32px,7vw,52px)}.card p{font-size:clamp(16px,2.7vw,20px);line-height:1.35;margin:0 0 18px}.card small{display:block;line-height:1.4;margin:12px 0}.button-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.btn{border:3px solid var(--ink);background:var(--gold);box-shadow:5px 5px 0 var(--ink);padding:12px 18px;cursor:pointer;text-transform:uppercase;font-family:Impact,"Arial Narrow",sans-serif;font-size:18px;letter-spacing:.05em;min-height:48px}.btn:hover{transform:translate(-1px,-1px);box-shadow:7px 7px 0 var(--ink)}.btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink)}.btn.alt{background:var(--ghost)}.btn.danger{background:var(--danger);color:var(--white)}.btn:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:3px 3px 0 var(--ink)}
+    .instruction{display:grid;grid-template-columns:54px 1fr;gap:12px;align-items:center;border-top:3px solid var(--ink);padding:12px 0}.instruction:last-of-type{border-bottom:3px solid var(--ink)}.key{width:54px;height:43px;border:3px solid var(--ink);background:var(--white);display:grid;place-items:center;font:16px Impact,"Arial Narrow",sans-serif;box-shadow:3px 3px 0 var(--ink)}
+    .ledger-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice{border:3px solid var(--ink);padding:12px;background:var(--ghost)}.choice b{font:22px Impact,"Arial Narrow",sans-serif;display:block;margin-bottom:6px}.choice p{font-size:14px;margin:0 0 12px}.choice .btn{width:100%;font-size:16px;padding:10px}
+    .pop{position:absolute;z-index:5;font:34px Impact,"Arial Narrow",sans-serif;color:var(--gold);text-shadow:3px 3px 0 var(--ink);pointer-events:none;animation:popUp .7s ease-out forwards}.pop.bad{color:var(--danger)}@keyframes popUp{from{transform:translate(-50%,-20%) scale(.5);opacity:0}30%{opacity:1;transform:translate(-50%,-60%) scale(1.2)}to{transform:translate(-50%,-140%) scale(1);opacity:0}}
+    .particle{position:absolute;width:10px;height:10px;background:var(--gold);border:2px solid var(--ink);animation:burst .55s ease-out forwards;--dx:0px;--dy:0px}@keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(180deg);opacity:0}}
+    .vignette{position:absolute;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 0 0 rgba(240,78,94,0)}.vignette.pulse{animation:dreadPulse .55s}@keyframes dreadPulse{40%{box-shadow:inset 0 0 90px 25px rgba(240,78,94,.84)}}
+    .shake{animation:shake .34s}@keyframes shake{20%{transform:translate(-7px,3px)}40%{transform:translate(7px,-2px)}60%{transform:translate(-4px,-3px)}80%{transform:translate(4px,2px)}}
+    .bell-swing .fund-value{animation:bellSwing .45s}@keyframes bellSwing{25%{transform:rotate(-8deg)}60%{transform:rotate(7deg)}}
+    .tap-hint{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);background:var(--panel);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:7px 11px;font-size:11px;z-index:3;white-space:nowrap}
+    .stats-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.result-stat{border:3px solid var(--ink);background:var(--ghost);padding:10px}.result-stat b{font:26px Impact,"Arial Narrow",sans-serif;display:block}
+    @media(max-width:720px){
+      #app{padding:6px}.hud{grid-template-columns:repeat(3,1fr);gap:5px}.stat{min-height:49px;padding:5px 6px;box-shadow:3px 3px 0 var(--ink)}.stat.wide{grid-column:span 1}.stat-label{font-size:8px;margin-bottom:4px}.stat-value{font-size:17px}.bar{margin-top:4px;height:7px}.shell{display:block;min-height:0}.arena-wrap{min-height:500px;height:calc(100dvh - 132px);max-height:640px;box-shadow:5px 5px 0 var(--ink)}.law-panel{position:absolute;left:12px;right:12px;bottom:18px;z-index:6;max-height:34%;display:none}.law-panel.open{display:block}.law-toggle{display:block}.sound{right:11px;top:110px}.coin{width:58px;height:58px;margin:-29px 0 0 -29px}.tap-hint{bottom:2%;font-size:10px}.card{padding:22px 18px}.ledger-grid{grid-template-columns:1fr}.overlay{padding:14px 12px}.stats-list{grid-template-columns:1fr 1fr}}
+    @media(min-width:721px){.law-toggle{display:none}}
+    @media(max-width:390px){.arena-wrap{height:calc(100dvh - 127px);min-height:455px}.stat-value{font-size:15px}.card p{font-size:15px}.coin{width:54px;height:54px;margin:-27px 0 0 -27px}.heads .symbol{transform:translateY(-3px) scale(.86)}.tails .symbol{font-size:31px}.sound{top:105px}}
+    @media(prefers-reduced-motion:reduce){.arena-wrap::before,.coin,.law.newest{animation:none}.particle,.pop{animation-duration:.01ms}.shake,.bell-swing .fund-value,.vignette.pulse{animation-duration:.01ms}}
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="hud" aria-label="Run status">
+    <div class="stat"><span class="stat-label">NIGHT</span><span class="stat-value" id="nightValue">1 / 6</span></div>
+    <div class="stat wide" id="fundStat"><span class="stat-label">DAWN FUND</span><span class="stat-value fund-value"><span id="fundValue">0</span> / 40</span><span class="bar"><i id="fundBar"></i></span></div>
+    <div class="stat wide"><span class="stat-label">DREAD</span><span class="stat-value"><span id="dreadValue">0</span> / 12</span><span class="bar dreadbar"><i id="dreadBar"></i></span></div>
+    <div class="stat"><span class="stat-label">MULTIPLIER</span><span class="stat-value" id="multiValue">×1</span></div>
+    <div class="stat"><span class="stat-label">DEBT</span><span class="stat-value" id="debtValue">0</span></div>
+    <div class="stat"><span class="stat-label">COINS LEFT</span><span class="stat-value" id="coinsValue">—</span></div>
+  </header>
+  <button id="soundBtn" class="sound" type="button" aria-label="Mute sound" title="Sound on">♪</button>
+  <div class="shell">
+    <main id="arena" class="arena-wrap" aria-label="Falling coin playfield. Tap or press space to catch the coin nearest the glowing line.">
+      <div class="moon" aria-hidden="true"></div><div class="catch-line" aria-hidden="true"></div>
+      <div id="coinLayer"></div><div id="fxLayer"></div><div id="vignette" class="vignette"></div>
+      <div class="tap-hint">TAP FIELD / SPACE • TIME THE FACE</div>
+      <button id="lawToggle" class="btn law-toggle" type="button" style="position:absolute;left:8px;top:8px;z-index:7;padding:7px 10px;min-height:38px;font-size:14px">LAWS</button>
+      <section id="overlay" class="overlay" aria-live="polite">
+        <div id="story1" class="card">
+          <div class="artifact-name">Daily Roguelike — Dead Toll (2026-10-12)</div>
+          <span class="kicker">THE DROWNED GATE</span><h1>DEAD TOLL</h1>
+          <p>The cathedral drowned in 1712. The pilgrims still come, and they still pay.</p>
+          <div class="button-row"><button class="btn" id="storyNext" type="button">DESCEND</button></div>
+        </div>
+        <div id="story2" class="card" hidden>
+          <span class="kicker">THE LEDGER OPENS</span><h2>SIX NIGHTS.</h2>
+          <p>Six nights until the dawn bell fund is full — 40 toll. Catch the heads. Tails feed the dread bell. Misses feed the ledger, and the ledger always collects.</p>
+          <div class="button-row"><button class="btn" id="storyContinue" type="button">TAKE THE POST</button></div>
+        </div>
+        <div id="onboarding" class="card" hidden>
+          <span class="kicker">HOW TO KEEP THE TOLL</span><h2>WATCH. TIME. CATCH.</h2>
+          <div class="instruction"><span class="key">TAP</span><span><b>Catch at the glowing line.</b><br>The face showing at your press is the outcome.</span></div>
+          <div class="instruction"><span class="key">H</span><span><b>Heads bank toll.</b><br>Consecutive heads raise ×1 up to ×5.</span></div>
+          <div class="instruction"><span class="key">T</span><span><b>Tails raise dread.</b><br>Misses become debt. 12 dread ends the run.</span></div>
+          <small>Fill 40 toll by the end of night 6. Use mouse, touch, or SPACE.</small>
+          <div class="button-row"><button class="btn" id="playBtn" type="button">BEGIN NIGHT 1</button></div>
+        </div>
+        <div id="ledger" class="card" hidden>
+          <span class="kicker">BETWEEN NIGHTS</span><h2>THE LEDGER COLLECTS</h2>
+          <p id="ledgerSummary">Your misses wait in wet ink.</p>
+          <div class="ledger-grid">
+            <div class="choice"><b>PAY DOWN</b><p id="payText">Spend 3 toll. Erase 2 debt. Any debt left still becomes hazards.</p><button class="btn" id="payBtn" type="button">PAY 3 TOLL</button></div>
+            <div class="choice"><b>CARRY</b><p id="carryText">Debt twists the next night.</p><button class="btn danger" id="carryBtn" type="button">CARRY DEBT</button></div>
+          </div>
+        </div>
+        <div id="result" class="card" hidden>
+          <span class="kicker" id="resultKicker">RUN ENDED</span><h2 id="resultTitle">THE BELL TAKES YOU</h2><p id="resultCause"></p>
+          <div class="stats-list"><div class="result-stat"><small>NIGHTS USED</small><b id="statNights">0</b></div><div class="result-stat"><small>PEAK MULTIPLIER</small><b id="statPeak">×1</b></div><div class="result-stat"><small>DEBT CARRIED</small><b id="statCarried">0</b></div><div class="result-stat"><small>FINAL FUND</small><b id="statFund">0 / 40</b></div></div>
+          <div class="button-row"><button class="btn" id="retryBtn" type="button">RETRY THE TOLL</button></div>
+        </div>
+      </section>
+    </main>
+    <aside id="lawPanel" class="law-panel" aria-label="Stacking night laws"><h2>NIGHT LAWS</h2><ol id="lawList" class="law-list"><li class="law baseline"><strong>BASELINE</strong>Heads bank toll. Tails feed dread. Misses feed debt.</li></ol></aside>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const els={arena:$("arena"),overlay:$("overlay"),coinLayer:$("coinLayer"),fxLayer:$("fxLayer"),vignette:$("vignette"),lawPanel:$("lawPanel"),lawList:$("lawList")};
+  const laws=[null,{name:"THE RAIN QUICKENS",text:"Fall speed +15%."},{name:"WAX-SEALED COINS",text:"Some coins flip 2× faster."},{name:"THE BELL TOLLS LOUDER",text:"Caught tails add 2 dread."},{name:"THE LEDGER HUNGERS",text:"Misses add 2 debt."},{name:"THE FLOOD RISES",text:"Catch radius shrinks 25%; coins arrive sooner."}];
+  const state={fund:0,dread:0,debt:0,multiplier:1,night:1,coins:[],phase:"story",spawned:0,resolved:0,total:0,spawnClock:0,lastTime:0,raf:0,endPending:false,peakMultiplier:1,debtCarried:0,nextHazards:{extra:0,spin:1,speed:1},sound:true,audio:null,nightStats:{heads:0,tails:0,misses:0}};
+  let coinId=0;
+  function showOnly(id){["story1","story2","onboarding","ledger","result"].forEach(x=>$(x).hidden=x!==id);els.overlay.hidden=false;}
+  function hideOverlay(){els.overlay.hidden=true;}
+  function updateHud(){
+    $("nightValue").textContent=state.night+" / 6";$("fundValue").textContent=state.fund;$("dreadValue").textContent=state.dread;$("multiValue").textContent="×"+state.multiplier;$("debtValue").textContent=state.debt;
+    $("coinsValue").textContent=state.phase==="playing"?Math.max(0,state.total-state.resolved):"—";
+    $("fundBar").style.width=Math.min(100,state.fund/40*100)+"%";$("dreadBar").style.width=Math.min(100,state.dread/12*100)+"%";
+  }
+  function updateLaws(){
+    els.lawList.innerHTML="";
+    for(let n=state.night;n>=2;n--){const law=laws[n-1];const li=document.createElement("li");li.className="law"+(n===state.night?" newest":"");li.innerHTML="<strong>NIGHT "+n+": "+law.name+"</strong>"+law.text;els.lawList.appendChild(li);}
+    const base=document.createElement("li");base.className="law baseline";base.innerHTML="<strong>BASELINE</strong>Heads bank toll. Tails feed dread. Misses feed debt.";els.lawList.appendChild(base);
+  }
+  function unlockAudio(){if(!state.sound)return;try{if(!state.audio)state.audio=new(window.AudioContext||window.webkitAudioContext)();if(state.audio.state==="suspended")state.audio.resume();}catch(e){state.audio=null;}}
+  function tone(kind){if(!state.sound)return;try{unlockAudio();const c=state.audio;if(!c)return;const now=c.currentTime,o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);let f=440,d=.15,type="sine";if(kind==="head"){f=880;d=.16;type="triangle"}if(kind==="tail"){f=88;d=.48;type="sawtooth"}if(kind==="miss"){f=165;d=.09;type="square"}if(kind==="win"){f=660;d=.65;type="triangle"}if(kind==="lose"){f=58;d=.8;type="sawtooth"}o.type=type;o.frequency.setValueAtTime(f,now);if(kind==="head"||kind==="win")o.frequency.exponentialRampToValueAtTime(f*1.5,now+d);else o.frequency.exponentialRampToValueAtTime(Math.max(35,f*.7),now+d);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.16,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+d);o.start(now);o.stop(now+d+.02)}catch(e){}
+  }
+  function resetRun(){
+    cancelAnimationFrame(state.raf);state.fund=0;state.dread=0;state.debt=0;state.multiplier=1;state.night=1;state.coins=[];state.phase="onboarding";state.spawned=0;state.resolved=0;state.total=0;state.spawnClock=0;state.lastTime=0;state.endPending=false;state.peakMultiplier=1;state.debtCarried=0;state.nextHazards={extra:0,spin:1,speed:1};state.nightStats={heads:0,tails:0,misses:0};els.coinLayer.innerHTML="";els.fxLayer.innerHTML="";updateHud();updateLaws();showOnly("onboarding");
+  }
+  function startNight(){
+    state.phase="playing";state.spawned=0;state.resolved=0;state.endPending=false;state.spawnClock=9999;state.lastTime=performance.now();state.nightStats={heads:0,tails:0,misses:0};state.total=8+(state.night-1)*2+state.nextHazards.extra;state.coins=[];els.coinLayer.innerHTML="";hideOverlay();updateHud();updateLaws();state.raf=requestAnimationFrame(frame);
+  }
+  function coinHTML(){return '<span class="mark"><span class="symbol" aria-hidden="true"></span><span class="face-name">HEADS</span></span>';}
+  function spawnCoin(now){
+    const el=document.createElement("div"),fast=state.night>=3&&Math.random()<.38;
+    const w=els.arena.clientWidth,x=Math.max(38,Math.min(w-38,38+Math.random()*(w-76)));
+    const baseSpeed=(88+(state.night-1)*9)*(state.night>=2?1.15:1)*state.nextHazards.speed;
+    const flipMs=(620-(state.night-1)*20)/state.nextHazards.spin/(fast?2:1);
+    const coin={id:++coinId,el,x,y:-40,speed:baseSpeed,flipMs,lastFlip:now,face:Math.random()<.5?"heads":"tails",fast};
+    el.className="coin "+coin.face+(fast?" fast":"");el.innerHTML=coinHTML();el.querySelector(".face-name").textContent=coin.face.toUpperCase();el.style.left=x+"px";el.style.top=coin.y+"px";els.coinLayer.appendChild(el);state.coins.push(coin);state.spawned++;
+  }
+  function syncFace(coin,now){
+    const flips=Math.floor((now-coin.lastFlip)/coin.flipMs);if(flips>0){if(flips%2===1)coin.face=coin.face==="heads"?"tails":"heads";coin.lastFlip+=flips*coin.flipMs;coin.el.classList.toggle("heads",coin.face==="heads");coin.el.classList.toggle("tails",coin.face==="tails");coin.el.querySelector(".face-name").textContent=coin.face.toUpperCase();}
+  }
+  function frame(now){
+    if(state.phase!=="playing")return;const dt=Math.min(.04,(now-state.lastTime)/1000);state.lastTime=now;state.spawnClock+=dt*1000;
+    const interval=(920-(state.night-1)*50)*(state.night===6?.72:1);if(state.spawned<state.total&&state.spawnClock>=interval){state.spawnClock=0;spawnCoin(now)}
+    const bottom=els.arena.clientHeight+45;
+    for(let i=state.coins.length-1;i>=0;i--){const c=state.coins[i];syncFace(c,now);c.y+=c.speed*dt;c.el.style.top=c.y+"px";c.el.style.transform="rotate("+((now/5+c.id*37)%360)+"deg)";if(c.y>bottom)resolveMiss(c)}
+    checkNightEnd();state.raf=requestAnimationFrame(frame);
+  }
+  function nearestCatch(now){
+    if(state.phase!=="playing")return;const line=els.arena.clientHeight*.8,radius=(state.night===6?43:58);let best=null,dist=Infinity;
+    state.coins.forEach(c=>{syncFace(c,now);const d=Math.abs(c.y-line);if(d<dist){dist=d;best=c}});
+    if(best&&dist<=radius)resolveCatch(best);else{const p=document.createElement("div");p.className="pop bad";p.textContent="TOO SOON";p.style.left="50%";p.style.top="82%";els.fxLayer.appendChild(p);setTimeout(()=>p.remove(),750)}
+  }
+  function removeCoin(c){const i=state.coins.indexOf(c);if(i>=0)state.coins.splice(i,1);c.el.remove();state.resolved++}
+  function resolveCatch(c){
+    const outcome=c.face;removeCoin(c);const line=els.arena.clientHeight*.8;burst(c.x,line,outcome==="heads"?"good":"bad");
+    if(outcome==="heads"){
+      const gain=state.multiplier;state.fund+=gain;state.nightStats.heads++;state.multiplier=Math.min(5,state.multiplier+1);state.peakMultiplier=Math.max(state.peakMultiplier,state.multiplier);pop(c.x,line-5,"+"+gain+"  ×"+state.multiplier,false);tone("head");
+      $("fundStat").classList.remove("bell-swing");void $("fundStat").offsetWidth;$("fundStat").classList.add("bell-swing");
+    }else{
+      const dread=state.night>=4?2:1;state.dread+=dread;state.nightStats.tails++;state.multiplier=1;pop(c.x,line-5,"DREAD +"+dread,true);tone("tail");pulseDread();
+    }
+    updateHud();if(state.dread>=12){endRun(false,"Dread reached 12. The drowned bell answered.");return}checkNightEnd();
+  }
+  function resolveMiss(c){removeCoin(c);const debt=state.night>=5?2:1;state.debt+=debt;state.multiplier=1;state.nightStats.misses++;pop(c.x,els.arena.clientHeight-55,"DEBT +"+debt,true);tone("miss");updateHud();checkNightEnd()}
+  function checkNightEnd(){if(state.phase==="playing"&&state.spawned===state.total&&state.coins.length===0&&!state.endPending){state.endPending=true;setTimeout(finishNight,500)}}
+  function finishNight(){
+    if(state.phase!=="playing")return;cancelAnimationFrame(state.raf);state.endPending=false;
+    if(state.fund>=40){endRun(true,"Forty toll ring through the flooded nave.");return}
+    if(state.night>=6){endRun(false,"Night 6 ended with "+state.fund+" toll. The dawn bell stayed silent.");return}
+    state.phase="ledger";showLedger();
+  }
+  function hazardText(debt){const extra=Math.floor(debt/2),pct=debt*5;return "+"+extra+" coin"+(extra===1?"":"s")+", +"+pct+"% spin, +"+pct+"% fall speed next night."}
+  function showLedger(){
+    showOnly("ledger");$("ledgerSummary").textContent="Night "+state.night+" closed: "+state.nightStats.heads+" heads, "+state.nightStats.tails+" tails, "+state.nightStats.misses+" missed. Debt: "+state.debt+".";
+    const canPay=state.fund>=3&&state.debt>0,payDebt=Math.max(0,state.debt-2);$("payBtn").disabled=!canPay;$("payText").textContent=canPay?"Spend 3 toll. Erase "+Math.min(2,state.debt)+" debt. Remaining debt causes: "+hazardText(payDebt):state.debt===0?"No debt to erase. Carry enters the next night clean.":"You need 3 banked toll to erase 2 debt.";$("carryText").textContent=state.debt===0?"No debt. Enter the next night clean.":"Keep the toll, but accept "+hazardText(state.debt);
+  }
+  function chooseLedger(pay){
+    unlockAudio();let debt=state.debt;if(pay){if(state.fund<3||debt<=0)return;state.fund-=3;debt=Math.max(0,debt-2)}
+    state.debtCarried+=debt;state.nextHazards={extra:Math.floor(debt/2),spin:1+debt*.05,speed:1+debt*.05};state.debt=0;state.night++;state.phase="transition";updateHud();updateLaws();startNight();
+  }
+  function endRun(win,cause){
+    cancelAnimationFrame(state.raf);state.phase="ended";state.coins.forEach(c=>c.el.remove());state.coins=[];$("resultKicker").textContent=win?"THE FUND IS FULL":"THE LEDGER CLOSES";$("resultTitle").textContent=win?"THE DAWN BELL RINGS":"THE BELL TAKES YOU";$("resultCause").textContent=cause;$("statNights").textContent=state.night;$("statPeak").textContent="×"+state.peakMultiplier;$("statCarried").textContent=state.debtCarried;$("statFund").textContent=state.fund+" / 40";showOnly("result");tone(win?"win":"lose");updateHud();
+  }
+  function pulseDread(){els.arena.classList.remove("shake");els.vignette.classList.remove("pulse");void els.arena.offsetWidth;els.arena.classList.add("shake");els.vignette.classList.add("pulse");setTimeout(()=>{els.arena.classList.remove("shake");els.vignette.classList.remove("pulse")},600)}
+  function pop(x,y,text,bad){const p=document.createElement("div");p.className="pop"+(bad?" bad":"");p.textContent=text;p.style.left=x+"px";p.style.top=y+"px";els.fxLayer.appendChild(p);setTimeout(()=>p.remove(),760)}
+  function burst(x,y,kind){for(let i=0;i<12;i++){const p=document.createElement("i");p.className="particle";p.style.left=(x-5)+"px";p.style.top=(y-5)+"px";p.style.background=kind==="good"?"var(--gold)":"var(--moss)";const a=Math.PI*2*i/12,d=28+Math.random()*38;p.style.setProperty("--dx",Math.cos(a)*d+"px");p.style.setProperty("--dy",Math.sin(a)*d+"px");els.fxLayer.appendChild(p);setTimeout(()=>p.remove(),650)}}
+  $("storyNext").addEventListener("click",()=>{unlockAudio();showOnly("story2")});$("storyContinue").addEventListener("click",()=>showOnly("onboarding"));$("playBtn").addEventListener("click",()=>{unlockAudio();startNight()});
+  $("payBtn").addEventListener("click",()=>chooseLedger(true));$("carryBtn").addEventListener("click",()=>chooseLedger(false));$("retryBtn").addEventListener("click",resetRun);
+  els.arena.addEventListener("pointerdown",e=>{if(e.target.closest("button")||!els.overlay.hidden)return;e.preventDefault();unlockAudio();nearestCatch(performance.now())});
+  window.addEventListener("keydown",e=>{if(e.code==="Space"&&state.phase==="playing"){e.preventDefault();unlockAudio();nearestCatch(performance.now())}});
+  $("soundBtn").addEventListener("click",e=>{e.stopPropagation();state.sound=!state.sound;$("soundBtn").textContent=state.sound?"♪":"×";$("soundBtn").setAttribute("aria-label",state.sound?"Mute sound":"Enable sound");$("soundBtn").title=state.sound?"Sound on":"Sound off";if(state.sound)unlockAudio()});
+  $("lawToggle").addEventListener("click",e=>{e.stopPropagation();els.lawPanel.classList.toggle("open");$("lawToggle").textContent=els.lawPanel.classList.contains("open")?"CLOSE":"LAWS"});
+  updateHud();updateLaws();showOnly("story1");
+  window.__deadToll={state,startNight,endRun,chooseLedger};
+})();
+</script>
+</body>
+</html>

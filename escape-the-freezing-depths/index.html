@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Escape the Freezing Depths</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      :root{
+        --ink:#10131a;
+        --bg:#bfe6f5;
+        --panel:#ffffff;
+        --stage:#e8f7fd;
+        --bar-track:#ffffff;
+        --yellow:#ffd93d;
+        --orange:#ff6b35;
+        --gold:#ffb627;
+        --tide:#22b8a6;
+        --sky:#6bcbff;
+        --pink:#ff70a6;
+        --red:#e63946;
+        --frostline:#7fd8f7;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --ink:#f4f8ff;
+          --bg:#081826;
+          --panel:#14334d;
+          --stage:#0e2a42;
+          --bar-track:#0e2a42;
+        }
+      }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+        background:var(--bg);
+        color:var(--ink);
+        touch-action:manipulation;
+        overflow:hidden;
+      }
+      button{
+        font-family:inherit;
+        min-height:2.75rem;
+        cursor:pointer;
+        color:var(--ink);
+      }
+      #app{
+        position:relative;
+        height:100dvh;
+        max-width:30rem;
+        margin:0 auto;
+        display:flex;
+        flex-direction:column;
+        overflow:hidden;
+        background:var(--bg);
+      }
+      #app.shake{ animation:shk .38s linear; }
+      @keyframes shk{
+        0%,100%{transform:translateX(0)}
+        20%{transform:translateX(-9px)} 40%{transform:translateX(8px)}
+        60%{transform:translateX(-6px)} 80%{transform:translateX(5px)}
+      }
+      /* ---------- frost + warm overlays ---------- */
+      #frost{
+        position:absolute; inset:0; pointer-events:none; z-index:20; opacity:0;
+        background:radial-gradient(ellipse at center, rgba(190,230,255,0) 52%, rgba(165,215,255,.75) 100%);
+        box-shadow:inset 0 0 5.5rem 2.6rem rgba(170,220,255,.85);
+      }
+      #warmflash{
+        position:absolute; inset:0; pointer-events:none; z-index:21; opacity:0;
+        background:radial-gradient(ellipse at center, rgba(255,150,60,.55) 0%, rgba(255,107,53,.28) 60%, rgba(255,107,53,0) 100%);
+      }
+      #particles{ position:absolute; inset:0; pointer-events:none; z-index:22; overflow:hidden; }
+      .pt{ position:absolute; width:.65rem; height:.65rem; border:2px solid #000; }
+      /* ---------- top bar ---------- */
+      #topbar{
+        flex:0 0 auto;
+        display:flex; align-items:flex-start; gap:.5rem;
+        padding:.5rem .6rem .55rem;
+        background:var(--panel);
+        border-bottom:4px solid #000;
+        z-index:5;
+      }
+      #heatwrap{ flex:1 1 auto; min-width:0; }
+      #heatlabel{
+        display:flex; justify-content:space-between; align-items:baseline;
+        font-weight:900; font-size:.8rem; letter-spacing:.04em; margin-bottom:.3rem;
+      }
+      #depth{ font-size:.8rem; font-weight:900; white-space:nowrap; }
+      #heatbar{
+        height:1.25rem; border:3px solid #000; background:var(--bar-track);
+        box-shadow:3px 3px 0 #000; overflow:hidden;
+      }
+      #heatfill{
+        height:100%; width:100%;
+        background:repeating-linear-gradient(45deg, var(--orange) 0 .7rem, var(--gold) .7rem 1.4rem);
+        transition:width .18s linear;
+      }
+      .iconbtn{
+        flex:0 0 auto; width:2.75rem; height:2.75rem; padding:0;
+        display:flex; align-items:center; justify-content:center;
+        background:var(--yellow); border:3px solid #000; box-shadow:3px 3px 0 #000;
+      }
+      .iconbtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 #000; }
+      .iconbtn svg{ width:1.35rem; height:1.35rem; }
+      /* ---------- stage ---------- */
+      #stage{
+        flex:1 1 auto; min-height:0; position:relative;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        background:var(--stage);
+        border-bottom:4px solid #000;
+        overflow:hidden;
+        padding:.4rem .5rem;
+      }
+      #demonbox{
+        flex:1 1 auto; min-height:0; width:100%;
+        display:flex; align-items:center; justify-content:center;
+        position:relative;
+      }
+      #demonbox svg{
+        height:100%; max-height:100%; width:auto; max-width:88%;
+        filter:drop-shadow(5px 5px 0 rgba(0,0,0,.85));
+      }
+      #demonbox.defeat svg{ animation:defeat .65s ease-in forwards; }
+      @keyframes defeat{
+        0%{transform:scale(1) rotate(0)} 35%{transform:scale(1.12) rotate(-4deg)}
+        100%{transform:scale(.05) rotate(14deg); opacity:0}
+      }
+      #strike{
+        position:absolute; left:50%; top:44%;
+        width:5.2rem; height:5.2rem; margin:-2.6rem 0 0 -2.6rem;
+        display:none; align-items:center; justify-content:center;
+        background:var(--yellow); border:4px solid #000; box-shadow:5px 5px 0 #000;
+        z-index:4;
+      }
+      #strike svg{ width:3.4rem; height:3.4rem; }
+      #demonname{
+        flex:0 0 auto; margin-top:.3rem;
+        font-weight:900; font-size:clamp(1.05rem, 5.4vw, 1.45rem);
+        letter-spacing:.02em; text-align:center; text-transform:uppercase;
+        background:var(--panel); border:3px solid #000; box-shadow:3px 3px 0 #000;
+        padding:.15rem .7rem;
+      }
+      /* ---------- banner + pips ---------- */
+      #banner{
+        flex:0 0 2.9rem; display:flex; align-items:center; justify-content:center;
+        font-weight:900; font-size:1.35rem; letter-spacing:.08em;
+        background:var(--tide); color:#06281f;
+        border-bottom:4px solid #000;
+      }
+      #banner.input{ background:var(--yellow); color:#231a00; }
+      #banner.wrong{ background:var(--red); color:#ffffff; }
+      #banner.win{ background:var(--orange); color:#2a0e00; }
+      #pips{
+        flex:0 0 2.1rem; display:flex; align-items:center; justify-content:center; gap:.45rem;
+        background:var(--panel); border-bottom:4px solid #000;
+      }
+      .pip{
+        width:1.05rem; height:1.05rem; border:3px solid #000; background:transparent;
+      }
+      .pip.on{ background:var(--orange); }
+      /* ---------- direction pad ---------- */
+      #pad{
+        flex:0 0 auto;
+        display:flex; align-items:center; justify-content:center;
+        padding:.55rem 0 .7rem;
+        background:var(--bg);
+      }
+      #padgrid{
+        display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr);
+        gap:.5rem;
+        width:min(76vw, 32dvh, 19rem);
+      }
+      .dirbtn{
+        aspect-ratio:1/1; padding:0; min-height:0;
+        display:flex; align-items:center; justify-content:center;
+        border:4px solid #000; box-shadow:4px 4px 0 #000;
+      }
+      .dirbtn svg{ width:58%; height:58%; }
+      .dirbtn[data-dir="UP"]{ background:var(--yellow); grid-area:1/2; }
+      .dirbtn[data-dir="LEFT"]{ background:var(--sky); grid-area:2/1; }
+      .dirbtn[data-dir="RIGHT"]{ background:var(--pink); grid-area:2/3; }
+      .dirbtn[data-dir="DOWN"]{ background:var(--tide); grid-area:3/2; }
+      .dirbtn:active,.dirbtn.pressed{ transform:translate(3px,3px); box-shadow:1px 1px 0 #000; }
+      .dirbtn.flash{ outline:5px solid #fff; outline-offset:-5px; filter:brightness(1.35); }
+      .dirbtn:disabled{ opacity:.45; }
+      .dirbtn.jiggle{ animation:jig .22s linear; }
+      @keyframes jig{ 0%{transform:rotate(0)} 30%{transform:rotate(-5deg) scale(1.08)} 65%{transform:rotate(5deg)} 100%{transform:rotate(0)} }
+      #padcenter{
+        grid-area:2/2; display:flex; align-items:center; justify-content:center;
+        font-size:1.7rem; font-weight:900;
+      }
+      /* ---------- full screens ---------- */
+      .screen{
+        position:absolute; inset:0; z-index:40;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        gap:1.1rem; padding:1.4rem; text-align:center;
+        background:var(--bg);
+      }
+      [hidden]{ display:none !important; }
+      .card{
+        background:var(--panel); border:4px solid #000; box-shadow:7px 7px 0 #000;
+        padding:1.3rem 1.2rem; max-width:21rem;
+      }
+      .card p{
+        margin:0; font-size:1.3rem; font-weight:800; line-height:1.45;
+      }
+      .bigbtn{
+        font-weight:900; font-size:1.2rem; letter-spacing:.05em;
+        padding:.8rem 2rem; min-height:3.4rem;
+        background:var(--yellow); color:#231a00;
+        border:4px solid #000; box-shadow:5px 5px 0 #000; text-transform:uppercase;
+      }
+      .bigbtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 #000; }
+      .bigbtn.hot{ background:var(--orange); color:#2a0e00; }
+      .bigbtn.cool{ background:var(--sky); color:#06283d; }
+      .loadbox{ font-weight:900; font-size:1.5rem; letter-spacing:.1em; }
+      .loadbar{
+        width:13rem; height:1.4rem; border:3px solid #000; background:var(--panel);
+        box-shadow:4px 4px 0 #000; overflow:hidden;
+      }
+      .loadbar i{ display:block; height:100%; width:40%; background:var(--tide); animation:load 0.9s ease-in-out infinite alternate; }
+      @keyframes load{ from{transform:translateX(-60%)} to{transform:translateX(240%)} }
+      .endtitle{
+        font-size:2.6rem; font-weight:900; letter-spacing:.04em; line-height:1.05;
+        text-transform:uppercase;
+      }
+      .endtitle small{ display:block; font-size:1.05rem; margin-top:.8rem; letter-spacing:.02em; }
+      /* ---------- victory card ---------- */
+      #victory .card{ display:flex; flex-direction:column; gap:.9rem; align-items:stretch; }
+      #victory{ background:rgba(6,24,38,.45); }
+      /* ---------- settings sheet ---------- */
+      #settings{ justify-content:flex-end; padding:0; background:rgba(6,24,38,.5); }
+      #sheet{
+        width:100%; background:var(--panel); border-top:4px solid #000;
+        padding:1.1rem 1.1rem 1.4rem; display:flex; flex-direction:column; gap:.9rem;
+        text-align:left;
+      }
+      #sheet h2{ margin:0; font-size:1.25rem; font-weight:900; letter-spacing:.05em; }
+      #sheet p{ margin:0; font-weight:700; line-height:1.45; }
+      .sheetbtn{
+        font-weight:900; font-size:1.05rem; padding:.7rem 1rem; min-height:3.2rem;
+        border:3px solid #000; box-shadow:4px 4px 0 #000; background:var(--sky); color:#06283d;
+        text-transform:uppercase; text-align:center;
+      }
+      .sheetbtn.danger{ background:var(--red); color:#fff; }
+      .sheetbtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 #000; }
+      /* ---------- tour ---------- */
+      #tour{ position:absolute; inset:0; z-index:60; }
+      #tourhi{
+        position:absolute; border:5px solid var(--yellow);
+        box-shadow:0 0 0 9999px rgba(5,18,30,.74);
+        pointer-events:none;
+      }
+      #tourcard{
+        position:absolute; left:.8rem; right:.8rem;
+        background:var(--panel); border:4px solid #000; box-shadow:6px 6px 0 #000;
+        padding:1rem; display:flex; flex-direction:column; gap:.8rem;
+      }
+      #tourcard p{ margin:0; font-size:1.15rem; font-weight:800; line-height:1.4; }
+      @media (prefers-reduced-motion: reduce){
+        #app.shake,.dirbtn.jiggle,#demonbox.defeat svg{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <!-- top bar -->
+      <header id="topbar">
+        <div id="heatwrap">
+          <div id="heatlabel"><span>HEAT</span><span id="depth">DEMON 1 OF 11</span></div>
+          <div id="heatbar"><div id="heatfill"></div></div>
+        </div>
+        <button class="iconbtn" id="mutebtn" aria-label="Mute or unmute sound"></button>
+        <button class="iconbtn" id="gearbtn" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#10131a" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4L10.5 6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 3h4l.4-3a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+        </button>
+      </header>
+
+      <!-- demon stage -->
+      <section id="stage">
+        <div id="demonbox"></div>
+        <div id="strike"></div>
+        <div id="demonname">BLOOM MASKED</div>
+      </section>
+
+      <div id="banner">WATCH</div>
+      <div id="pips" aria-hidden="true"></div>
+
+      <!-- direction pad -->
+      <div id="pad">
+        <div id="padgrid">
+          <button class="dirbtn" data-dir="UP" aria-label="Up"><svg viewBox="0 0 24 24"><path fill="#10131a" d="M12 3 L22 20 L15 20 L15 13 L9 13 L9 20 L2 20 Z"/></svg></button>
+          <button class="dirbtn" data-dir="LEFT" aria-label="Left"><svg viewBox="0 0 24 24"><path fill="#10131a" d="M3 12 L20 2 L20 9 L13 9 L13 15 L20 15 L20 22 Z" transform="rotate(0)"/></svg></button>
+          <div id="padcenter" aria-hidden="true">✦</div>
+          <button class="dirbtn" data-dir="RIGHT" aria-label="Right"><svg viewBox="0 0 24 24"><path fill="#10131a" d="M21 12 L4 22 L4 15 L11 15 L11 9 L4 9 L4 2 Z"/></svg></button>
+          <button class="dirbtn" data-dir="DOWN" aria-label="Down"><svg viewBox="0 0 24 24"><path fill="#10131a" d="M12 21 L2 4 L9 4 L9 11 L15 11 L15 4 L22 4 Z"/></svg></button>
+        </div>
+      </div>
+
+      <div id="frost"></div>
+      <div id="warmflash"></div>
+      <div id="particles"></div>
+
+      <!-- loading -->
+      <div class="screen" id="loading">
+        <div class="loadbox">DESCENDING…</div>
+        <div class="loadbar"><i></i></div>
+      </div>
+
+      <!-- story cards -->
+      <div class="screen" id="story" hidden>
+        <div class="card"><p id="storytext"></p></div>
+        <button class="bigbtn" id="storynext">NEXT</button>
+      </div>
+
+      <!-- start -->
+      <div class="screen" id="startscreen" hidden>
+        <div class="card"><p>Watch the demon's strikes, then tap the arrows in the same order — beat all 11 to climb out of the cold.</p></div>
+        <button class="bigbtn hot" id="startbtn">START</button>
+      </div>
+
+      <!-- victory -->
+      <div class="screen" id="victory" hidden>
+        <div class="card">
+          <p id="victorytext">DEMON DOWN</p>
+          <button class="bigbtn hot" id="climbbtn">CLIMB</button>
+          <button class="bigbtn cool" id="replaybtn">REPLAY</button>
+        </div>
+      </div>
+
+      <!-- end (win / frozen) -->
+      <div class="screen" id="endscreen" hidden>
+        <div class="endtitle" id="endtitle">FROZEN</div>
+        <button class="bigbtn hot" id="againbtn">TRY AGAIN</button>
+      </div>
+
+      <!-- settings -->
+      <div class="screen" id="settings" hidden>
+        <div id="sheet">
+          <h2>SETTINGS</h2>
+          <p>Watch the demon's strikes, then tap the arrows in the same order — beat all 11 to climb out of the cold.</p>
+          <button class="sheetbtn" id="sheetmute">SOUND: ON</button>
+          <button class="sheetbtn danger" id="abandonbtn">ABANDON RUN</button>
+          <button class="sheetbtn" id="closebtn">CLOSE</button>
+        </div>
+      </div>
+
+      <!-- guided tour -->
+      <div id="tour" hidden>
+        <div id="tourhi"></div>
+        <div id="tourcard">
+          <p id="tourtext"></p>
+          <button class="bigbtn" id="tourbtn">GOT IT</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+    'use strict';
+    /* ================= HEAT TUNING (live-tunable) =================
+       Simulation assumptions: WATCH_STRIKE_S = 0.85 (0.6s flash + 0.25s gap per
+       strike, plus 0.5s lead-in), TAP_S = 0.7 assumed per input tap,
+       TRANSITION_S = 1.5, failed attempt = full re-watch + half the taps + 1.0s sting.
+       Clean run = 110.4s; normal run (1 fail per demon) = 196.5s.
+       DRAIN_BASE = 4.0 heat/sec: normal play freezes at demon 6 (t=85.5s);
+       a clean run wins with 89.6 heat left.
+       DRAIN = 2.8 heat/sec (BASE x 0.7, 30% easier): normal play reaches demon 11
+       and freezes during its final attempt; failing on any 10 of 11 demons still
+       wins; a clean run wins at 100 heat.
+       WIN_HEAT = 50 (LOCKED, do not change for easing): first win on a demon pays
+       +50 heat, capped at 100.
+       REPEAT_HEAT = 25: re-beating an already-beaten demon pays +25, capped at 100. */
+    const DRAIN_BASE = 4.0;
+    const DRAIN = 2.8;
+    const WIN_HEAT = 50;
+    const REPEAT_HEAT = 25;
+    const WATCH_STRIKE_S = 0.85, FLASH_S = 0.6, LEAD_IN_S = 0.5, STING_S = 1.0;
+    const SAVE_KEY = 'efd-save-v1';
+    const DIRS = ['UP','DOWN','LEFT','RIGHT'];
+    const patternLength = n => 3 + Math.floor((n - 1) / 2);
+
+    const PAL = {
+      Ember:'#ff6b35', Moss:'#5da83c', Dusk:'#6c5b9e', Tide:'#1fae9d',
+      Bone:'#efe3c0', Ash:'#8d99ae', Bloom:'#ff70a6', Gilt:'#ffb627',
+      Frost:'#79d2f2', Plum:'#9b5de5'
+    };
+    const INK = '#10131a';
+    const sw = 'stroke="' + INK + '" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+
+    function eye(cx, cy, r){ return '<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+5)+'" fill="#fff" '+sw+'/><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+INK+'"/>'; }
+    function teeth(x, y, w, n){
+      let s = '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="13" fill="#fff" '+sw+'/>';
+      for (let i = 1; i < n; i++){ const tx = x + (w/n)*i; s += '<path d="M'+tx+' '+y+' l0 12" stroke="'+INK+'" stroke-width="3"/>'; }
+      return s;
+    }
+
+    /* ---- 11 demon portraits: distinct inline SVG per demon, from its recipe ---- */
+    const DEMONS = [
+      { name:'Bloom Masked', svg:
+        '<path d="M28 96 L8 150 L30 142 L22 176 L48 132 Z" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        '<path d="M172 96 L192 150 L170 142 L178 176 L152 132 Z" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        '<path d="M84 118 L70 196 M100 120 L100 200 M116 118 L130 196" stroke="'+PAL.Ash+'" stroke-width="7" fill="none" stroke-linecap="round"/>' +
+        '<path d="M86 128 L52 108 M84 148 L48 148 M114 128 L148 108 M116 148 L152 148" stroke="'+PAL.Plum+'" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+        '<rect x="86" y="106" width="28" height="66" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<path d="M62 44 L50 18 L72 32 L84 10 L96 32 L108 10 L120 32 L132 18 L120 44 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<circle cx="100" cy="72" r="34" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        '<path d="M58 44 L76 26 L84 48 L100 22 L116 48 L124 26 L142 44 L134 62 L100 50 L66 62 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<circle cx="76" cy="26" r="5" fill="'+PAL.Gilt+'" '+sw+'/><circle cx="100" cy="20" r="5" fill="'+PAL.Gilt+'" '+sw+'/><circle cx="124" cy="26" r="5" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<path d="M72 62 Q100 50 128 62 L124 84 Q100 94 76 84 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<circle cx="88" cy="72" r="5" fill="'+INK+'"/><circle cx="112" cy="72" r="5" fill="'+INK+'"/>' +
+        '<path d="M88 96 Q100 104 112 96" stroke="'+INK+'" stroke-width="4" fill="none"/>' },
+      { name:'Gilt Toothy', svg:
+        '<path d="M30 84 Q4 110 22 140 Q8 158 34 160 Q22 182 52 176 L58 120 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<path d="M170 84 Q196 110 178 140 Q192 158 166 160 Q178 182 148 176 L142 120 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<path d="M78 176 L70 196 L86 190 L94 202 L104 188 L116 198 L120 180 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<rect x="56" y="104" width="88" height="76" rx="16" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<path d="M56 128 L144 128 M56 154 L144 154" stroke="'+INK+'" stroke-width="4"/>' +
+        '<path d="M58 118 L26 96 M142 118 L166 100" stroke="'+PAL.Gilt+'" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+        '<path d="M26 96 l-8 10 M26 96 l-12 2 M166 100 l10 6 M166 100 l4 -10" stroke="'+INK+'" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M168 108 L168 128" stroke="'+INK+'" stroke-width="4"/><rect x="158" y="128" width="20" height="24" fill="'+PAL.Frost+'" '+sw+'/><circle cx="168" cy="140" r="5" fill="'+PAL.Gilt+'"/>' +
+        '<path d="M84 26 L76 8 L92 20 L100 4 L108 20 L124 8 L116 26 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<circle cx="100" cy="66" r="36" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<rect x="70" y="6" width="60" height="10" fill="'+PAL.Frost+'" '+sw+'/><rect x="80" y="-14" width="40" height="22" fill="'+PAL.Frost+'" '+sw+'/>' +
+        eye(84,56,4) + eye(116,56,4) + teeth(76,78,48,4) },
+      { name:'Tide Three-eyed', svg:
+        '<path d="M64 84 L34 58 L40 96 L58 108 Z" fill="'+PAL.Plum+'" opacity=".75" '+sw+'/>' +
+        '<path d="M136 84 L166 58 L160 96 L142 108 Z" fill="'+PAL.Plum+'" opacity=".75" '+sw+'/>' +
+        '<rect x="88" y="182" width="10" height="18" fill="'+PAL.Moss+'" '+sw+'/><rect x="104" y="182" width="10" height="18" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<rect x="86" y="106" width="28" height="78" fill="'+PAL.Plum+'" '+sw+'/>' +
+        '<path d="M86 122 Q52 118 46 142 Q42 158 56 156 M86 148 Q58 152 60 168 Q62 180 74 174" stroke="'+PAL.Plum+'" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+        '<path d="M114 122 Q148 118 154 142 Q158 158 144 156 M114 148 Q142 152 140 168 Q138 180 126 174" stroke="'+PAL.Plum+'" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+        '<path d="M78 104 L122 104 L118 116 L82 116 Z" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        '<path d="M122 104 L140 122 L132 104" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        '<circle cx="100" cy="66" r="35" fill="'+PAL.Tide+'" '+sw+'/>' +
+        '<path d="M56 40 Q100 22 144 40 L138 54 Q100 40 62 54 Z" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        eye(84,58,4) + eye(116,58,4) + eye(100,78,5) +
+        '<path d="M88 92 Q100 98 112 92" stroke="'+INK+'" stroke-width="4" fill="none"/>' },
+      { name:'Moss Cyclops', svg:
+        '<path d="M36 92 L16 138 L38 132 L30 160 L56 124 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M164 92 L184 138 L162 132 L170 160 L144 124 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M84 178 L78 202 M112 178 L118 202" stroke="'+PAL.Moss+'" stroke-width="8" stroke-linecap="round"/>' +
+        '<rect x="64" y="104" width="72" height="76" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M64 126 L136 126 M64 152 L136 152" stroke="'+INK+'" stroke-width="3" stroke-dasharray="6 5"/>' +
+        '<path d="M84 112 l10 12 M112 140 l10 12" stroke="'+INK+'" stroke-width="4"/>' +
+        '<path d="M66 116 L34 136 M134 116 L166 136" stroke="'+PAL.Moss+'" stroke-width="13" fill="none" stroke-linecap="round"/>' +
+        '<path d="M70 118 L136 142" stroke="'+PAL.Plum+'" stroke-width="7"/>' +
+        '<ellipse cx="100" cy="14" rx="17" ry="6" fill="none" stroke="'+PAL.Ember+'" stroke-width="5"/>' +
+        '<path d="M64 42 L54 20 L76 34 L100 14 L124 34 L146 20 L136 42 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<circle cx="100" cy="70" r="34" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<circle cx="100" cy="68" r="15" fill="#fff" '+sw+'/><circle cx="100" cy="68" r="7" fill="'+INK+'"/>' +
+        '<path d="M84 94 L116 94" stroke="'+INK+'" stroke-width="4"/>' },
+      { name:'Bone Pumpkin', svg:
+        '<path d="M48 96 L28 74 L34 108 L52 118 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M152 96 L172 74 L166 108 L148 118 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M84 168 Q76 190 88 198 Q96 188 100 200 Q106 186 114 196 Q122 184 112 168 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<rect x="88" y="108" width="24" height="62" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M88 122 L58 104 M88 146 L56 146 M112 122 L142 104 M112 146 L144 146" stroke="'+PAL.Bone+'" stroke-width="7" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="58" cy="104" r="6" fill="'+PAL.Bone+'" '+sw+'/><circle cx="142" cy="104" r="6" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M62 34 L48 12 L74 24 Z" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<path d="M138 34 L152 12 L126 24 Z" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<ellipse cx="100" cy="70" rx="42" ry="38" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M78 36 Q70 70 78 104 M100 32 L100 108 M122 36 Q130 70 122 104" stroke="'+INK+'" stroke-width="3" fill="none" opacity=".45"/>' +
+        '<path d="M96 34 L100 22 L106 34 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M100 2 L86 30 L114 30 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<circle cx="100" cy="16" r="3.5" fill="'+INK+'"/>' +
+        '<path d="M76 58 L90 70 L64 70 Z" fill="'+INK+'"/><path d="M124 58 L136 70 L110 70 Z" fill="'+INK+'"/>' +
+        '<path d="M70 88 L82 80 L92 90 L102 80 L112 90 L122 80 L130 88 L124 98 L76 98 Z" fill="'+INK+'"/>' +
+        '<circle cx="100" cy="140" r="9" fill="none" stroke="'+PAL.Frost+'" stroke-width="4"/>' },
+      { name:'Plum Three-eyed', svg:
+        '<path d="M34 66 Q6 92 26 122 Q10 140 40 140 L56 106 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M166 66 Q194 92 174 122 Q190 140 160 140 L144 106 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M70 168 L50 188 L62 192 L48 202 M86 172 L80 200 M114 172 L120 200 M130 168 L150 188 L138 192 L152 202" stroke="'+PAL.Plum+'" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M72 106 L128 106 L122 172 L78 172 Z" fill="'+PAL.Plum+'" '+sw+'/>' +
+        '<path d="M76 122 Q100 132 124 122 M78 140 Q100 150 122 140 M80 156 Q100 164 120 156" stroke="'+PAL.Bone+'" stroke-width="5" fill="none"/>' +
+        '<path d="M74 112 L48 84 M126 112 L152 84" stroke="'+PAL.Plum+'" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="100" cy="140" r="6" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M70 42 L58 24 L82 34 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M130 42 L142 24 L118 34 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<circle cx="100" cy="68" r="34" fill="'+PAL.Plum+'" '+sw+'/>' +
+        '<path d="M80 36 L120 36 L116 20 L84 20 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M116 22 L126 32" stroke="'+PAL.Gilt+'" stroke-width="4"/><circle cx="128" cy="35" r="4" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        eye(84,60,4) + eye(116,60,4) + eye(100,80,5) +
+        '<path d="M90 94 Q100 99 110 94" stroke="'+INK+'" stroke-width="4" fill="none"/>' },
+      { name:'Ash Skull', svg:
+        '<path d="M56 88 L30 66 L36 100 L58 112 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M144 88 L170 66 L164 100 L142 112 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M76 176 L64 200 L82 192 L92 204 L102 190 L112 202 L120 188 L128 198 L118 174 Z" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<path d="M84 182 L78 198 L90 190 L98 200 L106 188 L116 196 L110 180 Z" fill="'+PAL.Dusk+'" '+sw+'/>' +
+        '<rect x="87" y="106" width="26" height="72" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<path d="M87 124 L56 108 L44 138 M113 124 L144 108 L156 138" stroke="'+PAL.Ember+'" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+        '<path d="M44 138 L30 118 L52 126 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M156 138 L170 118 L148 126 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M64 44 L52 18 L76 32 L100 12 L124 32 L148 18 L136 44 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M64 108 L44 128 M136 108 L156 128" stroke="'+PAL.Bone+'" stroke-width="5"/>' +
+        '<path d="M66 66 L66 96 Q66 108 78 108 L122 108 Q134 108 134 96 L134 66 Q134 34 100 34 Q66 34 66 66 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<rect x="82" y="100" width="36" height="22" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M88 106 l0 14 M100 106 l0 16 M112 106 l0 14" stroke="'+INK+'" stroke-width="4"/>' +
+        '<ellipse cx="84" cy="70" rx="10" ry="12" fill="'+INK+'"/><ellipse cx="116" cy="70" rx="10" ry="12" fill="'+INK+'"/>' +
+        '<path d="M100 82 L94 94 L106 94 Z" fill="'+INK+'"/>' +
+        '<path d="M56 36 Q100 20 144 36 L138 48 Q100 34 62 48 Z" fill="'+PAL.Moss+'" '+sw+'/>' },
+      { name:'Bone Cyclops', svg:
+        '<path d="M52 92 L28 72 L34 104 L56 114 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M148 92 L172 72 L166 104 L144 114 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M84 168 Q70 186 58 196 M100 172 L100 200 M116 168 Q130 186 142 196" stroke="'+PAL.Moss+'" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M56 178 Q52 128 74 112 Q100 98 126 112 Q148 128 144 178 Q130 190 118 178 Q106 192 96 180 Q84 192 72 180 Q62 190 56 178 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<rect x="66" y="146" width="68" height="13" fill="'+PAL.Tide+'" '+sw+'/>' +
+        '<circle cx="100" cy="152" r="8" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<circle cx="97" cy="151" r="1.8" fill="'+INK+'"/><circle cx="103" cy="151" r="1.8" fill="'+INK+'"/>' +
+        '<circle cx="42" cy="128" r="11" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<path d="M34 122 l-6 -4 M36 118 l-3 -7 M42 117 l1 -8" stroke="'+INK+'" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="158" cy="128" r="11" fill="'+PAL.Ember+'" '+sw+'/>' +
+        '<path d="M166 122 l6 -4 M164 118 l3 -7 M158 117 l-1 -8" stroke="'+INK+'" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="100" cy="76" r="36" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M58 52 Q100 22 142 52 Q142 66 100 62 Q58 66 58 52 Z" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<circle cx="84" cy="38" r="4" fill="'+PAL.Bone+'"/><circle cx="104" cy="32" r="5" fill="'+PAL.Bone+'"/><circle cx="120" cy="40" r="3.5" fill="'+PAL.Bone+'"/>' +
+        '<rect x="94" y="52" width="12" height="14" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<circle cx="100" cy="80" r="14" fill="#fff" '+sw+'/><circle cx="100" cy="80" r="6.5" fill="'+INK+'"/>' +
+        '<path d="M86 102 Q100 108 114 102" stroke="'+INK+'" stroke-width="4" fill="none"/>' },
+      { name:'Frost Bat-eared', svg:
+        '<path d="M44 84 L14 58 L22 96 L8 104 L38 116 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M156 84 L186 58 L178 96 L192 104 L162 116 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M52 92 L22 74 L34 104 L20 116 L48 118 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M148 92 L178 74 L166 104 L180 116 L152 118 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<rect x="72" y="182" width="16" height="16" fill="'+PAL.Ash+'" '+sw+'/><rect x="112" y="182" width="16" height="16" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<circle cx="100" cy="142" r="44" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<circle cx="60" cy="112" r="13" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<circle cx="140" cy="112" r="13" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M58 118 L38 134 M142 118 L162 134" stroke="'+PAL.Frost+'" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+        '<path d="M38 134 l-7 8 M38 134 l-11 1 M162 134 l7 8 M162 134 l11 1" stroke="'+INK+'" stroke-width="3.5" stroke-linecap="round"/>' +
+        '<path d="M64 44 L48 6 L84 30 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M136 44 L152 6 L116 30 Z" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M66 40 L57 20 L78 32 Z" fill="'+PAL.Bloom+'"/>' +
+        '<path d="M134 40 L143 20 L122 32 Z" fill="'+PAL.Bloom+'"/>' +
+        '<circle cx="100" cy="66" r="33" fill="'+PAL.Frost+'" '+sw+'/>' +
+        '<path d="M100 34 Q100 20 110 14" stroke="'+PAL.Moss+'" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+        '<ellipse cx="94" cy="16" rx="9" ry="5" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<ellipse cx="112" cy="10" rx="8" ry="5" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M96 62 L104 62 L100 74 Z" fill="'+PAL.Bloom+'" '+sw+'/>' +
+        eye(82,58,4) + eye(118,58,4) +
+        '<path d="M86 84 Q100 92 114 84" stroke="'+INK+'" stroke-width="4" fill="none"/>' +
+        '<path d="M92 88 L95 95 L99 88 M101 88 L105 95 L108 88" fill="#fff" stroke="'+INK+'" stroke-width="2.5"/>' },
+      { name:'Ash Beaked', svg:
+        '<path d="M52 90 L26 70 L34 102 L56 112 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M148 90 L174 70 L166 102 L144 112 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M62 196 L74 108 L126 108 L138 196 Q100 184 62 196 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<rect x="70" y="152" width="60" height="12" fill="'+PAL.Tide+'" '+sw+'/>' +
+        '<circle cx="100" cy="158" r="7.5" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<circle cx="97.5" cy="157" r="1.7" fill="'+INK+'"/><circle cx="102.5" cy="157" r="1.7" fill="'+INK+'"/>' +
+        '<path d="M70 122 L44 140 L36 118 M130 122 L156 140 L164 118" stroke="'+PAL.Ash+'" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+        '<path d="M36 118 L22 100 L46 108 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M164 118 L178 100 L154 108 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M72 40 Q56 22 44 24 M74 34 Q66 12 52 8 M128 40 Q144 22 156 24 M126 34 Q134 12 148 8" stroke="'+PAL.Ash+'" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="100" cy="66" r="33" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M58 38 Q100 22 142 38 L136 50 Q100 36 64 50 Z" fill="'+PAL.Dusk+'" '+sw+'/>' +
+        eye(84,58,4) + eye(114,58,4) +
+        '<path d="M92 74 L128 82 L94 92 Q88 82 92 74 Z" fill="'+PAL.Bone+'" '+sw+'/>' },
+      { name:'Moss Beaked', svg:
+        '<path d="M56 84 Q30 76 34 100 Q22 108 44 116 L60 104 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M144 84 Q170 76 166 100 Q178 108 156 116 L140 104 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M86 172 L82 196 M84 196 l-7 6 M84 196 l1 7 M84 196 l8 5 M114 172 L118 196 M116 196 l-8 5 M116 196 l-1 7 M116 196 l7 6" stroke="'+PAL.Ash+'" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+        '<path d="M58 176 Q54 126 76 110 Q100 96 124 110 Q146 126 142 176 Q128 188 116 176 Q104 190 94 178 Q82 190 70 178 Q60 188 58 176 Z" fill="'+PAL.Ash+'" '+sw+'/>' +
+        '<path d="M74 118 L46 136 L38 114 M126 118 L154 136 L162 114" stroke="'+PAL.Ash+'" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+        '<path d="M38 114 L24 96 L48 104 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M162 114 L176 96 L152 104 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M68 40 Q52 34 54 18 Q68 22 72 34 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M132 40 Q148 34 146 18 Q132 22 128 34 Z" fill="'+PAL.Bone+'" '+sw+'/>' +
+        '<path d="M72 116 L56 130 M128 116 L144 130" stroke="'+PAL.Moss+'" stroke-width="5"/>' +
+        '<circle cx="100" cy="70" r="34" fill="'+PAL.Moss+'" '+sw+'/>' +
+        '<path d="M60 48 Q100 24 140 48 Q140 60 100 56 Q60 60 60 48 Z" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        '<circle cx="84" cy="38" r="4" fill="'+PAL.Bone+'"/><circle cx="103" cy="34" r="5" fill="'+PAL.Bone+'"/><circle cx="120" cy="40" r="3.5" fill="'+PAL.Bone+'"/>' +
+        '<rect x="94" y="50" width="12" height="12" fill="'+PAL.Gilt+'" '+sw+'/>' +
+        eye(84,66,4) + eye(116,66,4) +
+        '<path d="M92 80 L126 88 L94 98 Q88 88 92 80 Z" fill="'+PAL.Gilt+'" '+sw+'/>' }
+    ];
+    function demonSVG(i){
+      return '<svg viewBox="-6 -22 212 232" role="img" aria-label="'+DEMONS[i].name+'">' + DEMONS[i].svg + '</svg>';
+    }
+
+    /* ================= STATE ================= */
+    const $ = id => document.getElementById(id);
+    const els = {
+      app:$('app'), frost:$('frost'), warm:$('warmflash'), particles:$('particles'),
+      heatfill:$('heatfill'), depth:$('depth'), demonbox:$('demonbox'),
+      demonname:$('demonname'), banner:$('banner'), pips:$('pips'), strike:$('strike'),
+      loading:$('loading'), story:$('story'), storytext:$('storytext'),
+      startscreen:$('startscreen'), victory:$('victory'), victorytext:$('victorytext'),
+      endscreen:$('endscreen'), endtitle:$('endtitle'), settings:$('settings'),
+      tour:$('tour'), tourhi:$('tourhi'), tourcard:$('tourcard'), tourtext:$('tourtext'),
+      mutebtn:$('mutebtn'), sheetmute:$('sheetmute'), abandon:$('abandonbtn'),
+      climbbtn:$('climbbtn')
+    };
+    const dirBtns = {};
+    document.querySelectorAll('.dirbtn').forEach(b => { dirBtns[b.dataset.dir] = b; });
+
+    const ARROW = {
+      UP:'<svg viewBox="0 0 24 24"><path fill="#10131a" d="M12 3 L22 20 L15 20 L15 13 L9 13 L9 20 L2 20 Z"/></svg>',
+      DOWN:'<svg viewBox="0 0 24 24"><path fill="#10131a" d="M12 21 L2 4 L9 4 L9 11 L15 11 L15 4 L22 4 Z"/></svg>',
+      LEFT:'<svg viewBox="0 0 24 24"><path fill="#10131a" d="M3 12 L20 2 L20 9 L13 9 L13 15 L20 15 L20 22 Z"/></svg>',
+      RIGHT:'<svg viewBox="0 0 24 24"><path fill="#10131a" d="M21 12 L4 22 L4 15 L11 15 L11 9 L4 9 L4 2 Z"/></svg>'
+    };
+    const SPK_ON  = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#10131a" d="M3 9v6h4l6 5V4L7 9H3z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#10131a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+    const SPK_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#10131a" d="M3 9v6h4l6 5V4L7 9H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="#10131a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+    const S = {
+      heat: 100, demon: 1, beaten: [], phase: 'loading',
+      pattern: [], idx: 0, started: false,
+      muted: false, tourSeen: {},
+      timers: [], lastTick: 0, saveAcc: 0, tourStep: null
+    };
+
+    /* ================= SAVE ================= */
+    function save(){
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          heat: S.heat, demon: S.demon, beaten: S.beaten,
+          muted: S.muted, tourSeen: S.tourSeen, started: S.started
+        }));
+      } catch(e){}
+    }
+    function loadSave(){
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const d = JSON.parse(raw);
+        if (!d || !d.started || typeof d.demon !== 'number') return false;
+        S.heat = Math.min(100, Math.max(1, +d.heat || 100));
+        S.demon = Math.min(11, Math.max(1, d.demon));
+        S.beaten = Array.isArray(d.beaten) ? d.beaten.filter(n => n >= 1 && n <= 11) : [];
+        S.muted = !!d.muted;
+        S.tourSeen = d.tourSeen || {};
+        S.started = true;
+        return true;
+      } catch(e){ return false; }
+    }
+    function clearSave(){ try { localStorage.removeItem(SAVE_KEY); } catch(e){} }
+
+    /* ================= AUDIO ================= */
+    let AC = null;
+    function ac(){
+      if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+      if (AC && AC.state === 'suspended') AC.resume();
+      return AC;
+    }
+    function tone(freq, dur, type, vol, delay, slideTo){
+      if (S.muted) return;
+      const c = ac(); if (!c) return;
+      const t0 = c.currentTime + (delay || 0);
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'square'; o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(vol || 0.12, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+    const DIR_TONE = { UP:660, DOWN:330, LEFT:440, RIGHT:550 };
+    function sndStrike(d){ tone(DIR_TONE[d], 0.16, 'square', 0.11); }
+    function sndTap(d){ tone(DIR_TONE[d], 0.1, 'square', 0.13); }
+    function sndWrong(){ tone(160, 0.28, 'sawtooth', 0.16, 0, 70); }
+    function sndWin(){ [523,659,784,1047].forEach((f,i) => tone(f, 0.22, 'square', 0.12, i*0.09)); }
+    function sndFreeze(){ tone(220, 1.4, 'sine', 0.18, 0, 38); tone(110, 1.4, 'triangle', 0.14, 0.1, 30); }
+
+    /* ================= TIMERS ================= */
+    function later(fn, ms){ const id = setTimeout(fn, ms); S.timers.push(id); return id; }
+    function clearTimers(){ S.timers.forEach(clearTimeout); S.timers = []; }
+
+    /* ================= RENDER ================= */
+    function renderDemon(){
+      els.demonbox.classList.remove('defeat');
+      els.demonbox.innerHTML = demonSVG(S.demon - 1);
+      els.demonname.textContent = DEMONS[S.demon - 1].name.toUpperCase();
+      els.depth.textContent = 'DEMON ' + S.demon + ' OF 11';
+    }
+    function renderPips(){
+      const len = patternLength(S.demon);
+      let html = '';
+      for (let i = 0; i < len; i++) html += '<span class="pip' + (i < S.idx ? ' on' : '') + '"></span>';
+      els.pips.innerHTML = html;
+    }
+    function renderHeat(){
+      els.heatfill.style.width = Math.max(0, S.heat) + '%';
+      els.frost.style.opacity = Math.pow((100 - S.heat) / 100, 1.3).toFixed(3);
+    }
+    function setBanner(text, cls){
+      els.banner.textContent = text;
+      els.banner.className = cls || '';
+      els.banner.id = 'banner';
+    }
+    function setPadEnabled(on){
+      Object.values(dirBtns).forEach(b => { b.disabled = !on; });
+    }
+    function updateMuteUI(){
+      els.mutebtn.innerHTML = S.muted ? SPK_OFF : SPK_ON;
+      els.sheetmute.textContent = S.muted ? 'SOUND: OFF' : 'SOUND: ON';
+    }
+
+    /* ================= JUICE ================= */
+    function shake(){
+      els.app.classList.remove('shake'); void els.app.offsetWidth;
+      els.app.classList.add('shake');
+    }
+    function warmFlash(){
+      els.warm.animate(
+        [{opacity:0},{opacity:1, offset:0.25},{opacity:0}],
+        {duration:650, easing:'ease-out'});
+    }
+    function burst(){
+      const colors = ['#ff6b35','#ffb627','#ffd93d','#ff70a6','#fff3b0'];
+      const box = els.demonbox.getBoundingClientRect();
+      const app = els.app.getBoundingClientRect();
+      const cx = box.left - app.left + box.width/2, cy = box.top - app.top + box.height/2;
+      for (let i = 0; i < 26; i++){
+        const p = document.createElement('div');
+        p.className = 'pt';
+        p.style.background = colors[i % colors.length];
+        p.style.left = cx + 'px'; p.style.top = cy + 'px';
+        els.particles.appendChild(p);
+        const ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 130;
+        p.animate([
+          { transform:'translate(-50%,-50%) rotate(0deg)', opacity:1 },
+          { transform:'translate(' + (Math.cos(ang)*dist - 5) + 'px,' + (Math.sin(ang)*dist + 55) + 'px) rotate(' + (Math.random()*260-130) + 'deg)', opacity:0 }
+        ], { duration: 620 + Math.random()*380, easing:'cubic-bezier(.17,.67,.35,1)' }
+        ).onfinish = () => p.remove();
+      }
+    }
+    function lunge(dir){
+      const svg = els.demonbox.querySelector('svg');
+      if (!svg) return;
+      const m = { UP:[0,-16], DOWN:[0,16], LEFT:[-16,0], RIGHT:[16,0] }[dir];
+      svg.animate([
+        { transform:'translate(0,0)' },
+        { transform:'translate(' + m[0] + 'px,' + m[1] + 'px) scale(1.07)', offset:0.35 },
+        { transform:'translate(0,0)' }
+      ], { duration: FLASH_S * 1000, easing:'ease-out' });
+    }
+
+    /* ================= TOUR ================= */
+    const TOUR = {
+      watch: { target: () => els.demonbox, text: 'Watch the demon strike. Remember the order.' },
+      pad:   { target: () => $('padgrid'), text: 'Your turn. Tap the arrows in the same order.' },
+      heat:  { target: () => $('heatwrap'), text: 'Wins give heat. The cold never stops.' }
+    };
+    function showTour(key, done){
+      const step = TOUR[key];
+      S.tourStep = { key, done };
+      S.tourSeen[key] = true; save();
+      els.tour.hidden = false;
+      els.tourtext.textContent = step.text;
+      requestAnimationFrame(() => {
+        const app = els.app.getBoundingClientRect();
+        const r = step.target().getBoundingClientRect();
+        const hi = els.tourhi;
+        hi.style.left = (r.left - app.left - 5) + 'px';
+        hi.style.top = (r.top - app.top - 5) + 'px';
+        hi.style.width = (r.width + 10) + 'px';
+        hi.style.height = (r.height + 10) + 'px';
+        const targetMid = r.top - app.top + r.height / 2;
+        if (targetMid > app.height / 2) { els.tourcard.style.top = '0.8rem'; els.tourcard.style.bottom = 'auto'; }
+        else { els.tourcard.style.bottom = '0.8rem'; els.tourcard.style.top = 'auto'; }
+      });
+    }
+    $('tourbtn').addEventListener('click', () => {
+      ac();
+      els.tour.hidden = true;
+      const st = S.tourStep; S.tourStep = null;
+      if (st && st.done) st.done();
+    });
+
+    /* ================= GAME FLOW ================= */
+    function newPattern(){
+      const len = patternLength(S.demon), out = [];
+      for (let i = 0; i < len; i++) out.push(DIRS[Math.floor(Math.random() * 4)]);
+      return out;
+    }
+    function startDemon(){
+      clearTimers();
+      setPadEnabled(false);
+      S.phase = 'watch';
+      S.idx = 0;
+      S.pattern = newPattern();
+      renderDemon(); renderPips(); renderHeat();
+      els.victory.hidden = true;
+      save();
+      if (!S.tourSeen.watch) { showTour('watch', runWatch); return; }
+      runWatch();
+    }
+    function runWatch(){
+      S.phase = 'watch';
+      S.idx = 0; renderPips();
+      setBanner('WATCH', '');
+      setPadEnabled(false);
+      const stepMs = WATCH_STRIKE_S * 1000;
+      S.pattern.forEach((d, i) => {
+        later(() => flashStrike(d), LEAD_IN_S * 1000 + i * stepMs);
+      });
+      later(beginInput, LEAD_IN_S * 1000 + S.pattern.length * stepMs + 250);
+    }
+    function flashStrike(d){
+      if (S.phase !== 'watch') return;
+      els.strike.innerHTML = ARROW[d];
+      els.strike.style.display = 'flex';
+      lunge(d);
+      const b = dirBtns[d];
+      b.classList.add('flash');
+      sndStrike(d);
+      later(() => { els.strike.style.display = 'none'; b.classList.remove('flash'); }, FLASH_S * 1000);
+    }
+    function beginInput(){
+      if (S.phase !== 'watch') return;
+      S.phase = 'input';
+      S.idx = 0; renderPips();
+      setBanner('YOUR TURN', 'input');
+      if (!S.tourSeen.pad) {
+        showTour('pad', () => setPadEnabled(true));
+        return;
+      }
+      setPadEnabled(true);
+    }
+    function onTap(dir){
+      if (S.phase !== 'input' || !els.tour.hidden) return;
+      const b = dirBtns[dir];
+      b.classList.remove('jiggle'); void b.offsetWidth; b.classList.add('jiggle');
+      if (dir === S.pattern[S.idx]){
+        S.idx++; renderPips(); sndTap(dir);
+        if (S.idx >= S.pattern.length) winDemon();
+      } else {
+        wrongTap();
+      }
+    }
+    function wrongTap(){
+      S.phase = 'sting';
+      setPadEnabled(false);
+      setBanner('WRONG', 'wrong');
+      shake(); sndWrong();
+      later(startDemon, STING_S * 1000);
+    }
+    function winDemon(){
+      S.phase = 'winpause';
+      setPadEnabled(false);
+      const first = !S.beaten.includes(S.demon);
+      const gain = first ? WIN_HEAT : REPEAT_HEAT;
+      if (first) S.beaten.push(S.demon);
+      S.heat = Math.min(100, S.heat + gain);
+      renderHeat(); save();
+      setBanner('+' + gain + ' HEAT', 'win');
+      els.demonbox.classList.add('defeat');
+      warmFlash(); burst(); sndWin();
+      later(() => {
+        if (S.phase !== 'winpause') return;
+        if (!S.tourSeen.heat) { showTour('heat', showVictory); return; }
+        showVictory();
+      }, 1350);
+    }
+    function showVictory(){
+      if (S.phase !== 'winpause') return;
+      S.phase = 'victory';
+      els.victorytext.textContent = DEMONS[S.demon - 1].name.toUpperCase() + ' DOWN';
+      els.climbbtn.textContent = S.demon === 11 ? 'ESCAPE' : 'CLIMB';
+      els.victory.hidden = false;
+    }
+    function escape(){
+      S.phase = 'won';
+      S.started = false;
+      clearTimers(); clearSave();
+      els.victory.hidden = true;
+      setPadEnabled(false);
+      els.endtitle.innerHTML = 'YOU ESCAPED<small>Heat left: ' + Math.max(0, Math.round(S.heat)) + '</small>';
+      $('againbtn').textContent = 'PLAY AGAIN';
+      els.endscreen.hidden = false;
+      warmFlash(); burst(); sndWin();
+    }
+    function freeze(){
+      if (S.phase === 'frozen' || S.phase === 'won') return;
+      S.phase = 'frozen';
+      S.heat = 0; renderHeat();
+      clearTimers(); clearSave();
+      els.strike.style.display = 'none';
+      els.victory.hidden = true;
+      els.settings.hidden = true;
+      if (!els.tour.hidden) { els.tour.hidden = true; S.tourStep = null; }
+      setPadEnabled(false);
+      els.endtitle.innerHTML = 'FROZEN<small>Eleven demons keep the cold.</small>';
+      $('againbtn').textContent = 'TRY AGAIN';
+      els.endscreen.hidden = false;
+      sndFreeze();
+    }
+    function freshRun(){
+      clearTimers(); clearSave();
+      S.heat = 100; S.demon = 1; S.beaten = [];
+      S.idx = 0; S.pattern = [];
+      S.started = true;
+      els.endscreen.hidden = true;
+      els.victory.hidden = true;
+      renderHeat();
+      startDemon();
+    }
+
+    /* ================= HEAT LOOP ================= */
+    function tick(now){
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.25, (now - (S.lastTick || now)) / 1000);
+      S.lastTick = now;
+      if (!S.started || S.tourStep) return;
+      if (['won','frozen','loading','story'].includes(S.phase)) return;
+      S.heat -= DRAIN * dt;
+      renderHeat();
+      S.saveAcc += dt;
+      if (S.saveAcc > 1) { S.saveAcc = 0; save(); }
+      if (S.heat <= 0) freeze();
+    }
+    requestAnimationFrame(tick);
+
+    /* ================= INPUT ================= */
+    Object.values(dirBtns).forEach(b => {
+      b.addEventListener('click', () => { ac(); onTap(b.dataset.dir); });
+    });
+    document.addEventListener('keydown', e => {
+      const map = { ArrowUp:'UP', ArrowDown:'DOWN', ArrowLeft:'LEFT', ArrowRight:'RIGHT' };
+      if (map[e.key] && S.phase === 'input' && els.tour.hidden && els.settings.hidden){
+        e.preventDefault(); ac(); onTap(map[e.key]);
+      }
+    });
+
+    /* ================= SCREENS / BUTTONS ================= */
+    const STORY = [
+      'You woke at the bottom of hell. It is not burning. It is freezing.',
+      'Eleven demons stand between you and the surface. Beat them, and their warmth is yours.'
+    ];
+    let storyIdx = 0;
+    $('storynext').addEventListener('click', () => {
+      ac();
+      storyIdx++;
+      if (storyIdx < STORY.length) { els.storytext.textContent = STORY[storyIdx]; }
+      else { els.story.hidden = true; els.startscreen.hidden = false; }
+    });
+    $('startbtn').addEventListener('click', () => {
+      ac();
+      els.startscreen.hidden = true;
+      S.started = true;
+      save();
+      startDemon();
+    });
+    els.climbbtn.addEventListener('click', () => {
+      ac();
+      els.victory.hidden = true;
+      if (S.demon === 11) { escape(); return; }
+      S.demon++;
+      startDemon();
+    });
+    $('replaybtn').addEventListener('click', () => { ac(); startDemon(); });
+    $('againbtn').addEventListener('click', () => { ac(); freshRun(); });
+
+    /* top bar + settings */
+    function toggleMute(){ S.muted = !S.muted; updateMuteUI(); save(); if (!S.muted) ac(); }
+    els.mutebtn.addEventListener('click', toggleMute);
+    els.sheetmute.addEventListener('click', toggleMute);
+    $('gearbtn').addEventListener('click', () => {
+      els.abandon.textContent = 'ABANDON RUN';
+      els.settings.hidden = false;
+    });
+    $('closebtn').addEventListener('click', () => { els.settings.hidden = true; });
+    els.abandon.addEventListener('click', () => {
+      if (els.abandon.textContent !== 'TAP AGAIN TO CONFIRM'){
+        els.abandon.textContent = 'TAP AGAIN TO CONFIRM';
+        return;
+      }
+      els.settings.hidden = true;
+      S.tourSeen = {};
+      freshRun();
+    });
+
+    /* ================= VERIFIER HOOK (read-only) ================= */
+    window.__EFD = {
+      state: () => ({
+        heat: Math.round(S.heat * 10) / 10,
+        demon: S.demon,
+        beaten: S.beaten.slice(),
+        phase: S.phase,
+        patternLength: patternLength(S.demon)
+      }),
+      pattern: () => S.pattern.slice()
+    };
+
+    /* ================= BOOT ================= */
+    (function boot(){
+      const resumed = loadSave();
+      updateMuteUI();
+      renderDemon(); renderPips(); renderHeat();
+      setPadEnabled(false);
+      setBanner('WATCH', '');
+      later(() => {
+        els.loading.hidden = true;
+        if (resumed){
+          S.phase = 'watch';
+          startDemon();
+        } else {
+          S.phase = 'story';
+          storyIdx = 0;
+          els.storytext.textContent = STORY[0];
+          els.story.hidden = false;
+        }
+      }, 900);
+    })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>The Witch's Scales</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, system-ui, sans-serif;
+    background: #241536;
+    color: #16101f;
+  }
+  button { font-family: inherit; cursor: pointer; min-height: 2.25rem; }
+
+  #app {
+    height: 100dvh; max-height: 100dvh; overflow: hidden;
+    display: flex; flex-direction: column;
+    max-width: 480px; margin: 0 auto;
+    background: #241536;
+    padding: 6px 8px 8px;
+    gap: 6px;
+    position: relative;
+  }
+  #app.shake { animation: shake .45s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    15% { transform: translateX(-9px) rotate(-.6deg); }
+    35% { transform: translateX(8px) rotate(.6deg); }
+    55% { transform: translateX(-6px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .panel {
+    background: #fdf3d8; border: 3px solid #000; border-radius: 6px;
+    box-shadow: 4px 4px 0 #000;
+    overflow: hidden; flex: none;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    display: flex; align-items: center; gap: 5px;
+    background: #b8f1cc; padding: 5px 6px;
+  }
+  #hud .ttl { font-weight: 900; font-size: 13px; letter-spacing: .3px; white-space: nowrap; }
+  .hud-group { display: flex; align-items: center; gap: 3px; }
+  .hud-lab { font-size: 9px; font-weight: 900; text-transform: uppercase; }
+  .coin {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #ffd23f; border: 2.5px solid #000;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #16101f;
+  }
+  .coin.lost { background: #8d8496; color: #3d3547; }
+  .pip {
+    width: 13px; height: 13px; border: 2.5px solid #000; border-radius: 3px;
+    background: #fff;
+  }
+  .pip.filled { background: #ff5d8f; }
+  .pip.gone { background: #8d8496; }
+  #muteBtn {
+    margin-left: auto; width: 38px; height: 38px; min-height: 38px; flex: none;
+    background: #ffd23f; border: 3px solid #000; border-radius: 6px;
+    box-shadow: 3px 3px 0 #000; display: flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  #muteBtn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #000; }
+  #muteBtn svg { width: 22px; height: 22px; display: block; }
+  #muteBtn .waves { display: block; }
+  #muteBtn.muted .waves { display: none; }
+  #muteBtn .xmark { display: none; }
+  #muteBtn.muted .xmark { display: block; }
+
+  /* ---------- Laws strip ---------- */
+  #lawsStrip {
+    display: flex; align-items: center; gap: 5px;
+    background: #241536; border: none; box-shadow: none; padding: 0 2px;
+    min-height: 24px; overflow: hidden; flex-wrap: nowrap;
+    visibility: hidden;
+  }
+  #lawsStrip.show { visibility: visible; }
+  #lawsStrip .laws-lab { color: #ffd23f; font-size: 10px; font-weight: 900; text-transform: uppercase; white-space: nowrap; }
+  .law-chip {
+    background: #cdb4ff; border: 2.5px solid #000; border-radius: 4px;
+    font-size: 11px; font-weight: 900; padding: 2px 6px; white-space: nowrap;
+    box-shadow: 2px 2px 0 #000; color: #16101f;
+  }
+
+  /* ---------- Order card ---------- */
+  #orderCard {
+    background: #ffd9ec; padding: 6px 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  #custFace { flex: none; width: 46px; height: 46px; }
+  #custFace svg { width: 100%; height: 100%; display: block; }
+  #orderMid { flex: 1; min-width: 0; }
+  #custName { font-weight: 900; font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  #custLine { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  #targetBox {
+    flex: none; text-align: center; background: #fff; border: 3px solid #000;
+    border-radius: 6px; padding: 2px 10px; box-shadow: 3px 3px 0 #000;
+  }
+  #targetBox .t-lab { font-size: 9px; font-weight: 900; text-transform: uppercase; }
+  #targetNum { font-size: 26px; font-weight: 900; line-height: 1; }
+
+  /* ---------- Scale ---------- */
+  #scalePanel { background: #d8ecff; padding: 6px 10px 8px; }
+  #scaleTop { display: flex; align-items: baseline; justify-content: space-between; }
+  #scaleLab { font-weight: 900; font-size: 13px; text-transform: uppercase; }
+  #totalBox { font-size: 14px; font-weight: 900; }
+  #totalNum { font-size: 24px; }
+  #bandLab { font-size: 11px; font-weight: 900; background:#ffd23f; border:2px solid #000; border-radius:4px; padding: 1px 6px; }
+  #barWrap {
+    position: relative; height: 30px; margin-top: 5px;
+    background: #fff; border: 3px solid #000; border-radius: 5px; overflow: hidden;
+  }
+  #goldBand { position: absolute; top: 0; bottom: 0; background: #ffd23f; opacity: .85; }
+  #totalFill {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 0%;
+    background: #7bc950; border-right: 3px solid #000;
+    transition: width .25s ease;
+  }
+  #totalFill.over { background: #ff5d5d; }
+  #targetMark {
+    position: absolute; top: -2px; bottom: -2px; width: 4px; background: #000;
+  }
+  #targetMark::after {
+    content: ""; position: absolute; top: 0; left: -4px;
+    border: 6px solid transparent; border-top: 7px solid #000;
+  }
+  #panRow {
+    display: flex; gap: 5px; margin-top: 6px; min-height: 34px; align-items: center;
+    flex-wrap: nowrap; overflow: hidden;
+  }
+  #panLab { font-size: 11px; font-weight: 900; text-transform: uppercase; flex: none; }
+  .pan-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #fff; border: 2.5px solid #000; border-radius: 5px;
+    padding: 2px 6px 2px 3px; font-weight: 900; font-size: 13px;
+    box-shadow: 2px 2px 0 #000; min-height: 32px;
+    animation: panIn .3s cubic-bezier(.2,2.2,.4,1);
+  }
+  .pan-chip svg { width: 24px; height: 24px; display: block; }
+  .pan-chip:active { transform: scale(.93); }
+  @keyframes panIn { from { transform: translateY(-16px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  #panEmpty { font-size: 12px; font-weight: 700; color: #3d3550; }
+
+  /* ---------- Pantry ---------- */
+  #pantryPanel {
+    background: #ffe9c9; padding: 6px 8px 8px;
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  }
+  #pantryLab { font-weight: 900; font-size: 13px; text-transform: uppercase; margin-bottom: 5px; }
+  #pantryGrid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+    flex: 1; min-height: 0;
+  }
+  .token {
+    position: relative; border: 3px solid #000; border-radius: 8px;
+    box-shadow: 3px 3px 0 #000; background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 4px 2px 3px; min-height: 44px; overflow: hidden;
+    transition: transform .08s ease;
+  }
+  .token:active { transform: scale(.95); }
+  .token.jiggle { animation: jiggle .35s ease; }
+  @keyframes jiggle {
+    0%,100% { transform: rotate(0); }
+    25% { transform: rotate(-4deg) scale(1.06); }
+    60% { transform: rotate(4deg) scale(1.06); }
+  }
+  .token .art { width: 52px; height: 52px; flex: none; }
+  .token .art svg { width: 100%; height: 100%; display: block; }
+  .token .tname { font-size: 11px; font-weight: 900; text-align: center; line-height: 1.05; margin-top: 1px; }
+  .token .wchip {
+    position: absolute; top: 4px; right: 4px;
+    min-width: 26px; height: 26px; padding: 0 4px;
+    background: #ffd23f; border: 2.5px solid #000; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px;
+  }
+  .token .wchip.unknown { background: #cdb4ff; }
+  .token .keynum {
+    position: absolute; top: 4px; left: 5px; font-size: 10px; font-weight: 900;
+    background: #16101f; color: #fff; border-radius: 3px; padding: 0 4px; line-height: 1.5;
+  }
+  .token.on-scale { background: #b8f1cc; outline: 3px dashed #16101f; outline-offset: -7px; }
+  .token.sparkle .wchip { animation: sparklePop .5s ease; }
+  @keyframes sparklePop {
+    0% { transform: scale(.4) rotate(-30deg); }
+    60% { transform: scale(1.5) rotate(12deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  .token.locked-slot { visibility: hidden; }
+
+  /* ---------- Bottom bar ---------- */
+  #bottomBar {
+    display: flex; align-items: stretch; gap: 8px; flex: none;
+  }
+  #candleBox {
+    background: #fdf3d8; border: 3px solid #000; border-radius: 6px; box-shadow: 4px 4px 0 #000;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    width: 58px; padding: 4px 0 5px; overflow: hidden; flex: none;
+  }
+  #candleStage { position: relative; width: 22px; height: 46px; display: flex; align-items: flex-end; justify-content: center; }
+  #flame {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 12px; height: 16px; background: #ff9f1c;
+    border: 2px solid #000; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+    animation: flick .28s infinite alternate ease-in-out; z-index: 2;
+  }
+  @keyframes flick { from { transform: translateX(-50%) scale(1) rotate(-3deg); } to { transform: translateX(-54%) scale(1.12) rotate(3deg); } }
+  #wax {
+    width: 18px; background: #ff5d8f; border: 2.5px solid #000; border-bottom: none;
+    border-radius: 3px 3px 0 0; height: 30px; transition: height .3s linear;
+  }
+  #candleLab { font-size: 9px; font-weight: 900; text-transform: uppercase; margin-top: 2px; }
+  #serveBtn {
+    flex: 1; background: #ffd23f; border: 3px solid #000; border-radius: 8px;
+    box-shadow: 5px 5px 0 #000; font-size: 26px; font-weight: 900; letter-spacing: 2px;
+    color: #16101f; min-height: 58px;
+  }
+  #serveBtn:active:not(:disabled) { transform: translate(3px,3px); box-shadow: 2px 2px 0 #000; }
+  #serveBtn:disabled { background: #b9b0c4; color: #4a4258; box-shadow: 5px 5px 0 #574f66; cursor: not-allowed; }
+  #serveBtn.in-band { background: #7bc950; animation: pulseBand .7s infinite alternate ease-in-out; }
+  @keyframes pulseBand { from { filter: brightness(1); } to { filter: brightness(1.13); } }
+
+  /* ---------- Particles ---------- */
+  #particles { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  .particle {
+    position: absolute; border: 2px solid #000; pointer-events: none;
+    animation: fly var(--dur) ease-out forwards;
+  }
+  @keyframes fly {
+    to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+  }
+
+  /* ---------- Overlay (single modal at a time) ---------- */
+  #overlay {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; padding: 18px;
+    background: rgba(22, 12, 38, .72);
+  }
+  #overlay.show { display: flex; }
+  .sheet {
+    background: #fdf3d8; border: 4px solid #000; border-radius: 10px;
+    box-shadow: 7px 7px 0 #000; padding: 22px 20px; max-width: 340px; width: 100%;
+    text-align: center; animation: sheetIn .3s cubic-bezier(.2,2,.4,1);
+  }
+  @keyframes sheetIn { from { transform: scale(.8) translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet h1 { font-size: 26px; font-weight: 900; margin: 0 0 6px; line-height: 1.1; }
+  .sheet h2 { font-size: 22px; font-weight: 900; margin: 0 0 8px; line-height: 1.15; }
+  .sheet p { font-size: 16px; font-weight: 700; line-height: 1.4; margin: 0 0 16px; }
+  .sheet .big-emoji-art { width: 84px; height: 84px; margin: 0 auto 10px; }
+  .sheet .big-emoji-art svg { width: 100%; height: 100%; }
+  .sheet-btn {
+    background: #ffd23f; border: 3px solid #000; border-radius: 8px;
+    box-shadow: 4px 4px 0 #000; font-size: 19px; font-weight: 900;
+    padding: 10px 26px; min-height: 48px; letter-spacing: 1px; color: #16101f;
+  }
+  .sheet-btn:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #000; }
+  .sheet.law { background: #cdb4ff; }
+  .sheet.end-win { background: #b8f1cc; }
+  .sheet.end-lose { background: #ffb3b3; }
+  .sheet .stamp {
+    display: inline-block; border: 3px solid #000; border-radius: 5px; background: #ff5d8f;
+    color: #16101f; font-weight: 900; font-size: 12px; padding: 2px 10px;
+    transform: rotate(-3deg); margin-bottom: 10px; letter-spacing: 1px;
+  }
+
+  /* ---------- Tour ---------- */
+  #tourLayer { position: fixed; inset: 0; z-index: 55; display: none; }
+  #tourLayer.show { display: block; }
+  #tourSpot {
+    position: absolute; border: 4px solid #ffd23f; border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(22,12,38,.72);
+    pointer-events: none; transition: all .25s ease;
+  }
+  #tourBox {
+    position: absolute; left: 12px; right: 12px; bottom: 14px;
+    background: #fdf3d8; border: 3px solid #000; border-radius: 8px;
+    box-shadow: 5px 5px 0 #000; padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  #tourText { flex: 1; font-size: 15px; font-weight: 800; line-height: 1.3; }
+  #tourNext {
+    flex: none; background: #ffd23f; border: 3px solid #000; border-radius: 7px;
+    box-shadow: 3px 3px 0 #000; font-weight: 900; font-size: 16px; padding: 8px 18px; min-height: 44px;
+  }
+  #tourBox.top { bottom: auto; top: 14px; }
+
+  @media (max-height: 620px) {
+    .token .art { width: 40px; height: 40px; }
+    #custFace { width: 38px; height: 38px; }
+    #targetNum { font-size: 22px; }
+    #candleStage { height: 38px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #flame, #serveBtn.in-band { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HUD -->
+  <div id="hud" class="panel">
+    <span class="ttl">SCALES</span>
+    <div class="hud-group" aria-label="Coins">
+      <span class="hud-lab">Coins</span>
+      <span class="coin" data-coin="0">¢</span><span class="coin" data-coin="1">¢</span><span class="coin" data-coin="2">¢</span>
+    </div>
+    <div class="hud-group" aria-label="Customers served">
+      <span class="hud-lab">Served</span>
+      <span class="pip" data-pip="0"></span><span class="pip" data-pip="1"></span><span class="pip" data-pip="2"></span><span class="pip" data-pip="3"></span><span class="pip" data-pip="4"></span><span class="pip" data-pip="5"></span>
+    </div>
+    <button id="muteBtn" aria-label="Toggle sound" title="Sound (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="#16101f"/><path class="waves" d="M15 9c1.2 1 1.2 5 0 6M17.5 6.5c2.4 2.4 2.4 8.6 0 11" stroke="#16101f" stroke-width="2.2" fill="none" stroke-linecap="round"/><path class="xmark" d="M15 9l6 6M21 9l-6 6" stroke="#16101f" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- Laws strip -->
+  <div id="lawsStrip"><span class="laws-lab">Laws:</span><span id="lawChips" style="display:flex;gap:5px;overflow:hidden;"></span></div>
+
+  <!-- Order -->
+  <div id="orderCard" class="panel">
+    <div id="custFace"></div>
+    <div id="orderMid">
+      <div id="custName">Customer 1 of 6</div>
+      <div id="custLine">Wants one exact order.</div>
+    </div>
+    <div id="targetBox">
+      <div class="t-lab">Target weight</div>
+      <div id="targetNum">?</div>
+    </div>
+  </div>
+
+  <!-- Scale -->
+  <div id="scalePanel" class="panel">
+    <div id="scaleTop">
+      <span id="scaleLab">The Scale</span>
+      <span id="bandLab">Gold: –</span>
+      <span id="totalBox">Total <span id="totalNum">0</span></span>
+    </div>
+    <div id="barWrap">
+      <div id="goldBand"></div>
+      <div id="totalFill"></div>
+      <div id="targetMark"></div>
+    </div>
+    <div id="panRow">
+      <span id="panLab">On pan:</span>
+      <span id="panEmpty">Pan is empty.</span>
+      <span id="panChips" style="display:flex;gap:5px;overflow:hidden;"></span>
+    </div>
+  </div>
+
+  <!-- Pantry -->
+  <div id="pantryPanel" class="panel">
+    <div id="pantryLab">Pantry — tap to weigh</div>
+    <div id="pantryGrid"></div>
+  </div>
+
+  <!-- Bottom -->
+  <div id="bottomBar">
+    <div id="candleBox">
+      <div id="candleStage">
+        <div id="flame"></div>
+        <div id="wax"></div>
+      </div>
+      <div id="candleLab">Patience</div>
+    </div>
+    <button id="serveBtn" disabled>SERVE</button>
+  </div>
+</div>
+
+<div id="particles"></div>
+
+<!-- Single overlay -->
+<div id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<!-- Tour layer -->
+<div id="tourLayer">
+  <div id="tourSpot"></div>
+  <div id="tourBox">
+    <div id="tourText"></div>
+    <button id="tourNext">NEXT</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= Ingredient art (inline SVG) ================= */
+var ART = {
+  apple: '<svg viewBox="0 0 64 64"><path d="M32 16c-2-6 2-11 9-12 1 7-3 12-9 12z" fill="#7bc950" stroke="#000" stroke-width="3"/><path d="M32 18c0-4 1-7 4-9" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32 22c-5-5-16-4-19 4-3 9 4 24 10 27 3 2 6-1 9-1s6 3 9 1c6-3 13-18 10-27-3-8-14-9-19-4z" fill="#cdb4ff" stroke="#000" stroke-width="3"/><circle cx="24" cy="34" r="3.4" fill="#fff"/><circle cx="38" cy="30" r="2.2" fill="#fff"/><path d="M26 46l3 2M36 48l3-2" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  mushroom: '<svg viewBox="0 0 64 64"><path d="M8 32C8 18 20 8 32 8s24 10 24 24c0 3-2 5-5 5H13c-3 0-5-2-5-5z" fill="#5b4a8a" stroke="#000" stroke-width="3"/><circle cx="22" cy="22" r="4" fill="#fdf3d8"/><circle cx="40" cy="17" r="3" fill="#fdf3d8"/><circle cx="34" cy="28" r="2.6" fill="#fdf3d8"/><path d="M24 37h16l3 16c0 3-2 4-5 4H26c-3 0-5-1-5-4z" fill="#fdf3d8" stroke="#000" stroke-width="3"/><circle cx="29" cy="46" r="1.8" fill="#000"/><circle cx="36" cy="49" r="1.8" fill="#000"/></svg>',
+  beetle: '<svg viewBox="0 0 64 64"><path d="M14 22L6 14M14 34H4M16 46l-8 7M50 22l8-8M50 34h10M48 46l8 7" stroke="#000" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="34" rx="17" ry="19" fill="#e8a33d" stroke="#000" stroke-width="3"/><path d="M32 16v36" stroke="#000" stroke-width="3"/><circle cx="32" cy="13" r="7" fill="#b97a1e" stroke="#000" stroke-width="3"/><circle cx="29.5" cy="12" r="1.6" fill="#000"/><circle cx="34.5" cy="12" r="1.6" fill="#000"/><path d="M25 8C22 3 17 2 14 3M39 8c3-5 8-6 11-5" stroke="#000" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="24" cy="30" r="2.4" fill="#000"/><circle cx="40" cy="30" r="2.4" fill="#000"/><circle cx="25" cy="42" r="2.4" fill="#000"/><circle cx="39" cy="42" r="2.4" fill="#000"/></svg>',
+  fog: '<svg viewBox="0 0 64 64"><rect x="26" y="4" width="12" height="7" rx="2" fill="#8d8496" stroke="#000" stroke-width="3"/><path d="M24 11h16v6H24z" fill="#ffd23f" stroke="#000" stroke-width="3"/><path d="M22 17h20c3 8 5 13 5 21a15 15 0 1 1-30 0c0-8 2-13 5-21z" fill="#a8d8ff" stroke="#000" stroke-width="3"/><path d="M24 36c3-3 6 2 9 0s6 2 8-1M23 44c3-3 6 2 9 0s6 2 9-1" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>',
+  thimble: '<svg viewBox="0 0 64 64"><path d="M18 56l4-34c1-7 5-10 10-10s9 3 10 10l4 34z" fill="#c0c6d4" stroke="#000" stroke-width="3"/><ellipse cx="32" cy="56" rx="14" ry="4" fill="#8d8496" stroke="#000" stroke-width="3"/><circle cx="26" cy="26" r="2.2" fill="#5d5470"/><circle cx="33" cy="24" r="2.2" fill="#5d5470"/><circle cx="39" cy="27" r="2.2" fill="#5d5470"/><circle cx="25" cy="35" r="2.2" fill="#5d5470"/><circle cx="32" cy="33" r="2.2" fill="#5d5470"/><circle cx="39" cy="36" r="2.2" fill="#5d5470"/><circle cx="28" cy="44" r="2.2" fill="#5d5470"/><circle cx="36" cy="44" r="2.2" fill="#5d5470"/><path d="M27 14l2-5h6l2 5" fill="#ffd23f" stroke="#000" stroke-width="2.6"/></svg>',
+  acorn: '<svg viewBox="0 0 64 64"><path d="M32 12c0-4 3-7 7-8" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M12 24c0-6 9-10 20-10s20 4 20 10c0 4-4 6-8 6H20c-4 0-8-2-8-6z" fill="#7a4a21" stroke="#000" stroke-width="3"/><path d="M18 30h28c0 12-6 22-14 26C24 52 18 42 18 30z" fill="#e8a33d" stroke="#000" stroke-width="3"/><path d="M26 40c0 4 2 8 4 10" stroke="#b97a1e" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="21" r="1.8" fill="#fdf3d8"/><circle cx="33" cy="19" r="1.8" fill="#fdf3d8"/><circle cx="42" cy="21" r="1.8" fill="#fdf3d8"/></svg>'
+};
+
+var ING_DEFS = [
+  { id:'apple',    name:'Moon Apple',    bg:'#e6dcff' },
+  { id:'mushroom', name:'Grave Mushroom',bg:'#ffe1ef' },
+  { id:'beetle',   name:'Brass Beetle',  bg:'#fff3bf' },
+  { id:'fog',      name:'Bottled Fog',   bg:'#d8ecff' },
+  { id:'thimble',  name:"Witch Thimble", bg:'#e2e6ef' },
+  { id:'acorn',    name:'Hex Acorn',     bg:'#ffe9c9' }
+];
+
+var CUST = [
+  { name:'Widow Bramble', line:'Something for my stew.', face:'#ffd9ec' },
+  { name:'Captain Moth',  line:'Provisions for the night.', face:'#d8ecff' },
+  { name:'Sister Agnes',  line:'For the chapel kitchen.', face:'#fff3bf' },
+  { name:'Old Ferryman',  line:'Payment for safe crossing.', face:'#b8f1cc' },
+  { name:'Baron Cinder',  line:'A feast, precisely weighed.', face:'#ffd9c9' },
+  { name:'The Pale Child',line:'Mother sent me. Exactly.', face:'#e6dcff' }
+];
+function faceSVG(color, i){
+  var eyeY = 26, hat = '';
+  if(i%3===0) hat = '<path d="M14 20L32 2l18 18c-6 3-12 4-18 4s-12-1-18-4z" fill="#5b4a8a" stroke="#000" stroke-width="3"/>';
+  else if(i%3===1) hat = '<rect x="14" y="8" width="36" height="9" rx="3" fill="#16101f"/>';
+  else hat = '<path d="M16 18c4-8 28-8 32 0-10 4-22 4-32 0z" fill="#ff5d8f" stroke="#000" stroke-width="3"/>';
+  return '<svg viewBox="0 0 64 64">'+hat+'<circle cx="32" cy="36" r="21" fill="'+color+'" stroke="#000" stroke-width="3"/><circle cx="25" cy="'+eyeY+10+'" r="2.6" fill="#000"/><circle cx="39" cy="'+eyeY+10+'" r="2.6" fill="#000"/><path d="M26 46c4 3 8 3 12 0" stroke="#000" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+}
+
+/* ================= Audio ================= */
+var audioCtx = null, muted = false;
+function beep(freq, dur, type, vol){
+  if(muted) return;
+  try {
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur||0.12));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (dur||0.12));
+  } catch(e){}
+}
+function sndWeigh(){ beep(880,.1,'square',.05); setTimeout(function(){beep(1320,.12,'square',.05);},70); }
+function sndAdd(){ beep(520,.09,'triangle',.08); }
+function sndRemove(){ beep(340,.08,'triangle',.06); }
+function sndGood(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.14,'square',.06);}, i*80); }); }
+function sndBad(){ beep(160,.3,'sawtooth',.08); setTimeout(function(){beep(110,.35,'sawtooth',.08);},120); }
+function sndLaw(){ [392,523,659].forEach(function(f,i){ setTimeout(function(){beep(f,.15,'triangle',.07);}, i*90); }); }
+
+/* ================= State ================= */
+var S = null;
+function freshState(){
+  return {
+    phase: 'story',           // story | howto | tour | play | law | end
+    storyStep: 0,
+    tourStep: 0,
+    weights: {}, known: {}, available: 5,
+    onScale: [],               // ingredient ids
+    customer: 0,               // 0..5
+    target: 0,
+    coins: 3,
+    results: [],               // 'served' | 'gone' per customer
+    exactOnly: false,
+    fastCandles: false,
+    candleLeft: 1, candleDur: 30000, candleOn: false,
+    lawsShown: []
+  };
+}
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+function randomWeights(){
+  var pool = shuffle([2,3,4,5,6,7,8,9].slice());
+  var w = {};
+  for(var i=0;i<ING_DEFS.length;i++) w[ING_DEFS[i].id] = pool[i];
+  return w;
+}
+function pickTarget(){
+  var ids = ING_DEFS.slice(0, S.available).map(function(d){return d.id;});
+  var size = Math.random() < 0.5 ? 2 : 3;
+  var sub = shuffle(ids.slice()).slice(0, size);
+  var sum = 0; sub.forEach(function(id){ sum += S.weights[id]; });
+  return sum;
+}
+function totalOnScale(){
+  var t = 0; S.onScale.forEach(function(id){ t += S.weights[id]; }); return t;
+}
+function tolerance(){ return S.exactOnly ? 0 : 1; }
+function inBand(t){ return Math.abs(t - S.target) <= tolerance(); }
+
+/* ================= DOM refs ================= */
+function $(id){ return document.getElementById(id); }
+var appEl=$('app'), overlayEl=$('overlay'), sheetEl=$('sheet');
+
+/* ================= Particles / juice ================= */
+function burst(x, y, colors, n, shapes){
+  var box = $('particles');
+  for(var i=0;i<(n||14);i++){
+    var p = document.createElement('div');
+    p.className = 'particle';
+    var size = 6 + Math.random()*8;
+    p.style.width = size+'px'; p.style.height = size+'px';
+    p.style.left = x+'px'; p.style.top = y+'px';
+    p.style.background = colors[i % colors.length];
+    p.style.borderRadius = (shapes && shapes[i%shapes.length]==='round') ? '50%' : '2px';
+    var ang = Math.random()*Math.PI*2, dist = 50 + Math.random()*110;
+    p.style.setProperty('--dx', Math.cos(ang)*dist+'px');
+    p.style.setProperty('--dy', (Math.sin(ang)*dist - 40)+'px');
+    p.style.setProperty('--rot', (Math.random()*360-180)+'deg');
+    p.style.setProperty('--dur', (0.55+Math.random()*0.5)+'s');
+    box.appendChild(p);
+    (function(el){ setTimeout(function(){ el.remove(); }, 1200); })(p);
+  }
+}
+function coinBurst(){
+  var r = $('serveBtn').getBoundingClientRect();
+  burst(r.left + r.width/2, r.top, ['#ffd23f','#ffdf6b','#e8a33d'], 18, ['round']);
+}
+function sparkleAt(el){
+  var r = el.getBoundingClientRect();
+  burst(r.left + r.width/2, r.top + r.height/2, ['#cdb4ff','#ffd23f','#fff'], 10);
+}
+function shake(){ appEl.classList.remove('shake'); void appEl.offsetWidth; appEl.classList.add('shake'); }
+
+/* ================= Rendering ================= */
+function buildPantry(){
+  var grid = $('pantryGrid'); grid.innerHTML = '';
+  ING_DEFS.slice(0, S.available).forEach(function(def, idx){
+    var b = document.createElement('button');
+    b.className = 'token'; b.id = 'tok-'+def.id; b.style.background = def.bg;
+    b.setAttribute('aria-label', def.name);
+    b.innerHTML = '<span class="keynum">'+(idx+1)+'</span>' +
+      '<span class="art">'+ART[def.id]+'</span>' +
+      '<span class="tname">'+def.name+'</span>' +
+      '<span class="wchip unknown" id="chip-'+def.id+'">?</span>';
+    b.addEventListener('click', function(){ onTokenTap(def.id); });
+    grid.appendChild(b);
+  });
+}
+function renderPantry(){
+  ING_DEFS.forEach(function(def, idx){
+    var tok = $('tok-'+def.id); if(!tok) return;
+    tok.classList.toggle('on-scale', S.onScale.indexOf(def.id) >= 0);
+    var chip = $('chip-'+def.id);
+    if(S.known[def.id]){ chip.textContent = S.weights[def.id]; chip.classList.remove('unknown'); }
+    else { chip.textContent = '?'; chip.classList.add('unknown'); }
+  });
+}
+function renderHUD(){
+  document.querySelectorAll('[data-coin]').forEach(function(el, i){
+    el.classList.toggle('lost', i >= S.coins);
+  });
+  document.querySelectorAll('[data-pip]').forEach(function(el, i){
+    el.classList.toggle('filled', S.results[i] === 'served');
+    el.classList.toggle('gone', S.results[i] === 'gone');
+  });
+  var chips = $('lawChips'); chips.innerHTML = '';
+  S.lawsShown.forEach(function(law){
+    var c = document.createElement('span'); c.className='law-chip'; c.textContent = law.chip;
+    chips.appendChild(c);
+  });
+  $('lawsStrip').classList.toggle('show', S.lawsShown.length > 0);
+}
+function barMax(){ return Math.max(30, S.target + 8, totalOnScale() + 4); }
+function renderScale(){
+  var t = totalOnScale(), max = barMax(), tol = tolerance();
+  $('totalNum').textContent = t;
+  $('targetNum').textContent = S.target;
+  var lo = Math.max(0, S.target - tol), hi = S.target + tol;
+  var band = $('goldBand');
+  band.style.left = (lo/max*100)+'%';
+  band.style.width = ((hi-lo)/max*100)+'%';
+  $('bandLab').textContent = tol === 0 ? 'Gold: exact '+S.target : 'Gold: '+lo+'–'+hi;
+  var fill = $('totalFill');
+  fill.style.width = Math.min(100, t/max*100)+'%';
+  fill.classList.toggle('over', t > hi);
+  $('targetMark').style.left = 'calc('+(S.target/max*100)+'% - 2px)';
+  var serve = $('serveBtn');
+  serve.disabled = S.onScale.length === 0 || S.phase !== 'play';
+  serve.classList.toggle('in-band', S.onScale.length > 0 && inBand(t) && S.phase === 'play');
+  // pan chips
+  var pan = $('panChips'); pan.innerHTML = '';
+  $('panEmpty').style.display = S.onScale.length ? 'none' : 'inline';
+  S.onScale.forEach(function(id){
+    var def = null;
+    ING_DEFS.forEach(function(d){ if(d.id===id) def=d; });
+    var c = document.createElement('button');
+    c.className = 'pan-chip';
+    c.innerHTML = ART[id] + '<span>'+S.weights[id]+'</span>';
+    c.setAttribute('aria-label', 'Remove '+def.name);
+    c.addEventListener('click', function(){ removeFromScale(id); });
+    pan.appendChild(c);
+  });
+  renderPantry();
+}
+function renderCustomer(){
+  var c = CUST[S.customer];
+  $('custName').textContent = c.name+' · '+(S.customer+1)+'/6';
+  $('custLine').textContent = c.line;
+  $('custFace').innerHTML = faceSVG(c.face, S.customer);
+}
+function renderCandle(){
+  var frac = Math.max(0, S.candleLeft);
+  $('wax').style.height = (6 + frac*26)+'px';
+  var f = $('flame');
+  f.style.bottom = (4 + frac*26)+'px';
+  f.style.opacity = frac <= 0 ? '0' : '1';
+}
+function renderAll(){ renderHUD(); renderCustomer(); renderScale(); renderCandle(); }
+
+/* ================= Overlay sheets ================= */
+function showSheet(html, cls){
+  sheetEl.className = 'sheet' + (cls ? ' '+cls : '');
+  sheetEl.innerHTML = html;
+  overlayEl.classList.add('show');
+}
+function hideSheet(){ overlayEl.classList.remove('show'); sheetEl.innerHTML=''; }
+
+var STORY = [
+  "The witch's market is closing for good tonight, and you are the last stall-keeper left.",
+  "Six customers are coming with orders to fill. Weigh true, serve true — the market remembers every coin."
+];
+function showStory(){
+  S.phase = 'story';
+  var last = S.storyStep >= STORY.length - 1;
+  showSheet(
+    '<div class="big-emoji-art">'+ART.fog+'</div>' +
+    '<h1>THE WITCH\'S SCALES</h1>' +
+    '<p>'+STORY[S.storyStep]+'</p>' +
+    '<button class="sheet-btn" id="storyBtn">'+(last ? 'START' : 'NEXT')+'</button>'
+  );
+  $('storyBtn').addEventListener('click', function(){
+    beep(660,.08,'square',.05);
+    if(!last){ S.storyStep++; showStory(); }
+    else { hideSheet(); showHowTo(); }
+  });
+}
+function showHowTo(){
+  S.phase = 'howto';
+  showSheet(
+    '<div class="stamp">HOW TO PLAY</div>' +
+    '<p>Tap an ingredient to weigh it, tap it again to add it to the scale, and tap SERVE when the scale sits in the gold band.</p>' +
+    '<button class="sheet-btn" id="howBtn">BEGIN</button>'
+  );
+  $('howBtn').addEventListener('click', function(){
+    beep(660,.08,'square',.05);
+    hideSheet(); startTour();
+  });
+}
+
+/* ================= Tour ================= */
+var TOUR = [
+  { target: function(){ return $('tok-'+ING_DEFS[0].id); }, text: 'Tap once to weigh it. Its weight shows for the whole run.', boxTop:false },
+  { target: function(){ return $('scalePanel'); }, text: 'The scale shows your total against the order.', boxTop:false },
+  { target: function(){ return $('bottomBar'); }, text: 'Serve inside the gold band before the candle burns down.', boxTop:true }
+];
+function startTour(){
+  S.phase = 'tour'; S.tourStep = 0;
+  $('tourLayer').classList.add('show');
+  showTourStep();
+}
+function showTourStep(){
+  var step = TOUR[S.tourStep];
+  var el = step.target();
+  var r = el.getBoundingClientRect();
+  var spot = $('tourSpot');
+  spot.style.left = (r.left-5)+'px'; spot.style.top = (r.top-5)+'px';
+  spot.style.width = (r.width+10)+'px'; spot.style.height = (r.height+10)+'px';
+  $('tourText').textContent = step.text;
+  $('tourBox').classList.toggle('top', !!step.boxTop);
+  $('tourNext').textContent = S.tourStep >= TOUR.length-1 ? 'PLAY' : 'NEXT';
+}
+$('tourNext').addEventListener('click', function(){
+  beep(660,.08,'square',.05);
+  S.tourStep++;
+  if(S.tourStep >= TOUR.length){
+    $('tourLayer').classList.remove('show');
+    beginCustomer();
+  } else showTourStep();
+});
+
+/* ================= Game flow ================= */
+function startRun(){
+  S = freshState();
+  S.weights = randomWeights();
+  S.known = {}; ING_DEFS.forEach(function(d){ S.known[d.id] = false; });
+  S.target = pickTarget();
+  buildPantry();
+  renderAll();
+  showStory();
+}
+function beginCustomer(){
+  S.phase = 'play';
+  S.onScale = [];
+  S.target = pickTarget();
+  S.candleDur = S.fastCandles ? 20000 : 30000;
+  S.candleLeft = 1; S.candleOn = true;
+  renderAll();
+}
+function resolveCustomer(served){
+  S.candleOn = false;
+  S.results[S.customer] = served ? 'served' : 'gone';
+  if(!served) S.coins = Math.max(0, S.coins - 1);
+  renderHUD();
+  setTimeout(function(){ afterCustomer(); }, served ? 650 : 500);
+}
+function afterCustomer(){
+  var done = S.customer + 1; // customers completed
+  if(S.coins <= 0){ endRun(false); return; }
+  if(done >= 6){ endRun(true); return; }
+  var law = null;
+  if(done === 2) law = {
+    title: 'A NEW ARRIVAL', chip: 'Sixth Ingredient',
+    line: 'A sixth ingredient joins the pantry.',
+    apply: function(){ S.available = 6; }
+  };
+  else if(done === 3) law = {
+    title: 'WEIGHTS DRIFT', chip: 'Weights Drift',
+    line: 'One weight has changed. Re-weigh it.',
+    apply: function(){
+      var ids = ING_DEFS.slice(0, S.available).map(function(d){return d.id;});
+      var id = ids[Math.floor(Math.random()*ids.length)];
+      var delta = Math.random() < 0.5 ? -1 : 1;
+      var nw = S.weights[id] + delta;
+      if(nw < 1 || nw > 10) nw = S.weights[id] - delta;
+      S.weights[id] = nw; S.known[id] = false;
+    }
+  };
+  else if(done === 4) law = {
+    title: 'TRUE WEIGH ONLY', chip: 'Exact Match Only',
+    line: 'The gold band is now exact.',
+    apply: function(){ S.exactOnly = true; }
+  };
+  else if(done === 5) law = {
+    title: 'SHORT CANDLES', chip: 'Faster Candles',
+    line: 'Candles now burn faster.',
+    apply: function(){ S.fastCandles = true; }
+  };
+  S.customer++;
+  if(law){
+    S.phase = 'law';
+    law.apply();
+    buildPantry();
+    S.lawsShown.unshift(law);
+    sndLaw();
+    showSheet(
+      '<div class="stamp">NEW LAW</div>' +
+      '<h2>'+law.title+'</h2>' +
+      '<p>'+law.line+'</p>' +
+      '<button class="sheet-btn" id="lawBtn">CONTINUE</button>', 'law'
+    );
+    renderAll();
+    $('lawBtn').addEventListener('click', function(){
+      beep(660,.08,'square',.05);
+      hideSheet(); beginCustomer();
+    });
+  } else {
+    beginCustomer();
+  }
+}
+function endRun(won){
+  S.phase = 'end'; S.candleOn = false;
+  if(won){
+    sndGood();
+    showSheet(
+      '<div class="big-emoji-art">'+ART.apple+'</div>' +
+      '<h1>THE MARKET REMEMBERS YOU</h1>' +
+      '<p>The last night is over. '+S.results.filter(function(r){return r==='served';}).length+' of 6 orders weighed true.</p>' +
+      '<button class="sheet-btn" id="retryBtn">RETRY</button>', 'end-win'
+    );
+  } else {
+    sndBad();
+    showSheet(
+      '<div class="big-emoji-art">'+ART.mushroom+'</div>' +
+      '<h1>THE STALL GOES DARK</h1>' +
+      '<p>All three coins are spent.</p>' +
+      '<button class="sheet-btn" id="retryBtn">RETRY</button>', 'end-lose'
+    );
+  }
+  $('retryBtn').addEventListener('click', function(){ hideSheet(); startRun(); });
+}
+
+/* ================= Actions ================= */
+function onTokenTap(id){
+  if(S.phase !== 'play') return;
+  var idx = ING_DEFS.findIndex(function(d){ return d.id===id; });
+  if(idx >= S.available) return;
+  var tok = $('tok-'+id);
+  if(tok){ tok.classList.remove('jiggle'); void tok.offsetWidth; tok.classList.add('jiggle'); }
+  if(!S.known[id]){
+    S.known[id] = true;
+    sndWeigh();
+    if(tok){ tok.classList.remove('sparkle'); void tok.offsetWidth; tok.classList.add('sparkle'); sparkleAt(tok); }
+    renderScale();
+    return;
+  }
+  if(S.onScale.indexOf(id) >= 0){ removeFromScale(id); return; }
+  S.onScale.push(id);
+  sndAdd();
+  renderScale();
+}
+function removeFromScale(id){
+  if(S.phase !== 'play') return;
+  var i = S.onScale.indexOf(id);
+  if(i >= 0){ S.onScale.splice(i,1); sndRemove(); renderScale(); }
+}
+function doServe(){
+  if(S.phase !== 'play' || S.onScale.length === 0) return;
+  var t = totalOnScale();
+  if(inBand(t)){
+    coinBurst(); sndGood();
+    resolveCustomer(true);
+  } else {
+    shake(); sndBad();
+    resolveCustomer(false);
+  }
+}
+$('serveBtn').addEventListener('click', doServe);
+
+/* ================= Candle timer ================= */
+var lastTick = null;
+function tick(ts){
+  if(lastTick === null) lastTick = ts;
+  var dt = ts - lastTick; lastTick = ts;
+  if(S && S.phase === 'play' && S.candleOn){
+    S.candleLeft -= dt / S.candleDur;
+    if(S.candleLeft <= 0){
+      S.candleLeft = 0; renderCandle();
+      shake(); sndBad();
+      resolveCustomer(false);
+    } else {
+      renderCandle();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ================= Mute + keyboard ================= */
+function toggleMute(){
+  muted = !muted;
+  $('muteBtn').classList.toggle('muted', muted);
+  if(!muted) beep(660,.07,'square',.05);
+}
+$('muteBtn').addEventListener('click', toggleMute);
+document.addEventListener('keydown', function(e){
+  if(e.repeat) return;
+  var k = e.key;
+  if(k === 'm' || k === 'M'){ toggleMute(); return; }
+  if(!S) return;
+  if(S.phase === 'end' && (k === 'r' || k === 'R')){
+    var rb = $('retryBtn'); if(rb) rb.click(); return;
+  }
+  if(S.phase !== 'play') return;
+  if(k >= '1' && k <= '6'){
+    var idx = parseInt(k,10)-1;
+    if(ING_DEFS[idx]) onTokenTap(ING_DEFS[idx].id);
+  } else if(k === 's' || k === 'S' || k === ' '){
+    e.preventDefault(); doServe();
+  }
+});
+
+/* ================= Go ================= */
+startRun();
+})();
+</script>
+</body>
+</html>

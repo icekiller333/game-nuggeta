@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — CRYPTCLAW (2026-10-03)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Archivo:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        color-scheme: light dark;
+        --ink:#14100e;
+        --paper:#fff6e9;
+        --pink:#ff5d8f;
+        --pink-soft:#ffc2d4;
+        --yellow:#ffd23f;
+        --teal:#3fd8c2;
+        --sky:#6ec6ff;
+        --violet:#9b5de5;
+        --orange:#ff8c42;
+        --green:#7bd88f;
+        --bg:#ffe9f3;
+        --bg2:#fff3c4;
+        --panel:#fffdf7;
+        --shadow:7px 7px 0 var(--ink);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --ink:#0d0a14;
+          --bg:#17102b;
+          --bg2:#241543;
+          --panel:#fff6e9;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        font-family:"Archivo", system-ui, sans-serif;
+        color:var(--ink);
+        background:
+          radial-gradient(circle at 12% 18%, rgba(255,210,63,.55) 0 90px, transparent 91px),
+          radial-gradient(circle at 88% 8%, rgba(111,198,255,.5) 0 70px, transparent 71px),
+          radial-gradient(circle at 78% 92%, rgba(255,93,143,.4) 0 110px, transparent 111px),
+          linear-gradient(160deg, var(--bg), var(--bg2));
+        min-height:100vh;
+        padding:14px 12px 40px;
+      }
+      .wrap{ max-width:1060px; margin:0 auto; }
+
+      /* ---------- header ---------- */
+      header.top{
+        display:flex; flex-wrap:wrap; gap:12px; align-items:stretch; margin-bottom:14px;
+      }
+      .title-box{
+        background:var(--pink); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:10px 16px 12px; flex:1 1 300px; position:relative; overflow:hidden;
+      }
+      .title-box::after{
+        content:""; position:absolute; right:-18px; top:-18px; width:70px; height:70px;
+        background:var(--yellow); border:3px solid var(--ink); transform:rotate(24deg);
+      }
+      h1{
+        font-family:"Bungee", cursive; font-size:clamp(30px,6vw,46px); line-height:.95;
+        margin:0; letter-spacing:.5px; color:#fff;
+        text-shadow:3px 3px 0 var(--ink);
+      }
+      .tagline{
+        margin:6px 0 0; font-weight:900; font-size:14px; text-transform:uppercase; letter-spacing:.06em;
+        background:#fff; border:2px solid var(--ink); display:inline-block; padding:3px 8px;
+      }
+      .howto{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:10px 14px; flex:1 1 260px; font-size:14px; font-weight:700; line-height:1.45;
+      }
+      .howto b{ background:var(--yellow); padding:0 4px; border:2px solid var(--ink); }
+      .howto .kbd{
+        display:inline-block; background:var(--ink); color:#fff; font-weight:900;
+        padding:1px 7px; font-size:12px; border-radius:0; vertical-align:1px;
+      }
+
+      /* ---------- layout ---------- */
+      .layout{ display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+      .machine-col{ flex:1 1 520px; min-width:0; }
+      .side-col{ flex:0 1 300px; display:flex; flex-direction:column; gap:14px; min-width:260px; }
+      @media (max-width:760px){ .side-col{ flex:1 1 100%; } }
+
+      .machine-frame{
+        background:var(--teal); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:10px; position:relative;
+      }
+      canvas#game{
+        display:block; width:100%; height:auto; background:#2a1450;
+        border:3px solid var(--ink); touch-action:manipulation; cursor:pointer;
+      }
+      .marquee{
+        display:flex; gap:8px; margin-top:10px; overflow:hidden; white-space:nowrap;
+        font-family:"Bungee", cursive; font-size:12px;
+      }
+      .marquee span{
+        border:2px solid var(--ink); padding:3px 8px; background:#fff; flex:0 0 auto;
+      }
+      .marquee span:nth-child(2n){ background:var(--yellow); }
+      .marquee span:nth-child(3n){ background:var(--pink-soft); }
+      .marquee span:nth-child(4n){ background:#c8f4ec; }
+
+      /* ---------- controls ---------- */
+      .controls{ display:flex; gap:12px; margin-top:14px; flex-wrap:wrap; align-items:stretch; }
+      button{
+        font-family:"Bungee", cursive; cursor:pointer; border:3px solid var(--ink);
+        color:var(--ink); border-radius:0; -webkit-tap-highlight-color:transparent;
+      }
+      #dropBtn{
+        flex:1 1 220px; font-size:clamp(24px,5vw,34px); padding:14px 10px;
+        background:var(--pink); color:#fff; text-shadow:2px 2px 0 var(--ink);
+        box-shadow:var(--shadow); transition:transform .05s;
+      }
+      #dropBtn:hover:not(:disabled){ transform:translate(-2px,-2px); box-shadow:9px 9px 0 var(--ink); }
+      #dropBtn:active:not(:disabled), #dropBtn.pressed{ transform:translate(4px,4px); box-shadow:3px 3px 0 var(--ink); }
+      #dropBtn:disabled{ background:#b9b3ad; color:#5c564f; text-shadow:none; cursor:not-allowed; box-shadow:4px 4px 0 var(--ink); }
+      #dropBtn.ready{ animation:pulseGlow .9s infinite; }
+      @keyframes pulseGlow{
+        0%,100%{ box-shadow:7px 7px 0 var(--ink); }
+        50%{ box-shadow:7px 7px 0 var(--ink), 0 0 0 6px rgba(255,93,143,.4); }
+      }
+      .mini-btns{ display:flex; flex-direction:column; gap:10px; }
+      .mini-btns button{
+        font-size:13px; padding:9px 12px; background:#fff; box-shadow:5px 5px 0 var(--ink);
+      }
+      .mini-btns button:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--ink); }
+      #soundBtn{ background:var(--sky); }
+      #newRunBtn{ background:var(--yellow); }
+
+      /* ---------- side panels ---------- */
+      .panel{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:var(--shadow); padding:12px 14px;
+      }
+      .panel h2{
+        font-family:"Bungee", cursive; font-size:16px; margin:0 0 10px; letter-spacing:.03em;
+        display:flex; align-items:center; gap:8px;
+      }
+      .panel h2 .chip{
+        font-family:"Archivo",sans-serif; font-weight:900; font-size:11px; background:var(--ink);
+        color:#fff; padding:2px 7px; text-transform:uppercase; letter-spacing:.08em;
+      }
+      .stat-row{ display:flex; gap:10px; }
+      .stat{
+        flex:1; border:3px solid var(--ink); padding:8px 6px; text-align:center; background:#fff;
+      }
+      .stat .num{ font-family:"Bungee",cursive; font-size:26px; line-height:1; }
+      .stat .lbl{ font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:.1em; margin-top:3px; }
+      .stat.score-box{ background:var(--yellow); }
+      .stat.drops-box{ background:#ffe3ee; }
+      .drop-pips{ display:flex; gap:4px; justify-content:center; margin-top:6px; }
+      .pip{ width:14px; height:14px; border:2px solid var(--ink); background:var(--pink); }
+      .pip.spent{ background:#fff; }
+
+      /* curses */
+      #cursePanel{ background:#efe6ff; }
+      #curseList{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+      #curseList li{
+        border:3px solid var(--ink); background:#fff; padding:7px 9px; font-size:12.5px;
+        box-shadow:4px 4px 0 var(--ink); line-height:1.35;
+      }
+      #curseList li.fresh{ animation:curseIn .45s cubic-bezier(.2,2.2,.4,1); background:#ffe3ee; }
+      @keyframes curseIn{ from{ transform:translateX(26px) rotate(2deg); opacity:0; } to{ transform:none; opacity:1; } }
+      #curseList .cname{ font-family:"Bungee",cursive; font-size:12px; display:block; }
+      #curseList .cfrom{ font-weight:900; font-size:10px; text-transform:uppercase; letter-spacing:.07em; opacity:.75; }
+      .empty-note{ font-size:12.5px; font-weight:700; opacity:.75; margin:0; }
+
+      /* collection */
+      #shelf{ display:flex; flex-wrap:wrap; gap:8px; }
+      .prize-chip{
+        border:3px solid var(--ink); background:#fff; padding:5px 8px; font-size:11.5px; font-weight:900;
+        display:flex; align-items:center; gap:6px; box-shadow:3px 3px 0 var(--ink);
+        animation:curseIn .4s cubic-bezier(.2,2.2,.4,1);
+      }
+      .prize-chip .dot{ width:13px; height:13px; border:2px solid var(--ink); flex:0 0 auto; }
+      .prize-chip .pts{ font-family:"Bungee",cursive; font-size:11px; }
+
+      /* rarity legend */
+      .legend{ display:grid; grid-template-columns:1fr 1fr; gap:7px; font-size:12px; font-weight:900; }
+      .legend div{ border:2px solid var(--ink); padding:5px 8px; background:#fff; display:flex; align-items:center; gap:7px; }
+      .legend .dot{ width:14px; height:14px; border:2px solid var(--ink); }
+
+      /* ---------- opening story + onboarding ---------- */
+      #introOverlay{
+        position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+        background:rgba(20,8,40,.82); padding:16px; z-index:70;
+      }
+      #introOverlay.hide{ display:none; }
+      .intro-card{
+        background:var(--panel); border:4px solid var(--ink); box-shadow:10px 10px 0 var(--ink);
+        max-width:460px; width:100%; padding:20px; animation:overIn .45s cubic-bezier(.2,2.2,.4,1);
+      }
+      .intro-step{ display:none; }
+      .intro-step.active{ display:block; }
+      .intro-count{
+        display:inline-block; background:var(--yellow); border:2px solid var(--ink); padding:2px 7px;
+        font-size:11px; font-weight:900; letter-spacing:.08em; text-transform:uppercase;
+      }
+      .intro-card h2{
+        font-family:"Bungee",cursive; font-size:clamp(25px,7vw,34px); line-height:1.05;
+        margin:12px 0 10px; text-shadow:3px 3px 0 var(--pink-soft);
+      }
+      .intro-card p{ margin:0 0 12px; font-size:15px; font-weight:700; line-height:1.5; }
+      .intro-rules{ list-style:none; padding:0; margin:12px 0 18px; display:grid; gap:8px; }
+      .intro-rules li{ border:2px solid var(--ink); background:#fff; padding:8px 10px; font-size:13px; font-weight:900; }
+      .intro-rules b{ color:#a61e4d; }
+      .intro-next{
+        width:100%; font-size:18px; padding:11px 16px; background:var(--pink); color:#fff;
+        text-shadow:2px 2px 0 var(--ink); box-shadow:6px 6px 0 var(--ink);
+      }
+      .intro-next:active{ transform:translate(4px,4px); box-shadow:2px 2px 0 var(--ink); }
+
+      /* ---------- game over overlay ---------- */
+      #overOverlay{
+        position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+        background:rgba(20,8,40,.72); padding:16px; z-index:50;
+      }
+      #overOverlay.show{ display:flex; }
+      .over-card{
+        background:var(--panel); border:4px solid var(--ink); box-shadow:10px 10px 0 var(--ink);
+        max-width:440px; width:100%; padding:22px 20px 20px; text-align:center;
+        animation:overIn .5s cubic-bezier(.2,2.2,.4,1);
+        max-height:92vh; overflow:auto;
+      }
+      @keyframes overIn{ from{ transform:scale(.7) rotate(-3deg); opacity:0; } to{ transform:none; opacity:1; } }
+      .over-card h2{ font-family:"Bungee",cursive; font-size:34px; margin:0; text-shadow:3px 3px 0 var(--pink-soft); }
+      .over-card .final-score{ font-family:"Bungee",cursive; font-size:56px; margin:6px 0 2px; }
+      .over-card .verdict{ font-weight:900; font-size:14px; text-transform:uppercase; letter-spacing:.05em; background:var(--yellow); border:2px solid var(--ink); display:inline-block; padding:3px 10px; }
+      #overBreakdown{ text-align:left; margin:16px 0; display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; }
+      #overBreakdown .row{ display:flex; justify-content:space-between; border-bottom:2px dashed #c9c2b4; padding-bottom:4px; }
+      #overBreakdown .row b{ font-family:"Bungee",cursive; font-size:12px; }
+      #againBtn{
+        font-size:22px; padding:12px 26px; background:var(--pink); color:#fff;
+        text-shadow:2px 2px 0 var(--ink); box-shadow:6px 6px 0 var(--ink); width:100%;
+      }
+      #againBtn:active{ transform:translate(4px,4px); box-shadow:2px 2px 0 var(--ink); }
+      .curse-recap{ font-size:12px; font-weight:700; margin-top:12px; opacity:.85; }
+
+      #toast{
+        position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(80px);
+        background:var(--ink); color:#fff; font-weight:900; font-size:14px; padding:9px 16px;
+        border:3px solid #fff; z-index:60; transition:transform .25s; pointer-events:none;
+        max-width:92vw; text-align:center;
+      }
+      #toast.show{ transform:translateX(-50%) translateY(0); }
+
+      @media (prefers-reduced-motion: reduce){
+        #dropBtn.ready{ animation:none; }
+        #curseList li.fresh, .prize-chip, .over-card, .intro-card{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="title-box">
+          <h1>CRYPTCLAW</h1>
+          <p class="tagline">Haunted-pier claw machine</p>
+        </div>
+        <div class="howto">
+          <b>HOW TO PLAY</b><br />
+          <span id="howtoBody">Time your drop.<br />
+          Press <span class="kbd">SPACE</span>, tap the machine, or smash the big button.</span>
+        </div>
+      </header>
+
+      <div class="layout">
+        <div class="machine-col">
+          <div class="machine-frame">
+            <canvas id="game" width="720" height="560" role="button" tabindex="0" aria-label="Claw machine game area — tap to drop the claw"></canvas>
+            <div class="marquee" aria-hidden="true">
+              <span>★ EVERY PRIZE IS CURSED ★</span><span>NO REFUNDS</span>
+              <span>6 DROPS · NO MERCY</span><span>THE CLAW REMEMBERS</span>
+              <span>★ WINNER EVERY TIME ★</span><span>EST. 19??</span>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="dropBtn" type="button">▼ DROP THE CLAW ▼</button>
+            <div class="mini-btns">
+              <button id="soundBtn" type="button">SOUND: ON</button>
+              <button id="newRunBtn" type="button">↺ NEW RUN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-col">
+          <div class="panel">
+            <h2>RUN STATUS <span class="chip">permadeath</span></h2>
+            <div class="stat-row">
+              <div class="stat drops-box">
+                <div class="num" id="dropsNum">6</div>
+                <div class="lbl">Drops left</div>
+                <div class="drop-pips" id="dropPips"></div>
+              </div>
+              <div class="stat score-box">
+                <div class="num" id="scoreNum">0</div>
+                <div class="lbl">Rarity score</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" id="cursePanel">
+            <h2>ACTIVE CURSES <span class="chip" id="curseCount">0 stacked</span></h2>
+            <ul id="curseList"></ul>
+            <p class="empty-note" id="curseEmpty">No curses yet. The machine is innocent. For now.</p>
+          </div>
+
+          <div class="panel">
+            <h2>PRIZE SHELF</h2>
+            <div id="shelf"><p class="empty-note">Nothing won yet. The plushies stare at you.</p></div>
+          </div>
+
+          <div class="panel">
+            <h2>RARITY KEY</h2>
+            <div class="legend">
+              <div><span class="dot" style="background:#8ecae6"></span>COMMON · 10</div>
+              <div><span class="dot" style="background:#7bd88f"></span>UNCOMMON · 25</div>
+              <div><span class="dot" style="background:#ff5d8f"></span>RARE · 60</div>
+              <div><span class="dot" style="background:#9b5de5"></span>CURSED · 150</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+      <div class="intro-card">
+        <section class="intro-step active" id="introStory">
+          <span class="intro-count">Story · 1 of 2</span>
+          <h2 id="introTitle">THE PIER CLOSED. THE CLAW DIDN'T.</h2>
+          <p>At midnight, one cabinet still hums beneath the rotten boardwalk. Six brass tokens wait in its tray.</p>
+          <p>The plushies whisper: <strong>win us, and we will change the machine.</strong></p>
+          <button class="intro-next" id="storyNextBtn" type="button">WHAT DOES IT WANT? →</button>
+        </section>
+        <section class="intro-step" id="introHowto">
+          <span class="intro-count">How to play · 2 of 2</span>
+          <h2>TIME THE SWING</h2>
+          <ul class="intro-rules">
+            <li>1. Watch the claw move. Drop when it is directly above a plush.</li>
+            <li>2. Press <b>SPACE</b>, tap the machine, or use the big button.</li>
+            <li>3. You have <b>6 DROPS</b>. Rarer plushies score more.</li>
+            <li>4. Every prize adds a curse for this run. Adapt as they stack.</li>
+          </ul>
+          <button class="intro-next" id="introStartBtn" type="button">SPEND THE FIRST TOKEN</button>
+        </section>
+      </div>
+    </div>
+
+    <div id="overOverlay" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+      <div class="over-card">
+        <h2 id="overTitle">RUN OVER</h2>
+        <div class="final-score" id="finalScore">0</div>
+        <div class="verdict" id="verdict">THE CLAW IS PLEASED</div>
+        <div id="overBreakdown"></div>
+        <button id="againBtn" type="button">↺ RUN AGAIN</button>
+        <p class="curse-recap" id="curseRecap"></p>
+      </div>
+    </div>
+
+    <div id="toast" role="status"></div>
+
+    <script>
+    (function(){
+      "use strict";
+      var cv = document.getElementById("game");
+      var ctx = cv.getContext("2d");
+      var W = 720, H = 560;
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ================= data ================= */
+      var RARITIES = {
+        common:   { name:"COMMON",   pts:10,  color:"#8ecae6", dark:"#3d7ea6" },
+        uncommon: { name:"UNCOMMON", pts:25,  color:"#7bd88f", dark:"#2f7a44" },
+        rare:     { name:"RARE",     pts:60,  color:"#ff5d8f", dark:"#a61e4d" },
+        cursed:   { name:"CURSED",   pts:150, color:"#9b5de5", dark:"#4b2382" }
+      };
+      var PLUSH_TYPES = [
+        { id:"bat",      name:"BAT PLUSH",      curse:"wobbly"  },
+        { id:"skull",    name:"SKULL DOLL",     curse:"heavy"   },
+        { id:"tentacle", name:"TENTACLE PLUSH", curse:"wobbly"  },
+        { id:"ghost",    name:"GHOST PLUSH",    curse:"spooked" },
+        { id:"eyeball",  name:"EYEBALL DOLL",   curse:"dim"     },
+        { id:"rat",      name:"RAT PLUSH",      curse:"spooked" }
+      ];
+      var CURSES = {
+        wobbly:  { name:"WOBBLY RIG",   desc:"Carriage sway gets wilder. Timing is a rumor now." },
+        heavy:   { name:"HEAVY CLAW",   desc:"The claw hauls slower. Every gram is haunted." },
+        dim:     { name:"DIM LIGHTS",   desc:"The cabinet lights fade. Something likes the dark." },
+        spooked: { name:"SPOOKED TOYS", desc:"Plushies flinch and skitter away from the claw." }
+      };
+
+      function rollRarity(){
+        var r = Math.random();
+        if (r < 0.07) return "cursed";
+        if (r < 0.24) return "rare";
+        if (r < 0.55) return "uncommon";
+        return "common";
+      }
+
+      /* ================= state ================= */
+      var PIT_TOP = 392, FLOOR_Y = 528, CHUTE_X = 78;
+      var S;
+      function newRun(){
+        S = {
+          phase:"swing",            // swing | drop | settle | lift | tochute | release | done
+          t:0,
+          dropsLeft:6,
+          score:0,
+          prizes:[],
+          curses:[],                // {key, from} application order
+          stacks:{ wobbly:0, heavy:0, dim:0, spooked:0 },
+          carX: W/2, carY: 64,
+          cable: 26,                // cable length below carriage
+          clawOpen: 1,              // 1 open, 0 closed
+          held:null,
+          pendingTarget:null,       // prize locked in at the moment of the drop
+          phaseT:0,
+          shake:0,
+          popups:[],
+          particles:[],
+          over:false,
+          flash:0
+        };
+        spawnPit();
+        document.getElementById("howtoBody").innerHTML =
+          'Time your drop.<br />Press <span class="kbd">SPACE</span>, tap the machine, or smash the big button.';
+        refreshPanels(true);
+        updateHud();
+        hideOver();
+      }
+
+      var plushies = [];
+      function spawnPit(){
+        plushies = [];
+        var spots = [];
+        // back row + front row
+        for (var i=0;i<7;i++) spots.push({ x:150 + i*78 + (i%2)*8, y:FLOOR_Y-64, row:0 });
+        for (var j=0;j<7;j++) spots.push({ x:112 + j*82 + (j%2)*4, y:FLOOR_Y-16, row:1 });
+        for (var k=0;k<spots.length;k++){
+          var type = PLUSH_TYPES[Math.floor(Math.random()*PLUSH_TYPES.length)];
+          plushies.push({
+            type:type, rarity:rollRarity(),
+            x:spots[k].x, baseX:spots[k].x, y:spots[k].y, row:spots[k].row,
+            vx:0, grabbed:false, gone:false,
+            wob: Math.random()*Math.PI*2,
+            scale: spots[k].row===0 ? 0.82 : 1
+          });
+        }
+      }
+
+      function clawX(){ return S.carX; }
+      function clawTipY(){ return S.carY + S.cable + 30; }
+      function speedFactor(){ return Math.max(0.42, 1 - 0.13*S.stacks.heavy); }
+
+      /* ================= audio ================= */
+      var AC = null, soundOn = true;
+      function ac(){
+        if (!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+        if (AC && AC.state === "suspended"){ var rp = AC.resume(); if (rp && rp.catch) rp.catch(function(){}); }
+        return AC;
+      }
+      function beep(freq, dur, type, vol, slideTo){
+        if (!soundOn) return;
+        var a = ac(); if (!a) return;
+        var o = a.createOscillator(), g = a.createGain();
+        o.type = type||"square"; o.frequency.value = freq;
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + dur);
+        g.gain.setValueAtTime(vol||0.05, a.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+        o.connect(g); g.connect(a.destination);
+        o.start(); o.stop(a.currentTime + dur);
+      }
+      function sfx(name){
+        try{
+        if (name==="drop"){ beep(300,.18,"square",.06,70); }
+        else if (name==="grab"){ beep(520,.09,"square",.06); setTimeout(function(){beep(780,.12,"square",.06);},70); }
+        else if (name==="miss"){ beep(180,.25,"sawtooth",.05,60); }
+        else if (name==="win"){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.14,"square",.06);}, i*80); }); }
+        else if (name==="curse"){ beep(392,.3,"sawtooth",.05,98); setTimeout(function(){beep(311,.35,"sawtooth",.05,78);},120); }
+        else if (name==="over"){ [440,349,293,220].forEach(function(f,i){ setTimeout(function(){beep(f,.22,"triangle",.07);}, i*160); }); }
+        }catch(e){ /* audio must never break input */ }
+      }
+
+      /* ================= input ================= */
+      var dropBtn = document.getElementById("dropBtn");
+      var introOverlay = document.getElementById("introOverlay");
+      var introStory = document.getElementById("introStory");
+      var introHowto = document.getElementById("introHowto");
+      var storyNextBtn = document.getElementById("storyNextBtn");
+      var introStartBtn = document.getElementById("introStartBtn");
+      var introOpen = true;
+
+      function showHowtoStep(){
+        introStory.classList.remove("active");
+        introHowto.classList.add("active");
+        introHowto.setAttribute("aria-live", "polite");
+        introStartBtn.focus();
+      }
+      function closeIntro(){
+        introOpen = false;
+        introOverlay.classList.add("hide");
+        dropBtn.focus();
+        toast("Watch the swing. Drop directly over a plush.");
+      }
+      storyNextBtn.addEventListener("click", showHowtoStep);
+      introStartBtn.addEventListener("click", closeIntro);
+
+      function tryDrop(){
+        if (introOpen || !S || S.over || S.phase !== "swing" || S.dropsLeft <= 0) return;
+        // Resolve the outcome NOW, synchronously: the drop counter, score,
+        // prize and curse all land the instant the drop is triggered, so the
+        // HUD and panels reflect the action immediately. The claw animation
+        // (driven by the frame loop below) only plays out what was decided.
+        S.dropsLeft--;
+        var cx = clawX(), best = null, bestD = 999;
+        for (var i=0;i<plushies.length;i++){
+          var p = plushies[i];
+          if (p.gone || p.grabbed) continue;
+          var d = Math.abs(p.x - cx);
+          if (d < bestD){ bestD = d; best = p; }
+        }
+        S.pendingTarget = (best && bestD <= 52) ? best : null;
+        if (S.pendingTarget){
+          var pt = S.pendingTarget, rar = RARITIES[pt.rarity];
+          S.score += rar.pts;
+          S.prizes.push(pt);
+          if (S.prizes.length === 1){
+            document.getElementById("howtoBody").innerHTML =
+              "Each prize <b>curses the machine</b>.<br />Curses stack until this run ends. " +
+              "You get <b>6 drops</b> per run.";
+          }
+          S.stacks[pt.type.curse]++;
+          S.curses.push({ key:pt.type.curse, from:pt.type.name });
+          refreshPanels(false, pt.type.curse);
+        }
+        S.phase = "drop"; S.phaseT = 0;
+        S.clawOpen = 1;
+        updateHud();
+        sfx("drop");
+      }
+      // Fire on pointerdown (mouse + touch) so a press registers the instant
+      // it lands — never hostage to a click event that a mid-press
+      // disabled-state change could swallow. Click listeners stay as a
+      // fallback; tryDrop no-ops unless the claw is swinging, so one press
+      // can never double-charge a drop.
+      dropBtn.addEventListener("pointerdown", function(e){
+        e.preventDefault();
+        dropBtn.classList.add("pressed");
+        setTimeout(function(){ dropBtn.classList.remove("pressed"); },120);
+        tryDrop();
+      });
+      dropBtn.addEventListener("click", tryDrop);
+      cv.addEventListener("pointerdown", function(e){ e.preventDefault(); tryDrop(); });
+      cv.addEventListener("click", tryDrop);
+      document.querySelector(".machine-frame").addEventListener("pointerdown", function(){ tryDrop(); });
+      document.addEventListener("keydown", function(e){
+        if (introOpen){
+          if (e.code === "Escape") return;
+          if (e.code === "Enter" || e.code === "Space"){
+            e.preventDefault();
+            if (introStory.classList.contains("active")) showHowtoStep();
+            else closeIntro();
+          }
+          return;
+        }
+        if (e.code === "Space"){
+          e.preventDefault();
+          if (S.over){ restart(); return; }
+          dropBtn.classList.add("pressed");
+          setTimeout(function(){ dropBtn.classList.remove("pressed"); },120);
+          tryDrop();
+        }
+        if ((e.code === "Enter" || e.code === "KeyR") && S.over) restart();
+      });
+      document.getElementById("newRunBtn").addEventListener("click", function(){ restart(); });
+      document.getElementById("againBtn").addEventListener("click", restart);
+      var soundBtn = document.getElementById("soundBtn");
+      soundBtn.addEventListener("click", function(){
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? "SOUND: ON" : "SOUND: OFF";
+        if (soundOn) sfx("grab");
+      });
+      function restart(){
+        newRun();
+        toast("New run. Time your drop.");
+      }
+
+      /* ================= fx helpers ================= */
+      function burst(x,y,color,n,power){
+        if (reduced) n = Math.min(n,4);
+        for (var i=0;i<n;i++){
+          var a = Math.random()*Math.PI*2, sp = (0.4+Math.random())*(power||2.4);
+          S.particles.push({ x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-1.4,
+            life:1, decay:0.016+Math.random()*0.02, color:color, size:3+Math.random()*5, rot:Math.random()*3 });
+        }
+      }
+      function popup(x,y,text,color,big){
+        S.popups.push({ x:x, y:y, text:text, color:color, life:1, big:!!big });
+      }
+      function shakeIt(m){ if (!reduced) S.shake = Math.max(S.shake, m); }
+
+      /* ================= game flow ================= */
+      function finishGrab(){
+        // The outcome was locked in the instant the drop was triggered
+        // (see tryDrop); the claw just collects the prize it was aimed at.
+        var cx = clawX();
+        var best = (S.pendingTarget && !S.pendingTarget.gone) ? S.pendingTarget : null;
+        S.pendingTarget = null;
+        if (best){
+          S.held = best; best.grabbed = true;
+          S.clawOpen = 0;
+          burst(cx, best.y-10, RARITIES[best.rarity].color, 16, 2.6);
+          burst(cx, best.y-10, "#ffffff", 8, 1.8);
+          popup(cx, best.y-52, "GOT ONE!", "#ffd23f");
+          shakeIt(5);
+          sfx("grab");
+        } else {
+          S.held = null; S.clawOpen = 0;
+          popup(cx, clawTipY()-46, "WHIFFED!", "#ffffff");
+          shakeIt(3);
+          sfx("miss");
+        }
+        S.phase = "lift"; S.phaseT = 0;
+      }
+
+      function deposit(){
+        var p = S.held; if (!p) return;
+        p.gone = true; S.held = null;
+        var rar = RARITIES[p.rarity];
+        // Score, prize and curse were already applied the instant the drop
+        // was triggered; this is purely the payoff moment.
+        burst(CHUTE_X, 470, rar.color, 22, 3);
+        burst(CHUTE_X, 470, "#ffd23f", 12, 2.2);
+        popup(CHUTE_X+30, 420, "+"+rar.pts+" "+rar.name+"!", rar.color, true);
+        shakeIt(6);
+        sfx("win");
+        setTimeout(function(){ sfx("curse"); }, 260);
+        toast(CURSES[p.type.curse].name + " stacked ×" + S.stacks[p.type.curse] + " — courtesy of the " + p.type.name + ".");
+      }
+
+      function endRun(){
+        S.over = true; S.phase = "done";
+        sfx("over");
+        updateHud();
+        var verdict =
+          S.score >= 400 ? "LEGENDARY HAUNTING. THE PIER BOWS TO YOU." :
+          S.score >= 250 ? "THE CLAW IS PLEASED. IT PURRS. SOMEHOW." :
+          S.score >= 120 ? "A RESPECTABLE HAUNTING." :
+          S.score > 0    ? "THE PLUSHIES KEEP MOST OF THEIR SECRETS." :
+                           "SIX DROPS. ZERO PLUSHIES. ICONIC, HONESTLY.";
+        document.getElementById("finalScore").textContent = S.score;
+        document.getElementById("verdict").textContent = verdict;
+        var bd = document.getElementById("overBreakdown");
+        bd.innerHTML = "";
+        if (!S.prizes.length){
+          bd.innerHTML = '<div class="row"><span>No prizes won</span><b>0</b></div>';
+        } else {
+          S.prizes.forEach(function(p){
+            var r = RARITIES[p.rarity];
+            var row = document.createElement("div"); row.className = "row";
+            row.innerHTML = "<span>" + p.type.name + " — " + r.name + "</span><b>+" + r.pts + "</b>";
+            bd.appendChild(row);
+          });
+        }
+        var total = S.curses.length;
+        document.getElementById("curseRecap").textContent =
+          total ? ("You finish with " + total + " curse" + (total===1?"":"s") + " stacked. Start another run and the machine resets.")
+                : "No curses collected. The machine remains innocent. Suspicious.";
+        document.getElementById("overOverlay").classList.add("show");
+      }
+      function hideOver(){ document.getElementById("overOverlay").classList.remove("show"); }
+
+      /* ================= panels ================= */
+      function updateHud(){
+        document.getElementById("dropsNum").textContent = S.dropsLeft;
+        document.getElementById("scoreNum").textContent = S.score;
+        var pips = document.getElementById("dropPips");
+        pips.innerHTML = "";
+        for (var i=0;i<6;i++){
+          var d = document.createElement("div");
+          d.className = "pip" + (i < S.dropsLeft ? "" : " spent");
+          pips.appendChild(d);
+        }
+        var busy = S.phase !== "swing" || S.over;
+        dropBtn.disabled = busy || S.dropsLeft <= 0;
+        dropBtn.classList.toggle("ready", !busy && S.dropsLeft > 0);
+        dropBtn.textContent = S.over ? "RUN OVER" :
+          (S.dropsLeft <= 0 ? "NO DROPS LEFT" : "▼ DROP THE CLAW ▼");
+      }
+
+      function refreshPanels(reset, freshKey){
+        var list = document.getElementById("curseList");
+        list.innerHTML = "";
+        document.getElementById("curseEmpty").style.display = S.curses.length ? "none" : "block";
+        document.getElementById("curseCount").textContent = S.curses.length + " stacked";
+        // newest first
+        for (var i=S.curses.length-1;i>=0;i--){
+          var c = S.curses[i];
+          var li = document.createElement("li");
+          if (i === S.curses.length-1 && freshKey) li.className = "fresh";
+          li.innerHTML = '<span class="cname">' + CURSES[c.key].name + " ×" + S.stacks[c.key] + '</span>' +
+            CURSES[c.key].desc + '<br /><span class="cfrom">from: ' + c.from + '</span>';
+          list.appendChild(li);
+        }
+        var shelf = document.getElementById("shelf");
+        shelf.innerHTML = "";
+        if (!S.prizes.length){
+          shelf.innerHTML = '<p class="empty-note">Nothing won yet. The plushies stare at you.</p>';
+        } else {
+          S.prizes.forEach(function(p){
+            var r = RARITIES[p.rarity];
+            var chip = document.createElement("div"); chip.className = "prize-chip";
+            chip.innerHTML = '<span class="dot" style="background:' + r.color + '"></span>' +
+              p.type.name + ' <span class="pts">+' + r.pts + '</span>';
+            shelf.appendChild(chip);
+          });
+        }
+      }
+
+      var toastTimer = null;
+      function toast(msg){
+        var t = document.getElementById("toast");
+        t.textContent = msg; t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3400);
+      }
+
+      /* ================= update ================= */
+      function update(dt){
+        S.t += dt;
+        var sf = speedFactor();
+
+        // particles & popups
+        S.particles = S.particles.filter(function(pt){
+          pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.09; pt.life -= pt.decay; pt.rot += 0.1;
+          return pt.life > 0;
+        });
+        S.popups = S.popups.filter(function(pp){ pp.y -= 0.7; pp.life -= 0.012; return pp.life > 0; });
+        if (S.shake > 0) S.shake = Math.max(0, S.shake - 0.35);
+        if (S.flash > 0) S.flash -= 0.03;
+
+        // spooked toys skitter whenever claw is low or descending
+        var spook = S.stacks.spooked;
+        for (var i=0;i<plushies.length;i++){
+          var p = plushies[i];
+          if (p.gone || p.grabbed) continue;
+          p.wob += dt*3;
+          if (spook > 0 && p !== S.pendingTarget && (S.phase === "drop" || S.phase === "settle")){
+            var d = p.x - clawX();
+            if (Math.abs(d) < 105){
+              var dir = d === 0 ? (Math.random()<0.5?-1:1) : Math.sign(d);
+              p.vx += dir * 0.55 * spook;
+            }
+          }
+          // idle jiggle from spooked stacks
+          if (spook > 0) p.vx += Math.sin(S.t*9 + p.wob*3) * 0.03 * spook;
+          p.x += p.vx; p.vx *= 0.86;
+          // spring back toward home spot, stay in pit
+          p.vx += (p.baseX - p.x) * 0.004;
+          if (p.x < 96) { p.x = 96; p.vx = Math.abs(p.vx)*0.5; }
+          if (p.x > W-46) { p.x = W-46; p.vx = -Math.abs(p.vx)*0.5; }
+        }
+
+        switch(S.phase){
+          case "swing": {
+            var amp = Math.min(300, 196 + 26*S.stacks.wobbly);
+            var freq = 0.9 + 0.16*S.stacks.wobbly;
+            S.carX = W/2 + Math.sin(S.t*1.7*freq) * amp;
+            S.cable += (26 - S.cable)*0.2;
+            S.clawOpen += (1 - S.clawOpen)*0.15;
+            break;
+          }
+          case "drop": {
+            S.cable += 3.4 * sf;
+            // pendulum keeps drifting a little while dropping
+            S.carX += Math.sin(S.t*2.1) * 0.25 * (1 + S.stacks.wobbly*0.3);
+            if (clawTipY() >= FLOOR_Y - 34){ S.phase = "settle"; S.phaseT = 0; }
+            break;
+          }
+          case "settle": {
+            S.phaseT += dt;
+            if (S.phaseT > 0.28) finishGrab();
+            break;
+          }
+          case "lift": {
+            if (S.held) { S.held.x = clawX(); S.held.y = clawTipY() + 26; }
+            S.cable -= 3.1 * sf;
+            if (S.cable <= 26){
+              S.cable = 26;
+              S.phase = S.held ? "tochute" : "backswing";
+              S.phaseT = 0;
+            }
+            break;
+          }
+          case "tochute": {
+            var dx = CHUTE_X - S.carX;
+            S.carX += dx * 0.09 * sf + Math.sign(dx)*0.4*sf;
+            if (S.held) { S.held.x = clawX(); S.held.y = clawTipY() + 26; }
+            if (Math.abs(dx) < 4){ S.phase = "release"; S.phaseT = 0; }
+            break;
+          }
+          case "release": {
+            S.clawOpen += (1 - S.clawOpen)*0.3;
+            S.phaseT += dt;
+            if (S.phaseT > 0.15 && S.held) deposit();
+            if (S.phaseT > 0.45){ S.phase = "backswing"; S.phaseT = 0; }
+            break;
+          }
+          case "backswing": {
+            S.phaseT += dt;
+            if (S.phaseT > 0.3){
+              if (S.dropsLeft <= 0){ endRun(); }
+              else { S.phase = "swing"; }
+              updateHud();
+            }
+            break;
+          }
+        }
+        if (!S.over) dropBtn.disabled = (S.phase !== "swing") || S.dropsLeft <= 0;
+        dropBtn.classList.toggle("ready", S.phase === "swing" && S.dropsLeft > 0 && !S.over);
+      }
+
+      /* ================= plush drawing ================= */
+      function line(w){ ctx.lineWidth = w||3; ctx.strokeStyle = "#14100e"; }
+      function star(x,y,r,color){
+        ctx.beginPath();
+        for (var i=0;i<10;i++){
+          var ang = -Math.PI/2 + i*Math.PI/5, rad = i%2 ? r*0.45 : r;
+          var px = x + Math.cos(ang)*rad, py = y + Math.sin(ang)*rad;
+          i ? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+        }
+        ctx.closePath(); ctx.fillStyle = color; ctx.fill(); line(2); ctx.stroke();
+      }
+      function drawPlush(p){
+        var rar = RARITIES[p.rarity];
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        var wig = p.grabbed ? Math.sin(S.t*10)*0.08 : Math.sin(p.wob + S.t*2)*0.05;
+        ctx.rotate(wig);
+        ctx.scale(p.scale, p.scale);
+        // rarity pedestal glow
+        ctx.beginPath(); ctx.ellipse(0, 26, 30, 8, 0, 0, Math.PI*2);
+        ctx.fillStyle = rar.color; ctx.fill(); line(2.5); ctx.stroke();
+        // drop shadow
+        ctx.beginPath(); ctx.ellipse(4, 28, 30, 8, 0, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fill();
+
+        switch(p.type.id){
+          case "bat": {
+            ctx.fillStyle = "#7b4bc4";
+            // wings
+            ctx.beginPath();
+            ctx.moveTo(-10,-2); ctx.lineTo(-34,-14); ctx.lineTo(-28,2); ctx.lineTo(-36,8); ctx.lineTo(-22,14); ctx.lineTo(-10,10);
+            ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(10,-2); ctx.lineTo(34,-14); ctx.lineTo(28,2); ctx.lineTo(36,8); ctx.lineTo(22,14); ctx.lineTo(10,10);
+            ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            // ears
+            ctx.beginPath(); ctx.moveTo(-13,-14); ctx.lineTo(-15,-30); ctx.lineTo(-4,-20); ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(13,-14); ctx.lineTo(15,-30); ctx.lineTo(4,-20); ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            ctx.fillStyle = "#ff9ecb";
+            ctx.beginPath(); ctx.moveTo(-12,-17); ctx.lineTo(-13,-26); ctx.lineTo(-7,-20); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(12,-17); ctx.lineTo(13,-26); ctx.lineTo(7,-20); ctx.closePath(); ctx.fill();
+            // body
+            ctx.fillStyle = "#9b5de5";
+            ctx.beginPath(); ctx.ellipse(0,2,17,20,0,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            // belly
+            ctx.fillStyle = "#e3ccff";
+            ctx.beginPath(); ctx.ellipse(0,8,10,12,0,0,Math.PI*2); ctx.fill(); line(2); ctx.stroke();
+            // eyes + fangs
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(-6,-4,4.4,0,Math.PI*2); ctx.arc(6,-4,4.4,0,Math.PI*2); ctx.fill(); line(2); ctx.stroke();
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.arc(-6,-4,2,0,Math.PI*2); ctx.arc(6,-4,2,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.moveTo(-4,5); ctx.lineTo(-1.5,5); ctx.lineTo(-3,10); ctx.closePath(); ctx.fill(); line(1.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(4,5); ctx.lineTo(1.5,5); ctx.lineTo(3,10); ctx.closePath(); ctx.fill(); line(1.5); ctx.stroke();
+            break;
+          }
+          case "skull": {
+            // bow
+            ctx.fillStyle = "#ff5d8f";
+            ctx.beginPath(); ctx.moveTo(6,-24); ctx.lineTo(20,-30); ctx.lineTo(19,-16); ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(6,-24); ctx.lineTo(16,-12); ctx.lineTo(4,-14); ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(7,-21,4,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            // skull
+            ctx.fillStyle = "#fff8ea";
+            ctx.beginPath(); ctx.arc(0,-4,21,Math.PI*0.95,Math.PI*2.05); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-21,-4); ctx.quadraticCurveTo(-21,10,-11,13); ctx.lineTo(-11,22);
+            ctx.lineTo(11,22); ctx.lineTo(11,13); ctx.quadraticCurveTo(21,10,21,-4);
+            ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            // crack
+            ctx.beginPath(); ctx.moveTo(-8,-22); ctx.lineTo(-4,-15); ctx.lineTo(-8,-9); line(2); ctx.stroke();
+            // eyes (X X)
+            ctx.beginPath();
+            ctx.moveTo(-13,-8); ctx.lineTo(-5,0); ctx.moveTo(-5,-8); ctx.lineTo(-13,0);
+            ctx.moveTo(5,-8); ctx.lineTo(13,0); ctx.moveTo(13,-8); ctx.lineTo(5,0);
+            line(3.5); ctx.stroke();
+            // nose heart
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(-4,8); ctx.lineTo(4,8); ctx.closePath(); ctx.fill();
+            // teeth
+            ctx.beginPath();
+            ctx.moveTo(-8,16); ctx.lineTo(-8,22); ctx.moveTo(0,16.5); ctx.lineTo(0,22); ctx.moveTo(8,16); ctx.lineTo(8,22);
+            line(2); ctx.stroke();
+            break;
+          }
+          case "tentacle": {
+            ctx.fillStyle = "#b388ff";
+            // tentacles
+            for (var ti=-2; ti<=2; ti++){
+              ctx.beginPath();
+              ctx.moveTo(ti*8-5, 12);
+              ctx.quadraticCurveTo(ti*9-7, 26, ti*10 + (ti%2?5:-5), 30);
+              ctx.quadraticCurveTo(ti*9+4, 27, ti*8+5, 13);
+              ctx.closePath(); ctx.fill(); line(2.5); ctx.stroke();
+            }
+            // head
+            ctx.beginPath(); ctx.ellipse(0,-4,20,21,0,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            // spots
+            ctx.fillStyle = "#e3ccff";
+            ctx.beginPath(); ctx.arc(-11,-14,3.4,0,Math.PI*2); ctx.arc(13,-9,2.6,0,Math.PI*2); ctx.arc(6,-19,2.2,0,Math.PI*2); ctx.fill();
+            // eyes
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(-7,-4,5.4,0,Math.PI*2); ctx.arc(8,-4,5.4,0,Math.PI*2); ctx.fill(); line(2); ctx.stroke();
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.arc(-7,-3,2.4,0,Math.PI*2); ctx.arc(8,-3,2.4,0,Math.PI*2); ctx.fill();
+            // mouth
+            ctx.beginPath(); ctx.arc(0,5,4,0.15*Math.PI,0.85*Math.PI); line(2.5); ctx.stroke();
+            break;
+          }
+          case "ghost": {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(-19,26);
+            ctx.lineTo(-19,-6);
+            ctx.quadraticCurveTo(-19,-26,0,-26);
+            ctx.quadraticCurveTo(19,-26,19,-6);
+            ctx.lineTo(19,26);
+            // wavy bottom
+            for (var gx=19; gx>-19; gx-=9.5){
+              ctx.quadraticCurveTo(gx-4.75, 18, gx-9.5, 26);
+            }
+            ctx.closePath(); ctx.fill(); line(); ctx.stroke();
+            // arms
+            ctx.beginPath(); ctx.ellipse(-21,4,6,4,-0.5,0,Math.PI*2); ctx.fill(); line(2.5); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(21,4,6,4,0.5,0,Math.PI*2); ctx.fill(); line(2.5); ctx.stroke();
+            // face
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.ellipse(-7,-8,3.4,5,0,0,Math.PI*2); ctx.ellipse(7,-8,3.4,5,0,0,Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(0,3,4,5.6,0,0,Math.PI*2); ctx.fill();
+            // cheeks
+            ctx.fillStyle = "#ffb3c9";
+            ctx.beginPath(); ctx.arc(-13,-1,3.6,0,Math.PI*2); ctx.arc(13,-1,3.6,0,Math.PI*2); ctx.fill();
+            break;
+          }
+          case "eyeball": {
+            // stubby legs
+            ctx.fillStyle = "#ffd23f";
+            ctx.fillRect(-13,20,9,9); line(2.5); ctx.strokeRect(-13,20,9,9);
+            ctx.fillRect(4,20,9,9); ctx.strokeRect(4,20,9,9);
+            // ball
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(0,-1,22,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            // veins
+            ctx.strokeStyle = "#ff5d8f"; ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-20,-8); ctx.quadraticCurveTo(-13,-6,-9,-9);
+            ctx.moveTo(20,4); ctx.quadraticCurveTo(14,3,10,6);
+            ctx.moveTo(-16,12); ctx.quadraticCurveTo(-11,10,-8,12);
+            ctx.stroke();
+            // iris
+            ctx.fillStyle = rar.color;
+            ctx.beginPath(); ctx.arc(0,-1,11.5,0,Math.PI*2); ctx.fill(); line(2.5); ctx.strokeStyle="#14100e"; ctx.stroke();
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.arc(0,-1,5.6,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(-2.4,-3.4,2.2,0,Math.PI*2); ctx.fill();
+            // lashes
+            ctx.strokeStyle = "#14100e"; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-7,-11); ctx.lineTo(-10,-16);
+            ctx.moveTo(0,-12.5); ctx.lineTo(0,-18);
+            ctx.moveTo(7,-11); ctx.lineTo(10,-16);
+            ctx.stroke();
+            break;
+          }
+          case "rat": {
+            // tail
+            ctx.strokeStyle = "#ff9ecb"; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(14,16); ctx.quadraticCurveTo(34,20,30,2); ctx.quadraticCurveTo(28,-8,36,-12); ctx.stroke();
+            line(2.5);
+            // ears
+            ctx.fillStyle = "#9aa3ad";
+            ctx.beginPath(); ctx.arc(-14,-18,9,0,Math.PI*2); ctx.arc(14,-18,9,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            ctx.fillStyle = "#ffb3c9";
+            ctx.beginPath(); ctx.arc(-14,-18,5,0,Math.PI*2); ctx.arc(14,-18,5,0,Math.PI*2); ctx.fill();
+            // body/head
+            ctx.fillStyle = "#b9c2cc";
+            ctx.beginPath(); ctx.ellipse(0,2,20,19,0,0,Math.PI*2); ctx.fill(); line(); ctx.stroke();
+            // snout
+            ctx.fillStyle = "#dfe6ec";
+            ctx.beginPath(); ctx.ellipse(0,10,10,8,0,0,Math.PI*2); ctx.fill(); line(2.5); ctx.stroke();
+            ctx.fillStyle = "#ff5d8f";
+            ctx.beginPath(); ctx.ellipse(0,6,3.6,2.8,0,0,Math.PI*2); ctx.fill(); line(2); ctx.stroke();
+            // tooth
+            ctx.fillStyle = "#fff"; ctx.fillRect(-2.5,13,5,6); line(1.8); ctx.strokeRect(-2.5,13,5,6);
+            // eyes
+            ctx.fillStyle = "#14100e";
+            ctx.beginPath(); ctx.arc(-8,-4,2.8,0,Math.PI*2); ctx.arc(8,-4,2.8,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(-8.8,-4.8,1,0,Math.PI*2); ctx.arc(7.2,-4.8,1,0,Math.PI*2); ctx.fill();
+            // whiskers
+            ctx.strokeStyle = "#14100e"; ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(-9,8); ctx.lineTo(-22,5); ctx.moveTo(-9,11); ctx.lineTo(-22,12);
+            ctx.moveTo(9,8); ctx.lineTo(22,5); ctx.moveTo(9,11); ctx.lineTo(22,12);
+            ctx.stroke();
+            break;
+          }
+        }
+        // rarity badge (star count = tier)
+        var stars = p.rarity==="common"?1 : p.rarity==="uncommon"?2 : p.rarity==="rare"?3 : 4;
+        star(19, -25, 8.5, rar.color);
+        ctx.fillStyle = "#14100e";
+        ctx.font = "900 10px Archivo, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(stars, 19, -24.4);
+        ctx.restore();
+      }
+
+      /* ================= drawing scene ================= */
+      function rr(x,y,w,h,fill){
+        ctx.beginPath(); ctx.rect(x,y,w,h);
+        if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+        line(3); ctx.stroke();
+      }
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        ctx.save();
+        if (S.shake > 0){
+          ctx.translate((Math.random()-0.5)*S.shake*1.6, (Math.random()-0.5)*S.shake*1.6);
+        }
+
+        // ---- cabinet back wall ----
+        var grad = ctx.createLinearGradient(0,0,0,H);
+        grad.addColorStop(0,"#3b1a6e"); grad.addColorStop(0.62,"#2a1450"); grad.addColorStop(1,"#1c0d38");
+        ctx.fillStyle = grad; ctx.fillRect(-10,-10,W+20,H+20);
+        // wallpaper stars
+        ctx.fillStyle = "rgba(255,255,255,.13)";
+        for (var si=0; si<26; si++){
+          var sx = (si*97)%W, sy = (si*61)%330 + 30;
+          ctx.fillRect(sx, sy, 4, 4);
+        }
+        // string lights
+        for (var li=0; li<9; li++){
+          var lx = 30 + li*82, ly = 26 + Math.sin(li*1.4)*7;
+          ctx.beginPath(); ctx.arc(lx,ly,6,0,Math.PI*2);
+          ctx.fillStyle = ["#ffd23f","#ff5d8f","#6ec6ff","#7bd88f"][li%4];
+          ctx.fill(); line(2); ctx.stroke();
+        }
+
+        // ---- prize chute (left) ----
+        rr(26, 356, 104, 172, "#ff8c42");
+        ctx.fillStyle = "#14100e";
+        ctx.font = "16px Bungee, cursive"; ctx.textAlign = "center";
+        ctx.fillText("PRIZE", CHUTE_X, 384);
+        ctx.fillText("CHUTE", CHUTE_X, 404);
+        rr(40, 424, 76, 78, "#241031");
+        ctx.fillStyle = "#6ec6ff"; ctx.font = "20px Bungee, cursive";
+        ctx.fillText("▼", CHUTE_X, 470);
+
+        // ---- pit floor & walls ----
+        rr(140, PIT_TOP, W-156, 136, "#55307e");
+        // plush shadow layer: back wall of pit stripes
+        ctx.save();
+        ctx.beginPath(); ctx.rect(143, PIT_TOP+3, W-162, 60);
+        ctx.clip();
+        for (var st=0; st<12; st++){
+          ctx.fillStyle = st%2 ? "rgba(255,93,143,.20)" : "rgba(255,210,63,.16)";
+          ctx.fillRect(143 + st*52, PIT_TOP, 26, 66);
+        }
+        ctx.restore();
+        ctx.fillStyle = "#6b4396";
+        ctx.fillRect(140, FLOOR_Y-6, W-156, 12);
+        line(3); ctx.strokeRect(140, PIT_TOP, W-156, 136);
+
+        // ---- plushies (back row, then front) ----
+        plushies.filter(function(p){ return p.row===0 && !p.gone && !p.grabbed; }).forEach(drawPlush);
+        plushies.filter(function(p){ return p.row===1 && !p.gone && !p.grabbed; }).forEach(drawPlush);
+
+        // ---- rail ----
+        rr(16, 44, W-32, 22, "#ffd23f");
+        ctx.fillStyle = "#14100e";
+        for (var ri=0; ri<16; ri++) ctx.fillRect(30 + ri*43, 51, 16, 8);
+
+        // ---- carriage + claw ----
+        var cx = clawX(), cy = S.carY;
+        // cable
+        ctx.strokeStyle = "#dfe6ec"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(cx, cy+12); ctx.lineTo(cx, cy + S.cable); ctx.stroke();
+        ctx.strokeStyle = "#14100e"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx-3, cy+12); ctx.lineTo(cx-3, cy + S.cable);
+        ctx.moveTo(cx+3, cy+12); ctx.lineTo(cx+3, cy + S.cable); ctx.stroke();
+        // carriage
+        rr(cx-34, cy-16, 68, 34, "#ff5d8f");
+        ctx.beginPath(); ctx.arc(cx-17, cy-22, 8, 0, Math.PI*2); ctx.arc(cx+17, cy-22, 8, 0, Math.PI*2);
+        ctx.fillStyle = "#14100e"; ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "12px Bungee, cursive"; ctx.textAlign = "center";
+        ctx.fillText("CLAW", cx, cy+3);
+        // claw head
+        var hy = cy + S.cable;
+        rr(cx-20, hy, 40, 20, "#6ec6ff");
+        ctx.beginPath(); ctx.arc(cx, hy+10, 5, 0, Math.PI*2); ctx.fillStyle = "#ffd23f"; ctx.fill(); line(2); ctx.stroke();
+        // prongs
+        var spread = 8 + S.clawOpen*16;
+        ctx.strokeStyle = "#14100e"; ctx.lineWidth = 7; ctx.lineCap = "round";
+        [[-1,0],[0,6],[1,0]].forEach(function(off){
+          var px0 = cx + off[0]*spread*0.7;
+          ctx.beginPath();
+          ctx.moveTo(cx + off[0]*6, hy+20);
+          ctx.quadraticCurveTo(px0, hy+34+off[1], cx + off[0]*(spread+4), hy+42);
+          ctx.stroke();
+          ctx.strokeStyle = "#dfe6ec"; ctx.lineWidth = 3.4;
+          ctx.beginPath();
+          ctx.moveTo(cx + off[0]*6, hy+20);
+          ctx.quadraticCurveTo(px0, hy+34+off[1], cx + off[0]*(spread+4), hy+42);
+          ctx.stroke();
+          ctx.strokeStyle = "#14100e"; ctx.lineWidth = 7;
+        });
+        ctx.lineCap = "butt";
+
+        // held plush under claw
+        if (S.held) drawPlush(S.held);
+
+        // ---- dim lights curse overlay ----
+        var dimA = Math.min(0.62, S.stacks.dim * 0.16);
+        if (dimA > 0){
+          ctx.fillStyle = "rgba(8,2,24," + dimA + ")";
+          ctx.fillRect(-10,-10,W+20,H+20);
+          // claw light cone
+          var rg = ctx.createRadialGradient(cx, hy+30, 8, cx, hy+30, 120);
+          rg.addColorStop(0, "rgba(255,240,180," + Math.min(0.30, dimA) + ")");
+          rg.addColorStop(1, "rgba(255,240,180,0)");
+          ctx.fillStyle = rg;
+          ctx.beginPath(); ctx.arc(cx, hy+30, 120, 0, Math.PI*2); ctx.fill();
+          // flicker
+          if (S.stacks.dim >= 3 && Math.random() < 0.05){
+            ctx.fillStyle = "rgba(8,2,24,0.35)"; ctx.fillRect(-10,-10,W+20,H+20);
+          }
+        }
+
+        // ---- glass shine ----
+        ctx.fillStyle = "rgba(255,255,255,.06)";
+        ctx.beginPath();
+        ctx.moveTo(300,-10); ctx.lineTo(430,-10); ctx.lineTo(300, PIT_TOP); ctx.lineTo(210, PIT_TOP);
+        ctx.closePath(); ctx.fill();
+
+        // ---- particles ----
+        S.particles.forEach(function(pt){
+          ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.color; ctx.fillRect(-pt.size/2, -pt.size/2, pt.size, pt.size);
+          ctx.restore();
+        });
+        ctx.globalAlpha = 1;
+
+        // ---- popups ----
+        S.popups.forEach(function(pp){
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, pp.life*1.4));
+          ctx.font = (pp.big ? "26px" : "17px") + " Bungee, cursive";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 5; ctx.strokeStyle = "#14100e";
+          ctx.strokeText(pp.text, pp.x, pp.y);
+          ctx.fillStyle = pp.color; ctx.fillText(pp.text, pp.x, pp.y);
+          ctx.restore();
+        });
+
+        // ---- phase hints on glass ----
+        ctx.font = "13px Bungee, cursive"; ctx.textAlign = "right";
+        ctx.fillStyle = "rgba(255,255,255,.85)";
+        var hint = S.over ? "" :
+          S.phase === "swing" ? "CLICK / SPACE TO DROP ▸" :
+          S.phase === "drop" || S.phase === "settle" ? "GRAB… GRAB…" :
+          S.held ? "HAUL IT HOME…" : "SO CLOSE…";
+        if (hint) ctx.fillText(hint, W-26, 92);
+
+        ctx.restore();
+      }
+
+      /* ================= main loop ================= */
+      // Game time tracks wall-clock time in fixed 1/60 steps.
+      // requestAnimationFrame drives the loop while the page is visible; a
+      // watchdog interval steps the same advance() whenever rAF stalls
+      // (hidden tab, throttled frame loop), so a drop sequence always plays
+      // out on schedule and can never wedge mid-flight or block input.
+      var last = performance.now(), lastFrame = last;
+      function advance(now){
+        var elapsed = (now - last)/1000; last = now;
+        if (elapsed <= 0 || !S) return;
+        var remaining = Math.min(elapsed, 1.5);
+        while (remaining > 0){
+          var dt = Math.min(1/60, remaining);
+          update(dt);
+          remaining -= dt;
+        }
+      }
+      function frame(now){
+        advance(now);
+        if (S) draw();
+        lastFrame = now;
+        requestAnimationFrame(frame);
+      }
+      setInterval(function(){
+        var now = performance.now();
+        if (now - lastFrame > 160){ advance(now); if (S) draw(); }
+      }, 120);
+
+      newRun();
+      requestAnimationFrame(frame);
+      setTimeout(function(){ storyNextBtn.focus(); }, 120);
+    })();
+    </script>
+  </body>
+</html>

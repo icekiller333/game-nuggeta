@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>The Hearse Grand Prix</title>
+    <style>
+      :root{
+        --ink:#141414;
+        --paper:#fff8e7;
+        --panel:#ffffff;
+        --pink:#ff6b9d;
+        --blue:#4cc9f0;
+        --gold:#ffc300;
+        --green:#06d6a0;
+        --red:#ef476f;
+        --grass:#69d66f;
+        --road:#3a3a4d;
+        --road-edge:#ffd23f;
+        --shadow:6px 6px 0 var(--ink);
+        --shadow-sm:4px 4px 0 var(--ink);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --paper:#23233a;
+          --panel:#2e2e4a;
+          --grass:#3f9e4d;
+        }
+        body{ color:#fff; }
+        .card, .modal-box{ color:#fff; }
+        .card p, .modal-box p{ color:#fff; }
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ height:100%; }
+      body{
+        margin:0; background:var(--paper); color:var(--ink);
+        font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        overflow:hidden; height:100dvh;
+        user-select:none; -webkit-user-select:none; touch-action:none;
+      }
+      button{ font-family:inherit; cursor:pointer; min-height:44px; }
+      #app{ height:100dvh; max-width:480px; margin:0 auto; position:relative; overflow:hidden; background:var(--paper); border-left:3px solid var(--ink); border-right:3px solid var(--ink); }
+      @media (max-width:520px){ #app{ border-left:none; border-right:none; } }
+
+      /* ---------- generic screens ---------- */
+      .screen{ position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; gap:16px; z-index:5; }
+      .screen.on{ display:flex; }
+      .card{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:22px 20px; max-width:340px; width:100%; text-align:center;
+      }
+      .card h1{ font-size:30px; font-weight:900; margin:0 0 10px; line-height:1.05; letter-spacing:.5px; text-transform:uppercase; }
+      .card h2{ font-size:24px; font-weight:900; margin:0 0 10px; line-height:1.1; text-transform:uppercase; }
+      .card p{ font-size:17px; font-weight:600; line-height:1.45; margin:0 0 8px; }
+      .btn{
+        background:var(--gold); color:var(--ink); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        font-size:19px; font-weight:900; text-transform:uppercase; letter-spacing:1px;
+        padding:12px 26px; min-height:52px;
+      }
+      .btn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      .btn.pink{ background:var(--pink); }
+      .btn.blue{ background:var(--blue); }
+      .btn.green{ background:var(--green); }
+      .btn.ghost{ background:var(--panel); }
+      .loadbar{ width:220px; height:22px; border:3px solid var(--ink); background:#fff; overflow:hidden; }
+      .loadbar > div{ height:100%; width:0%; background:var(--pink); transition:width .25s; }
+      .load-title{ font-size:26px; font-weight:900; text-transform:uppercase; text-align:center; line-height:1.1; }
+      .load-sub{ font-weight:700; font-size:14px; text-transform:uppercase; letter-spacing:2px; }
+      .story-tag{ display:inline-block; background:var(--ink); color:#fff; font-weight:900; font-size:12px; letter-spacing:2px; padding:4px 10px; text-transform:uppercase; margin-bottom:12px; }
+      @media (prefers-color-scheme: dark){ .story-tag{ background:#fff; color:#141414; } }
+
+      /* ---------- game screen ---------- */
+      #screen-game{ padding:0; justify-content:flex-start; gap:0; background:var(--grass); }
+      #hud{
+        width:100%; display:flex; align-items:center; gap:8px; padding:6px 10px;
+        background:var(--paper); border-bottom:3px solid var(--ink); z-index:6; flex:0 0 auto;
+      }
+      #hud .heat{ font-weight:900; font-size:16px; text-transform:uppercase; white-space:nowrap; }
+      #pips{ display:flex; gap:4px; }
+      .pip{ width:16px; height:16px; border:2.5px solid var(--ink); background:#fff; }
+      .pip.won{ background:var(--green); }
+      .pip.lost{ background:var(--red); }
+      #hearts{ display:flex; gap:2px; margin-left:auto; align-items:center; padding:4px; }
+      .heart{ width:24px; height:24px; }
+      .heart path{ fill:var(--red); stroke:var(--ink); stroke-width:14; }
+      .heart.off path{ fill:#cfcfcf; }
+      .icon-btn{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+        width:44px; height:44px; min-height:44px; display:flex; align-items:center; justify-content:center; padding:0; flex:0 0 auto;
+      }
+      .icon-btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+      .icon-btn svg{ width:24px; height:24px; }
+
+      #placebar{
+        width:100%; display:flex; align-items:center; gap:10px; padding:5px 12px;
+        background:var(--ink); color:#fff; z-index:6; flex:0 0 auto;
+      }
+      #place{ font-size:20px; font-weight:900; min-width:52px; }
+      #prog{ flex:1; height:14px; background:#fff; border:2px solid #fff; position:relative; overflow:visible; }
+      #prog-fill{ position:absolute; left:0; top:0; bottom:0; background:var(--blue); width:0%; }
+      #prog-leader{ position:absolute; top:-5px; width:4px; height:20px; background:var(--red); left:0%; }
+      #prog-flag{ font-size:13px; font-weight:900; }
+
+      /* track */
+      #track-wrap{ flex:1 1 auto; width:100%; position:relative; overflow:hidden; min-height:0; }
+      #track{
+        position:absolute; left:9%; right:9%; top:0; bottom:0; background:var(--road);
+        border-left:5px solid var(--road-edge); border-right:5px solid var(--road-edge);
+        overflow:hidden;
+      }
+      #dashes{ position:absolute; inset:0;
+        background-image:
+          linear-gradient(to right, transparent calc(33.33% - 3px), #fff calc(33.33% - 3px), #fff calc(33.33% + 3px), transparent calc(33.33% + 3px)),
+          linear-gradient(to right, transparent calc(66.66% - 3px), #fff calc(66.66% - 3px), #fff calc(66.66% + 3px), transparent calc(66.66% + 3px));
+        background-size:100% 56px, 100% 56px;
+        background-repeat:repeat-y;
+        opacity:.55;
+      }
+      .grass-deco{ position:absolute; font-size:20px; opacity:.9; }
+      #finish-line{
+        position:absolute; left:0; right:0; height:26px; display:none;
+        background:repeating-conic-gradient(#141414 0% 25%, #fff 0% 50%) 0 0/26px 26px;
+        border-top:3px solid var(--ink); border-bottom:3px solid var(--ink); z-index:2;
+      }
+      .car{ position:absolute; width:52px; height:88px; margin-left:-26px; z-index:3; transition:left .18s ease-out; will-change:top; }
+      .car svg{ width:100%; height:100%; display:block; filter:drop-shadow(3px 3px 0 rgba(0,0,0,.45)); }
+      #player-car{ z-index:4; }
+      .car.wiggle{ animation:wig .16s infinite; }
+      @keyframes wig{ 0%{ transform:translateX(-2px);} 50%{ transform:translateX(2px);} 100%{ transform:translateX(-2px);} }
+      .car .tele{ position:absolute; top:-24px; left:50%; transform:translateX(-50%); font-size:22px; font-weight:900; color:#fff; background:var(--red); border:2.5px solid var(--ink); width:28px; height:28px; line-height:24px; text-align:center; display:none; }
+      .car.telegraph .tele{ display:block; }
+      .gap-chip{
+        position:absolute; transform:translateX(-50%); z-index:3; display:none;
+        background:var(--ink); color:#fff; font-size:12px; font-weight:900; padding:2px 7px; white-space:nowrap;
+      }
+      #speedlines{ position:absolute; inset:0; pointer-events:none; z-index:2; display:none; }
+      #track-wrap.fast #speedlines{ display:block; }
+      .sline{ position:absolute; top:-30%; width:4px; height:26%; background:rgba(255,255,255,.85); animation:sl .38s linear infinite; }
+      @keyframes sl{ from{ transform:translateY(0);} to{ transform:translateY(520%);} }
+      #pop-text{
+        position:absolute; left:50%; top:34%; transform:translate(-50%,-50%) rotate(-3deg);
+        font-size:34px; font-weight:900; text-transform:uppercase; color:#fff;
+        background:var(--pink); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        padding:6px 16px; z-index:8; display:none; white-space:nowrap;
+      }
+      #pop-text.gold{ background:var(--gold); color:var(--ink); }
+      #pop-text.red{ background:var(--red); }
+      #pop-text.blue{ background:var(--blue); color:var(--ink); }
+      #countdown{
+        position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:9;
+        font-size:84px; font-weight:900; color:#fff; text-shadow:5px 5px 0 var(--ink); pointer-events:none;
+      }
+      .confetti{ position:absolute; width:10px; height:14px; z-index:9; pointer-events:none; animation:cfall 2.4s ease-in forwards; }
+      @keyframes cfall{ to{ transform:translateY(110vh) rotate(640deg); opacity:.7; } }
+      .shake{ animation:shk .45s; }
+      @keyframes shk{ 0%,100%{transform:translate(0,0);} 15%{transform:translate(-9px,4px);} 30%{transform:translate(8px,-5px);} 45%{transform:translate(-7px,-3px);} 60%{transform:translate(6px,5px);} 75%{transform:translate(-4px,2px);} }
+
+      /* meter */
+      #meter-zone{
+        width:100%; padding:8px 12px 6px; background:var(--paper); border-top:3px solid var(--ink); flex:0 0 auto; z-index:6;
+      }
+      #meter-zone.spot, #hud.spot-hearts, #controls.spot, #hud{ position:relative; }
+      #meter-label{ display:flex; justify-content:space-between; font-weight:900; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+      #meter-label .gold-word{ background:var(--gold); padding:0 6px; border:2px solid var(--ink); }
+      #meter{
+        position:relative; height:26px; border:3px solid var(--ink); background:#fff; overflow:hidden;
+      }
+      #meter-gold{ position:absolute; top:0; bottom:0; left:55%; width:30%; background:repeating-linear-gradient(45deg, var(--gold) 0 8px, #ffd94d 8px 16px); border-left:3px solid var(--ink); border-right:3px solid var(--ink); }
+      #meter-red{ position:absolute; top:0; bottom:0; left:85%; width:15%; background:repeating-linear-gradient(45deg, var(--red) 0 8px, #ff8fab 8px 16px); }
+      #meter-fill{ position:absolute; left:0; top:0; bottom:0; width:0%; background:var(--blue); border-right:3px solid var(--ink); }
+      #meter-fill.in-gold{ background:var(--gold); }
+      #meter-fill.in-red{ background:var(--red); }
+
+      /* controls */
+      #controls{
+        width:100%; display:flex; gap:10px; padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+        background:var(--paper); flex:0 0 auto; z-index:6;
+      }
+      .lane-btn{
+        flex:0 0 76px; background:var(--blue); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        font-size:30px; font-weight:900; color:var(--ink); min-height:64px;
+      }
+      .lane-btn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      .lane-btn.locked{ opacity:.45; }
+      #btn-draft{
+        flex:1; background:var(--pink); border:3px solid var(--ink); box-shadow:var(--shadow-sm);
+        font-size:23px; font-weight:900; letter-spacing:2px; color:var(--ink); min-height:64px; text-transform:uppercase;
+        touch-action:none;
+      }
+      #btn-draft.ready{ animation:pulse .6s infinite alternate; }
+      #btn-draft.holding{ background:var(--gold); transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+      @keyframes pulse{ from{ box-shadow:4px 4px 0 var(--ink);} to{ box-shadow:4px 4px 0 var(--ink), 0 0 0 6px var(--gold);} }
+
+      /* tour + modals */
+      .spotlit{ outline:5px solid var(--gold) !important; outline-offset:3px; z-index:30 !important; }
+      #tour-box{
+        position:absolute; left:50%; transform:translateX(-50%); bottom:196px; z-index:40; width:min(330px, calc(100% - 32px));
+        background:var(--panel); border:3px solid var(--ink); box-shadow:var(--shadow); padding:16px; text-align:center; display:none;
+      }
+      #tour-box.top{ bottom:auto; top:120px; }
+      #tour-box p{ font-size:18px; font-weight:800; margin:0 0 12px; line-height:1.35; }
+      .modal{
+        position:absolute; inset:0; background:rgba(10,10,20,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:20px;
+      }
+      .modal.on{ display:flex; }
+      .modal-box{
+        background:var(--panel); border:3px solid var(--ink); box-shadow:var(--shadow);
+        padding:22px 20px; max-width:330px; width:100%; text-align:center;
+      }
+      .modal-box h2{ font-size:25px; font-weight:900; margin:0 0 8px; text-transform:uppercase; line-height:1.1; }
+      .modal-box p{ font-size:16px; font-weight:600; margin:0 0 14px; line-height:1.4; }
+      .modal-box .btn{ width:100%; margin-top:8px; }
+      .big-emoji-art{ margin:0 auto 6px; width:110px; }
+      @media (prefers-reduced-motion: reduce){
+        .car.wiggle, #btn-draft.ready, .sline, .confetti{ animation:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+
+      <!-- LOADING -->
+      <section class="screen on" id="screen-load">
+        <div class="load-title">The Hearse<br/>Grand Prix</div>
+        <div class="loadbar"><div id="load-fill"></div></div>
+        <div class="load-sub">Warming the engine…</div>
+      </section>
+
+      <!-- STORY -->
+      <section class="screen" id="screen-story">
+        <div class="card">
+          <span class="story-tag" id="story-tag">The Funeral Home</span>
+          <h2 id="story-title">Rent Is Due</h2>
+          <p id="story-text"></p>
+        </div>
+        <button class="btn pink" id="btn-story">Next ▸</button>
+      </section>
+
+      <!-- HOW-TO -->
+      <section class="screen" id="screen-howto">
+        <div class="card">
+          <span class="story-tag">How To Race</span>
+          <p style="font-size:19px;">Hold DRAFT behind a rival, then release in the gold to slingshot past.</p>
+        </div>
+        <button class="btn green" id="btn-start">Start ▸</button>
+      </section>
+
+      <!-- GAME -->
+      <section class="screen" id="screen-game">
+        <div id="hud">
+          <span class="heat" id="hud-heat">Heat 1/3</span>
+          <div id="pips"><div class="pip" id="pip0"></div><div class="pip" id="pip1"></div><div class="pip" id="pip2"></div></div>
+          <div id="hearts" aria-label="Hearts"></div>
+          <button class="icon-btn" id="btn-mute" aria-label="Mute"></button>
+          <button class="icon-btn" id="btn-settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4"><circle cx="12" cy="12" r="3.2" fill="#141414"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.5 4.5l2.8 2.8M16.7 16.7l2.8 2.8M19.5 4.5l-2.8 2.8M7.3 16.7l-2.8 2.8"/></svg>
+          </button>
+        </div>
+        <div id="placebar">
+          <span id="place">4TH</span>
+          <div id="prog"><div id="prog-fill"></div><div id="prog-leader"></div></div>
+          <span id="prog-flag">FINISH</span>
+        </div>
+        <div id="track-wrap">
+          <div id="track">
+            <div id="dashes"></div>
+            <div id="finish-line"></div>
+            <div id="speedlines"></div>
+            <div id="cars"></div>
+            <div class="gap-chip" id="gap-chip">↑ 40 M</div>
+          </div>
+          <div id="pop-text"></div>
+          <div id="countdown"></div>
+        </div>
+        <div id="meter-zone">
+          <div id="meter-label"><span>Draft Meter</span><span class="gold-word">Gold = Go</span></div>
+          <div id="meter"><div id="meter-gold"></div><div id="meter-red"></div><div id="meter-fill"></div></div>
+        </div>
+        <div id="controls">
+          <button class="lane-btn" id="btn-left" aria-label="Move left">◀</button>
+          <button id="btn-draft">Hold · Draft</button>
+          <button class="lane-btn" id="btn-right" aria-label="Move right">▶</button>
+        </div>
+        <div id="tour-box">
+          <p id="tour-text"></p>
+          <button class="btn blue" id="btn-tour">Got It</button>
+        </div>
+      </section>
+
+      <!-- HEAT RESULT -->
+      <div class="modal" id="modal-result">
+        <div class="modal-box">
+          <h2 id="result-title">Heat Won</h2>
+          <p id="result-text"></p>
+          <button class="btn green" id="btn-next-heat">Next Heat ▸</button>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="modal" id="modal-settings">
+        <div class="modal-box">
+          <h2>Settings</h2>
+          <p>Sound and run options.</p>
+          <button class="btn blue" id="btn-sound-toggle">Sound: On</button>
+          <button class="btn pink" id="btn-abandon">Abandon Run</button>
+          <button class="btn ghost" id="btn-close-settings">Back ▸</button>
+        </div>
+      </div>
+
+      <!-- END: CUP -->
+      <section class="screen" id="screen-cup">
+        <div class="card">
+          <svg class="big-emoji-art" viewBox="0 0 100 100"><path d="M30 12h40v26c0 14-9 24-20 24S30 52 30 38z" fill="#ffc300" stroke="#141414" stroke-width="4"/><path d="M30 20H14c0 16 8 24 20 25M70 20h16c0 16-8 24-20 25" fill="none" stroke="#141414" stroke-width="4"/><rect x="44" y="62" width="12" height="12" fill="#141414"/><rect x="32" y="74" width="36" height="9" fill="#ef476f" stroke="#141414" stroke-width="3"/></svg>
+          <h1>The Cup Is Yours</h1>
+          <p>The rent is paid. The home survives another month.</p>
+        </div>
+        <button class="btn gold" id="btn-cup-again" style="background:var(--gold);">Race Again ▸</button>
+      </section>
+
+      <!-- END: OVER -->
+      <section class="screen" id="screen-over">
+        <div class="card">
+          <h1 id="over-title">Run Over</h1>
+          <p id="over-text">Two heats lost. The cup slips away.</p>
+        </div>
+        <button class="btn pink" id="btn-over-again">New Run ▸</button>
+      </section>
+
+    </div>
+
+<script>
+"use strict";
+/* ================= TUNING CONSTANTS (live-tunable) =================
+   Starting values from spec. Simulation check (headless, spec physics):
+   at 1000 m a perfect run finished in ~37 s — under the 45–60 s target —
+   so HEAT_DISTANCE was raised to 1200 m. Verified at 1200 m:
+   gold-zone releases win 6/6 heats in ~45.5 s; early releases lose 0/6;
+   never releasing clips 3x and wrecks at ~20 s; passive driving loses
+   (leader finishes at ~51.9 s with the player at 1142 m). */
+var C = {
+  HEAT_DISTANCE: 1200,        // m (spec start 1000, raised per simulation)
+  PLAYER_BASE_SPEED: 22,      // m/s
+  RIVAL_SPEED: 21,            // m/s
+  RIVAL_GAPS: [25, 65, 110],  // m ahead at heat start
+  DRAFT_RANGE: 60,            // m — draft can engage within this gap
+  DRAFT_SPEED: 28,            // m/s while drafting
+  TUCK_RANGE: 15,             // m — meter fills only within this gap
+  TUCK_HOLD_GAP: 10,          // m — bumper distance held while tucked
+  METER_FILL_TIME: 2.4,       // s from 0 to 100%
+  GOLD_LO: 55, GOLD_HI: 85,   // % — slingshot window
+  STALL_SPEED: 12, STALL_TIME: 2.0,
+  SPIN_SPEED: 10, SPIN_TIME: 2.5,
+  SURGE_SPEED: 36, SURGE_TIME: 1.6,
+  CLEAR_AIR_SPEED: 25,        // m/s when all rivals are behind
+  DRIFT_MIN: 6, DRIFT_MAX: 10, DRIFT_TELEGRAPH: 0.8, // s
+  START_HEARTS: 3,
+  HEATS_TO_WIN: 2, HEATS_TOTAL: 3
+};
+
+/* ================= HEARSE ART (distinct SVG per car) ================= */
+function wheels(){ return '<rect x="2" y="12" width="9" height="20" fill="#141414"/><rect x="49" y="12" width="9" height="20" fill="#141414"/><rect x="2" y="66" width="9" height="20" fill="#141414"/><rect x="49" y="66" width="9" height="20" fill="#141414"/>'; }
+var ART = {
+  player: '<svg viewBox="0 0 60 100">' + wheels() +
+    '<rect x="8" y="4" width="44" height="92" fill="#3b2d5c" stroke="#141414" stroke-width="3"/>' +
+    '<rect x="13" y="10" width="34" height="16" fill="#4cc9f0" stroke="#141414" stroke-width="2.5"/>' +
+    '<rect x="13" y="32" width="34" height="44" fill="#57407e" stroke="#ffc300" stroke-width="2.5"/>' +
+    '<rect x="24" y="42" width="12" height="24" fill="#ffc300" stroke="#141414" stroke-width="2"/>' +
+    '<rect x="13" y="82" width="34" height="9" fill="#241a3d" stroke="#141414" stroke-width="2"/>' +
+    '<circle cx="17" cy="8" r="3" fill="#fff"/><circle cx="43" cy="8" r="3" fill="#fff"/></svg>',
+  flower: '<svg viewBox="0 0 60 100">' + wheels() +
+    '<rect x="8" y="4" width="44" height="92" fill="#ffd6e8" stroke="#141414" stroke-width="3"/>' +
+    '<rect x="13" y="10" width="34" height="16" fill="#4cc9f0" stroke="#141414" stroke-width="2.5"/>' +
+    '<rect x="13" y="32" width="34" height="44" fill="#ffb3d1" stroke="#141414" stroke-width="2"/>' +
+    '<g fill="#ef476f"><circle cx="20" cy="40" r="4"/><circle cx="32" cy="36" r="4"/><circle cx="43" cy="42" r="4"/><circle cx="26" cy="52" r="4"/><circle cx="40" cy="56" r="4"/><circle cx="19" cy="64" r="4"/><circle cx="33" cy="68" r="4"/><circle cx="45" cy="70" r="4"/></g>' +
+    '<g fill="#ffc300"><circle cx="20" cy="40" r="1.8"/><circle cx="32" cy="36" r="1.8"/><circle cx="43" cy="42" r="1.8"/><circle cx="26" cy="52" r="1.8"/><circle cx="40" cy="56" r="1.8"/><circle cx="19" cy="64" r="1.8"/><circle cx="33" cy="68" r="1.8"/><circle cx="45" cy="70" r="1.8"/></g>' +
+    '<g fill="#fff"><circle cx="26" cy="44" r="3"/><circle cx="37" cy="48" r="3"/><circle cx="30" cy="60" r="3"/></g>' +
+    '<rect x="13" y="82" width="34" height="9" fill="#e88bb0" stroke="#141414" stroke-width="2"/></svg>',
+  chrome: '<svg viewBox="0 0 60 100">' + wheels() +
+    '<rect x="8" y="4" width="44" height="92" fill="#dfe6ee" stroke="#141414" stroke-width="3"/>' +
+    '<rect x="13" y="10" width="34" height="16" fill="#118ab2" stroke="#141414" stroke-width="2.5"/>' +
+    '<rect x="13" y="32" width="34" height="44" fill="#f4f8fb" stroke="#141414" stroke-width="2"/>' +
+    '<path d="M18 34 L30 74 L24 74 L13 40 Z" fill="#b9c9d8"/><path d="M34 32 L44 66 L39 66 L30 34 Z" fill="#b9c9d8"/>' +
+    '<rect x="13" y="82" width="34" height="9" fill="#9fb4c6" stroke="#141414" stroke-width="2"/>' +
+    '<circle cx="17" cy="8" r="3" fill="#ffc300" stroke="#141414"/><circle cx="43" cy="8" r="3" fill="#ffc300" stroke="#141414"/></svg>',
+  rusty: '<svg viewBox="0 0 60 100">' + wheels() +
+    '<rect x="8" y="4" width="44" height="92" fill="#8a5a33" stroke="#141414" stroke-width="3"/>' +
+    '<rect x="13" y="10" width="34" height="16" fill="#7a8b6f" stroke="#141414" stroke-width="2.5"/>' +
+    '<path d="M15 12 L28 24 M30 11 L24 20" stroke="#141414" stroke-width="1.6"/>' +
+    '<rect x="13" y="32" width="34" height="44" fill="#75502e" stroke="#141414" stroke-width="2"/>' +
+    '<g fill="#d96f32"><circle cx="22" cy="42" r="6"/><circle cx="41" cy="52" r="7"/><circle cx="25" cy="66" r="5"/><circle cx="44" cy="36" r="4"/></g>' +
+    '<g fill="#b34a1f"><circle cx="23" cy="43" r="3"/><circle cx="40" cy="53" r="3.4"/><circle cx="26" cy="67" r="2.4"/></g>' +
+    '<rect x="13" y="82" width="34" height="9" fill="#5d3d20" stroke="#141414" stroke-width="2"/>' +
+    '<circle cx="17" cy="8" r="3" fill="#ffd23f"/><circle cx="43" cy="8" r="3" fill="#5d3d20"/></svg>'
+};
+var RIVAL_ART = ["flower", "chrome", "rusty"];
+var HEAT_LANES = [ [1,0,2], [0,2,1], [2,1,0] ];
+
+/* ================= STATE (exposed read-only via window.__HGP) ================= */
+var S = {
+  screen: "load",            // load | story | howto | game | cup | over
+  phase: "idle",             // idle | countdown | racing | paused | heatEnd | done
+  heat: 1, heatsWon: 0, heatsLost: 0, hearts: C.START_HEARTS,
+  playerDist: 0, playerSpeed: 0, playerLane: 1,
+  meter: 0, drafting: false, draftGap: -1, holding: false,
+  rivals: [ {dist:0,lane:1,speed:C.RIVAL_SPEED}, {dist:0,lane:0,speed:C.RIVAL_SPEED}, {dist:0,lane:2,speed:C.RIVAL_SPEED} ],
+  place: 4, tourStep: 0, muted: false, resumed: false
+};
+window.__HGP = { state: S, constants: C };
+
+/* internal (not on the hook) */
+var G = {
+  surgeT: 0, stallT: 0, spinT: 0, draftTarget: -1, needRepress: false,
+  driftTimer: 7, driftRival: -1, driftLane: -1, telegraphT: 0,
+  countdownT: 0, raf: 0, lastTs: 0, tourPause: false, modalOpen: false,
+  tourDone: false, pendingHeartsTour: false, popT: 0, started: false
+};
+
+/* ================= SAVE (localStorage, save-as-you-go) ================= */
+var SAVE_KEY = "hgp-save-v1";
+function saveRun(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({
+    heat: S.heat, won: S.heatsWon, lost: S.heatsLost, hearts: S.hearts,
+    tourDone: G.tourDone, finished: false
+  })); } catch(e){}
+}
+function loadRun(){
+  try { var raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch(e){ return null; }
+}
+function clearRun(){ try { localStorage.removeItem(SAVE_KEY); } catch(e){} }
+
+/* ================= AUDIO (WebAudio synth, no external files) ================= */
+var AC = null, engOsc = null, engGain = null, engFilter = null;
+function audioInit(){
+  if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    engOsc = AC.createOscillator(); engOsc.type = "sawtooth"; engOsc.frequency.value = 55;
+    engFilter = AC.createBiquadFilter(); engFilter.type = "lowpass"; engFilter.frequency.value = 320;
+    engGain = AC.createGain(); engGain.gain.value = 0;
+    engOsc.connect(engFilter); engFilter.connect(engGain); engGain.connect(AC.destination);
+    engOsc.start();
+  } catch(e){ AC = null; }
+}
+function engineUpdate(){
+  if (!AC || !engGain) return;
+  var on = (S.screen === "game" && (S.phase === "racing" || S.phase === "countdown")) && !S.muted;
+  var target = on ? 0.045 : 0;
+  engGain.gain.setTargetAtTime(target, AC.currentTime, 0.12);
+  if (on) engOsc.frequency.setTargetAtTime(48 + S.playerSpeed * 1.9, AC.currentTime, 0.1);
+}
+function noiseBuffer(){
+  var len = AC.sampleRate * 0.6, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+function whoosh(){
+  if (!AC || S.muted) return;
+  var src = AC.createBufferSource(); src.buffer = noiseBuffer();
+  var bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(320, AC.currentTime);
+  bp.frequency.exponentialRampToValueAtTime(2600, AC.currentTime + 0.45);
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.5, AC.currentTime + 0.1);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.55);
+  src.connect(bp); bp.connect(g); g.connect(AC.destination);
+  src.start(); src.stop(AC.currentTime + 0.6);
+}
+function thud(){
+  if (!AC || S.muted) return;
+  var o = AC.createOscillator(); o.type = "sine";
+  o.frequency.setValueAtTime(130, AC.currentTime);
+  o.frequency.exponentialRampToValueAtTime(38, AC.currentTime + 0.28);
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0.6, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.32);
+  o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.35);
+  var src = AC.createBufferSource(); src.buffer = noiseBuffer();
+  var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500;
+  var g2 = AC.createGain(); g2.gain.setValueAtTime(0.35, AC.currentTime);
+  g2.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.2);
+  src.connect(lp); lp.connect(g2); g2.connect(AC.destination); src.start(); src.stop(AC.currentTime + 0.22);
+}
+function blip(freq, dur){
+  if (!AC || S.muted) return;
+  var o = AC.createOscillator(); o.type = "square"; o.frequency.value = freq;
+  var g = AC.createGain(); g.gain.setValueAtTime(0.12, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+  o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
+}
+</script>
+
+<script>
+"use strict";
+/* ================= DOM ================= */
+function $(id){ return document.getElementById(id); }
+var els = {
+  loadFill: $("load-fill"), storyText: $("story-text"), storyTitle: $("story-title"), storyTag: $("story-tag"), btnStory: $("btn-story"),
+  hudHeat: $("hud-heat"), hearts: $("hearts"), place: $("place"),
+  progFill: $("prog-fill"), progLeader: $("prog-leader"),
+  trackWrap: $("track-wrap"), track: $("track"), dashes: $("dashes"), cars: $("cars"),
+  finishLine: $("finish-line"), gapChip: $("gap-chip"), speedlines: $("speedlines"),
+  pop: $("pop-text"), countdown: $("countdown"),
+  meterFill: $("meter-fill"), meterZone: $("meter-zone"), hud: $("hud"), controls: $("controls"),
+  btnDraft: $("btn-draft"), btnLeft: $("btn-left"), btnRight: $("btn-right"),
+  tourBox: $("tour-box"), tourText: $("tour-text"),
+  modalResult: $("modal-result"), resultTitle: $("result-title"), resultText: $("result-text"),
+  modalSettings: $("modal-settings"), btnAbandon: $("btn-abandon"), btnSoundToggle: $("btn-sound-toggle"),
+  btnMute: $("btn-mute"), overTitle: $("over-title"), overText: $("over-text")
+};
+for (var li = 0; li < 8; li++) {
+  var sl = document.createElement("div"); sl.className = "sline";
+  sl.style.left = (4 + li * 12.5) + "%"; sl.style.animationDelay = (li * 0.07) + "s";
+  els.speedlines.appendChild(sl);
+}
+var carEls = [];
+function buildCars(){
+  els.cars.innerHTML = "";
+  carEls = [];
+  for (var i = 0; i < 3; i++) {
+    var d = document.createElement("div");
+    d.className = "car"; d.innerHTML = ART[RIVAL_ART[i]] + '<div class="tele"></div>';
+    els.cars.appendChild(d); carEls.push(d);
+  }
+  var p = document.createElement("div");
+  p.className = "car"; p.id = "player-car"; p.innerHTML = ART.player;
+  els.cars.appendChild(p); carEls.push(p);
+  p.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); draftPress(); });
+  p.addEventListener("pointerup", function(e){ e.stopPropagation(); draftRelease(); });
+  p.addEventListener("pointercancel", function(){ draftRelease(); });
+}
+var ICON_SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4"><path d="M4 9v6h4l6 5V4L8 9H4z" fill="#141414"/><path d="M17 8c2 2 2 6 0 8M19.5 5.5c3.5 3.5 3.5 9.5 0 13"/></svg>';
+var ICON_SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4"><path d="M4 9v6h4l6 5V4L8 9H4z" fill="#141414"/><path d="M17 9l6 6M23 9l-6 6"/></svg>';
+function renderMute(){ els.btnMute.innerHTML = S.muted ? ICON_SND_OFF : ICON_SND_ON; els.btnSoundToggle.textContent = S.muted ? "Sound: Off" : "Sound: On"; }
+function renderHearts(){
+  els.hearts.innerHTML = "";
+  for (var i = 0; i < C.START_HEARTS; i++) {
+    var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("class", "heart" + (i < S.hearts ? "" : " off"));
+    s.innerHTML = '<path d="M50 84C20 62 8 44 8 29 8 15 19 6 31 6c8 0 15 4 19 11 4-7 11-11 19-11 12 0 23 9 23 23 0 15-12 33-42 55z"/>';
+    els.hearts.appendChild(s);
+  }
+}
+function renderPips(){
+  for (var i = 0; i < 3; i++) {
+    var el = $("pip" + i); el.className = "pip";
+    if (i < S.heatsWon) el.className = "pip won";
+    else if (i - S.heatsWon < S.heatsLost) el.className = "pip lost";
+  }
+  els.hudHeat.textContent = "Heat " + Math.min(S.heat, 3) + "/3";
+}
+function showScreen(name){
+  S.screen = name;
+  var ids = { load: "screen-load", story: "screen-story", howto: "screen-howto", game: "screen-game", cup: "screen-cup", over: "screen-over" };
+  for (var k in ids) $(ids[k]).classList.toggle("on", k === name);
+}
+function pop(text, cls){
+  els.pop.textContent = text; els.pop.className = cls || "";
+  els.pop.id = "pop-text"; els.pop.style.display = "block"; G.popT = 1.1;
+}
+
+/* ================= RENDER (per frame) ================= */
+var VIEW_M = 165; // metres of track visible
+function render(){
+  var tw = els.track.clientWidth, th = els.trackWrap.clientHeight;
+  var pxPerM = th / VIEW_M;
+  var playerY = th * 0.80;
+  var laneX = function(lane){ return tw * (lane * 2 + 1) / 6; };
+  // road scroll
+  els.dashes.style.backgroundPositionY = (S.playerDist * pxPerM % 56) + "px";
+  // rivals
+  var nearestAheadGap = -1;
+  for (var i = 0; i < 3; i++) {
+    var r = S.rivals[i], el = carEls[i];
+    var rel = r.dist - S.playerDist;
+    el.style.left = laneX(r.lane) + "px";
+    el.style.top = (playerY - rel * pxPerM - 44) + "px";
+    el.style.display = (rel < -28 || rel > VIEW_M * 0.86) ? "none" : "block";
+    if (rel > 0 && (nearestAheadGap < 0 || rel < nearestAheadGap)) nearestAheadGap = rel;
+  }
+  // player
+  var p = carEls[3];
+  p.style.left = laneX(S.playerLane) + "px";
+  p.style.top = (playerY - 44) + "px";
+  // finish line
+  var remain = C.HEAT_DISTANCE - S.playerDist;
+  if (remain < VIEW_M * 0.82) {
+    els.finishLine.style.display = "block";
+    els.finishLine.style.top = (playerY - remain * pxPerM - 13) + "px";
+  } else els.finishLine.style.display = "none";
+  // gap chip for nearest rival ahead when off-screen or far
+  var tgt = draftTargetRival();
+  if (tgt && S.phase === "racing") {
+    var g = tgt.dist - S.playerDist;
+    if (g > 30 && !S.drafting) {
+      els.gapChip.style.display = "block";
+      els.gapChip.style.left = laneX(tgt.lane) + "px";
+      els.gapChip.style.top = "6px";
+      els.gapChip.textContent = "↑ " + Math.round(g) + " M";
+    } else els.gapChip.style.display = "none";
+  } else els.gapChip.style.display = "none";
+  // meter
+  els.meterFill.style.width = S.meter + "%";
+  els.meterFill.className = S.meter >= C.GOLD_LO && S.meter <= C.GOLD_HI ? "in-gold" : (S.meter > C.GOLD_HI ? "in-red" : "");
+  els.meterFill.id = "meter-fill";
+  // draft button state
+  var inRange = tgt && (tgt.dist - S.playerDist) <= C.DRAFT_RANGE && (tgt.dist - S.playerDist) > 0 && tgt.lane === S.playerLane;
+  els.btnDraft.classList.toggle("ready", !!inRange && !S.drafting && S.phase === "racing");
+  els.btnDraft.classList.toggle("holding", S.drafting);
+  els.btnDraft.textContent = S.drafting ? "Drafting…" : "Hold · Draft";
+  els.btnLeft.classList.toggle("locked", S.drafting);
+  els.btnRight.classList.toggle("locked", S.drafting);
+  els.trackWrap.classList.toggle("fast", S.drafting || G.surgeT > 0);
+  // place + progress
+  var ord = ["1ST", "2ND", "3RD", "4TH"];
+  els.place.textContent = ord[S.place - 1] || "4TH";
+  els.progFill.style.width = Math.min(100, S.playerDist / C.HEAT_DISTANCE * 100) + "%";
+  var lead = Math.max(S.rivals[0].dist, S.rivals[1].dist, S.rivals[2].dist);
+  els.progLeader.style.left = Math.min(100, lead / C.HEAT_DISTANCE * 100) + "%";
+}
+
+/* ================= GAME LOGIC ================= */
+function draftTargetRival(){
+  // nearest rival ahead in player's lane
+  var best = null, bd = 1e9;
+  for (var i = 0; i < 3; i++) {
+    var r = S.rivals[i];
+    if (r.lane !== S.playerLane) continue;
+    var g = r.dist - S.playerDist;
+    if (g > -2 && g < bd) { bd = g; best = r; }
+  }
+  return best;
+}
+function nearestAheadRival(){
+  var best = null, bd = 1e9;
+  for (var i = 0; i < 3; i++) {
+    var g = S.rivals[i].dist - S.playerDist;
+    if (g > 0 && g < bd) { bd = g; best = S.rivals[i]; }
+  }
+  return best;
+}
+function changeLane(dir){
+  if (S.phase !== "racing" || G.tourPause || G.modalOpen) return;
+  if (S.drafting) return; // locked behind rival while drafting
+  var nl = S.playerLane + dir;
+  if (nl < 0 || nl > 2) return;
+  S.playerLane = nl; blip(220, 0.07);
+}
+function draftPress(){
+  audioInit();
+  if (S.phase !== "racing" || G.tourPause || G.modalOpen) return;
+  S.holding = true;
+}
+function draftRelease(){
+  if (!S.holding) return;
+  S.holding = false;
+  G.needRepress = false;
+  if (!S.drafting) return;
+  S.drafting = false; G.draftTarget = -1;
+  var m = S.meter; S.meter = 0;
+  if (m >= C.GOLD_LO && m <= C.GOLD_HI) {
+    G.surgeT = C.SURGE_TIME; whoosh(); pop("Slingshot!", "gold");
+  } else if (m > C.GOLD_HI) {
+    G.stallT = C.STALL_TIME; pop("Too Late!", "red"); blip(140, 0.25);
+  } else {
+    G.stallT = C.STALL_TIME; pop("Stalled!", "red"); blip(140, 0.25);
+  }
+  maybeHeartsTour();
+}
+function doClip(){
+  S.drafting = false; G.draftTarget = -1; S.meter = 0;
+  G.spinT = C.SPIN_TIME; G.needRepress = true;
+  S.hearts--; renderHearts(); saveRun();
+  thud();
+  els.trackWrap.classList.remove("shake"); void els.trackWrap.offsetWidth; els.trackWrap.classList.add("shake");
+  pop("Clipped!", "red");
+  if (S.hearts <= 0) { wrecked(); }
+  maybeHeartsTour();
+}
+function breakDraft(){
+  S.drafting = false; G.draftTarget = -1; S.meter = 0; G.needRepress = true;
+  pop("Draft Lost", "blue");
+  maybeHeartsTour();
+}
+function step(dt){
+  // timers
+  if (G.surgeT > 0) G.surgeT -= dt;
+  if (G.stallT > 0) G.stallT -= dt;
+  if (G.spinT > 0) G.spinT -= dt;
+  if (G.popT > 0) { G.popT -= dt; if (G.popT <= 0) els.pop.style.display = "none"; }
+
+  // rival drift scheduling
+  if (G.driftRival < 0) {
+    G.driftTimer -= dt;
+    if (G.driftTimer <= 0) {
+      var idx = Math.floor(Math.random() * 3);
+      var r = S.rivals[idx];
+      var options = [r.lane - 1, r.lane + 1].filter(function(l){ return l >= 0 && l <= 2; });
+      G.driftRival = idx; G.driftLane = options[Math.floor(Math.random() * options.length)];
+      G.telegraphT = C.DRIFT_TELEGRAPH;
+      carEls[idx].classList.add("telegraph", "wiggle");
+      carEls[idx].querySelector(".tele").textContent = G.driftLane < r.lane ? "◀" : "▶";
+    }
+  } else {
+    G.telegraphT -= dt;
+    if (G.telegraphT <= 0) {
+      var dr = S.rivals[G.driftRival];
+      if (S.drafting && G.draftTarget === G.driftRival) breakDraft();
+      dr.lane = G.driftLane;
+      carEls[G.driftRival].classList.remove("telegraph", "wiggle");
+      G.driftRival = -1; G.driftLane = -1;
+      G.driftTimer = C.DRIFT_MIN + Math.random() * (C.DRIFT_MAX - C.DRIFT_MIN);
+    }
+  }
+
+  // drafting engage
+  var tgt = draftTargetRival();
+  S.draftGap = tgt ? (tgt.dist - S.playerDist) : -1;
+  if (S.holding && !G.needRepress && !S.drafting && G.surgeT <= 0 && G.stallT <= 0 && G.spinT <= 0
+      && tgt && S.draftGap > 0 && S.draftGap <= C.DRAFT_RANGE) {
+    S.drafting = true; G.draftTarget = S.rivals.indexOf(tgt);
+    if (!G.tourDone && S.tourStep === 1) showTour(2);
+  }
+  if (S.drafting) {
+    var dt2 = S.rivals[G.draftTarget];
+    if (!dt2 || dt2.lane !== S.playerLane) { breakDraft(); tgt = draftTargetRival(); }
+  }
+
+  // speed
+  if (G.surgeT > 0) S.playerSpeed = C.SURGE_SPEED;
+  else if (G.spinT > 0) S.playerSpeed = C.SPIN_SPEED;
+  else if (G.stallT > 0) S.playerSpeed = C.STALL_SPEED;
+  else if (S.drafting) {
+    var gap = S.rivals[G.draftTarget].dist - S.playerDist;
+    S.playerSpeed = gap > C.TUCK_HOLD_GAP ? C.DRAFT_SPEED : C.RIVAL_SPEED;
+    if (gap <= C.TUCK_RANGE) {
+      var wasZero = S.meter === 0;
+      S.meter += 100 / C.METER_FILL_TIME * dt;
+      if (wasZero && !G.tourDone && S.tourStep === 2) showTour(3);
+      if (S.meter >= 100) { doClip(); }
+    }
+  }
+  else if (S.rivals.every(function(r){ return r.dist < S.playerDist; })) S.playerSpeed = C.CLEAR_AIR_SPEED;
+  else S.playerSpeed = C.PLAYER_BASE_SPEED;
+
+  // move
+  S.playerDist += S.playerSpeed * dt;
+  if (S.drafting) { // never pass through the bumper while tucked
+    var maxD = S.rivals[G.draftTarget].dist - 7;
+    if (S.playerDist > maxD) S.playerDist = maxD;
+  }
+  for (var i = 0; i < 3; i++) S.rivals[i].dist += S.rivals[i].speed * dt;
+  S.draftGap = tgt ? (tgt.dist - S.playerDist) : -1;
+
+  // place
+  S.place = 1 + S.rivals.filter(function(r){ return r.dist > S.playerDist; }).length;
+
+  // finish
+  if (S.playerDist >= C.HEAT_DISTANCE) { endHeat(true); return; }
+  if (S.rivals.some(function(r){ return r.dist >= C.HEAT_DISTANCE; })) { endHeat(false); return; }
+}
+function loop(ts){
+  G.raf = requestAnimationFrame(loop);
+  var dt = Math.min(0.05, (ts - G.lastTs) / 1000 || 0); G.lastTs = ts;
+  if (S.screen === "game") {
+    if (S.phase === "countdown") {
+      G.countdownT -= dt;
+      var n = Math.ceil(G.countdownT);
+      els.countdown.textContent = G.countdownT > 0.45 ? String(Math.max(1, n)) : "GO!";
+      if (G.countdownT <= 0) { S.phase = "racing"; els.countdown.style.display = "none"; maybeLaneTour(); }
+    } else if (S.phase === "racing" && !G.tourPause && !G.modalOpen) {
+      step(dt);
+    }
+    render();
+  }
+  engineUpdate();
+}
+
+/* ================= HEAT FLOW ================= */
+function resetHeat(){
+  S.playerDist = 0; S.playerSpeed = C.PLAYER_BASE_SPEED; S.playerLane = 1;
+  S.meter = 0; S.drafting = false; S.holding = false; S.place = 4;
+  G.surgeT = 0; G.stallT = 0; G.spinT = 0; G.draftTarget = -1; G.needRepress = false;
+  G.driftTimer = 5 + Math.random() * 3; G.driftRival = -1; G.driftLane = -1;
+  var lanes = HEAT_LANES[(S.heat - 1) % 3];
+  for (var i = 0; i < 3; i++) {
+    S.rivals[i].dist = C.RIVAL_GAPS[i]; S.rivals[i].lane = lanes[i]; S.rivals[i].speed = C.RIVAL_SPEED;
+    carEls[i].classList.remove("telegraph", "wiggle");
+  }
+  els.pop.style.display = "none";
+}
+function startHeat(){
+  resetHeat(); renderHearts(); renderPips(); saveRun();
+  els.tourBox.style.display = "none"; clearSpot();
+  showScreen("game");
+  S.phase = "countdown"; G.countdownT = 2.4;
+  els.countdown.style.display = "flex"; els.countdown.textContent = "3";
+  render();
+}
+function endHeat(won){
+  S.phase = "heatEnd"; S.drafting = false; S.holding = false; S.meter = 0;
+  els.tourBox.style.display = "none"; clearSpot();
+  if (won) { S.heatsWon++; confetti(); blip(660, 0.15); setTimeout(function(){ blip(880, 0.2); }, 130); }
+  else blip(160, 0.3);
+  renderPips(); saveRun();
+  if (S.heatsWon >= C.HEATS_TO_WIN) { cupWon(); return; }
+  if (S.heatsLost + (won ? 0 : 1) >= 2 && !won) { S.heatsLost++; renderPips(); saveRun(); runOver(); return; }
+  if (!won) S.heatsLost++;
+  renderPips(); saveRun();
+  els.resultTitle.textContent = won ? ("Heat " + S.heat + " — Yours!") : ("Heat " + S.heat + " — Beaten");
+  els.resultText.textContent = won ? "First across the line. The crowd goes mild." : "A rival crossed first. The rent clock ticks louder.";
+  $("btn-next-heat").textContent = "Heat " + (S.heat + 1) + " ▸";
+  G.modalOpen = true; els.modalResult.classList.add("on");
+}
+function cupWon(){
+  clearRun(); S.phase = "done"; showScreen("cup"); confetti(true);
+}
+function runOver(){
+  clearRun(); S.phase = "done";
+  els.overTitle.textContent = "Run Over";
+  els.overText.textContent = "Two heats lost. The cup slips away — and the rent is still due.";
+  showScreen("over");
+}
+function wrecked(){
+  clearRun(); S.phase = "done"; S.drafting = false;
+  els.overTitle.textContent = "The Hearse Is Wrecked";
+  els.overText.textContent = "Three clips. The hearse is towed away in silence.";
+  showScreen("over");
+}
+function confetti(big){
+  var wrap = els.trackWrap, n = big ? 70 : 40;
+  var colors = ["#ff6b9d", "#4cc9f0", "#ffc300", "#06d6a0", "#ffd23f"];
+  for (var i = 0; i < n; i++) {
+    var d = document.createElement("div"); d.className = "confetti";
+    d.style.left = Math.random() * 100 + "%"; d.style.top = "-20px";
+    d.style.background = colors[i % colors.length];
+    d.style.animationDelay = (Math.random() * 0.5) + "s";
+    wrap.appendChild(d);
+    (function(el){ setTimeout(function(){ el.remove(); }, 3400); })(d);
+  }
+}
+
+/* ================= TOUR (one step at a time, in play order) ================= */
+var TOUR = [
+  null,
+  { text: "Tap ◀ ▶ to switch lanes.", target: "controls", top: false },
+  { text: "Hold DRAFT in the slipstream.", target: "controls", top: false, live: true },
+  { text: "Release in the gold to slingshot.", target: "meter", top: false, live: true },
+  { text: "Clips cost a heart. Lose 3, wrecked.", target: "hearts", top: true, live: true }
+];
+function clearSpot(){
+  [els.controls, els.meterZone, els.hearts].forEach(function(e){ e.classList.remove("spotlit"); });
+}
+function showTour(stepNum){
+  if (G.tourDone) return;
+  S.tourStep = stepNum;
+  var t = TOUR[stepNum];
+  // "live" steps fire mid-hold (draft engaged, meter filling). Pausing for
+  // them froze the race under the player's held finger and stranded it
+  // after release, so they show as tips while the race keeps running.
+  // The hearts step fires from draftRelease()/doClip()/breakDraft() — i.e.
+  // exactly at the release/clip moment — so it must never pause either:
+  // pausing there held the earned gold surge frozen (speed stuck, no
+  // distance) until the tip was dismissed. Belt-and-braces: no tour step
+  // may pause while a draft is held or a surge/stall/spin is in flight,
+  // even if a future step forgets its live flag.
+  var inAction = S.drafting || G.surgeT > 0 || G.stallT > 0 || G.spinT > 0;
+  G.tourPause = !t.live && !inAction;
+  els.tourText.textContent = t.text;
+  els.tourBox.classList.toggle("top", !!t.top);
+  els.tourBox.style.display = "block";
+  clearSpot();
+  if (t.target === "controls") els.controls.classList.add("spotlit");
+  if (t.target === "meter") els.meterZone.classList.add("spotlit");
+  if (t.target === "hearts") els.hearts.classList.add("spotlit");
+}
+function maybeLaneTour(){
+  if (!G.tourDone && S.tourStep === 0 && S.heat === 1) showTour(1);
+}
+function maybeHeartsTour(){
+  if (!G.tourDone && S.tourStep === 3) { G.pendingHeartsTour = false; showTour(4); }
+}
+$("btn-tour").addEventListener("click", function(){
+  audioInit();
+  els.tourBox.style.display = "none"; clearSpot(); G.tourPause = false;
+  if (S.tourStep >= 4) { G.tourDone = true; S.tourStep = 0; saveRun(); }
+  blip(440, 0.08);
+});
+
+/* ================= INPUT ================= */
+els.btnLeft.addEventListener("click", function(){ audioInit(); changeLane(-1); });
+els.btnRight.addEventListener("click", function(){ audioInit(); changeLane(1); });
+els.btnDraft.addEventListener("pointerdown", function(e){ e.preventDefault(); els.btnDraft.setPointerCapture && e.pointerId !== undefined && els.btnDraft.setPointerCapture(e.pointerId); draftPress(); });
+els.btnDraft.addEventListener("pointerup", function(e){ e.preventDefault(); draftRelease(); });
+els.btnDraft.addEventListener("pointercancel", function(){ draftRelease(); });
+els.btnDraft.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+/* drag left/right on the track to change lanes */
+var dragX = null;
+els.trackWrap.addEventListener("pointerdown", function(e){ dragX = e.clientX; });
+els.trackWrap.addEventListener("pointerup", function(e){
+  if (dragX === null) return;
+  var dx = e.clientX - dragX; dragX = null;
+  if (Math.abs(dx) > 42) changeLane(dx > 0 ? 1 : -1);
+});
+document.addEventListener("keydown", function(e){
+  if (e.key === "ArrowLeft") changeLane(-1);
+  if (e.key === "ArrowRight") changeLane(1);
+  if (e.key === " " && !e.repeat) { e.preventDefault(); draftPress(); }
+});
+document.addEventListener("keyup", function(e){
+  if (e.key === " ") { e.preventDefault(); draftRelease(); }
+});
+document.addEventListener("contextmenu", function(e){ if (S.screen === "game") e.preventDefault(); });
+
+/* ================= UI FLOW ================= */
+var STORY = [
+  { tag: "The Funeral Home", title: "Rent Is Due", text: "Wheadon & Sons Funeral Home is three months behind. The landlord counts hearses, not tears." },
+  { tag: "The Weekend Races", title: "Saturday Nights", text: "So the hearses race. Win the Grand Prix cup, win the rent money. You're the new driver." }
+];
+var storyIdx = 0;
+function showStory(i){
+  storyIdx = i;
+  els.storyTag.textContent = STORY[i].tag; els.storyTitle.textContent = STORY[i].title; els.storyText.textContent = STORY[i].text;
+  els.btnStory.textContent = i === 0 ? "Next ▸" : "To The Track ▸";
+  showScreen("story");
+}
+els.btnStory.addEventListener("click", function(){
+  audioInit(); blip(440, 0.08);
+  if (storyIdx === 0) showStory(1); else showScreen("howto");
+});
+$("btn-start").addEventListener("click", function(){
+  audioInit(); blip(520, 0.1);
+  S.heat = 1; S.heatsWon = 0; S.heatsLost = 0; S.hearts = C.START_HEARTS;
+  startHeat();
+});
+$("btn-next-heat").addEventListener("click", function(){
+  audioInit(); els.modalResult.classList.remove("on"); G.modalOpen = false;
+  S.heat++; startHeat();
+});
+function newRun(){
+  clearRun();
+  S.heat = 1; S.heatsWon = 0; S.heatsLost = 0; S.hearts = C.START_HEARTS;
+  G.tourDone = false; S.tourStep = 0;
+  showStory(0);
+}
+$("btn-cup-again").addEventListener("click", function(){ audioInit(); newRun(); });
+$("btn-over-again").addEventListener("click", function(){ audioInit(); newRun(); });
+
+/* settings */
+$("btn-settings").addEventListener("click", function(){
+  audioInit(); G.modalOpen = true;
+  els.btnAbandon.textContent = "Abandon Run"; els.btnAbandon.dataset.arm = "";
+  els.modalSettings.classList.add("on");
+});
+$("btn-close-settings").addEventListener("click", function(){
+  els.modalSettings.classList.remove("on"); G.modalOpen = false;
+});
+function toggleMute(){
+  S.muted = !S.muted; renderMute();
+  try { localStorage.setItem("hgp-muted", S.muted ? "1" : "0"); } catch(e){}
+}
+els.btnMute.addEventListener("click", function(){ audioInit(); toggleMute(); });
+els.btnSoundToggle.addEventListener("click", function(){ toggleMute(); });
+els.btnAbandon.addEventListener("click", function(){
+  if (!els.btnAbandon.dataset.arm) {
+    els.btnAbandon.dataset.arm = "1"; els.btnAbandon.textContent = "Sure? Tap Again";
+    return;
+  }
+  els.modalSettings.classList.remove("on"); G.modalOpen = false;
+  newRun();
+});
+
+/* ================= BOOT ================= */
+buildCars();
+try { S.muted = localStorage.getItem("hgp-muted") === "1"; } catch(e){}
+renderMute(); renderHearts(); renderPips();
+var saved = loadRun();
+var pct = 0;
+var loadInt = setInterval(function(){
+  pct += 25; els.loadFill.style.width = pct + "%";
+  if (pct >= 100) {
+    clearInterval(loadInt);
+    setTimeout(function(){
+      if (saved && !saved.finished && (saved.heat > 1 || saved.won > 0 || saved.lost > 0 || saved.hearts < C.START_HEARTS)) {
+        // resume the run at the current heat
+        S.heat = saved.heat; S.heatsWon = saved.won; S.heatsLost = saved.lost; S.hearts = saved.hearts;
+        G.tourDone = !!saved.tourDone; S.resumed = true;
+        startHeat();
+      } else {
+        if (saved && saved.tourDone) { G.tourDone = true; }
+        showStory(0);
+      }
+    }, 250);
+  }
+}, 160);
+G.raf = requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>SLAUGHTER QUOTIENT — Daily Roguelike 2026-10-10</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@500;700&display=swap');
+    :root{
+      color-scheme:light dark;
+      --ink:#171315; --paper:#fff8e7; --panel:#fffdf4; --pink:#ff5aa7; --teal:#3de3cf;
+      --yellow:#ffe34d; --red:#ed2b2b; --muted:#695d62; --steel:#d8ddd8; --shadow:#171315;
+      --good:#1cad78; --veil:rgba(20,15,18,.84);
+    }
+    @media(prefers-color-scheme:dark){:root{
+      --ink:#f8f1dc; --paper:#19171a; --panel:#252126; --pink:#ff6fb4; --teal:#4de5d3;
+      --yellow:#f7d844; --red:#ff4d47; --muted:#c8b9bd; --steel:#474147; --shadow:#050405;
+      --good:#43d69a; --veil:rgba(3,3,4,.9);
+    }}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink)}
+    body{font-family:"IBM Plex Mono",monospace;background-image:linear-gradient(90deg,transparent 96%,color-mix(in srgb,var(--ink) 8%,transparent) 96%),linear-gradient(0deg,transparent 96%,color-mix(in srgb,var(--ink) 8%,transparent) 96%);background-size:23px 23px;overflow-x:hidden}
+    button{font:inherit;color:inherit;touch-action:manipulation}
+    .app{width:min(1180px,100%);margin:auto;padding:14px clamp(10px,2vw,24px) 38px}
+    .mast{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:11px}
+    .brand h1{font:clamp(26px,5vw,58px)/.87 "Archivo Black",sans-serif;letter-spacing:-.045em;margin:0;max-width:720px;text-transform:uppercase}
+    .brand p{margin:8px 0 0;font-weight:700;color:var(--muted);font-size:12px}
+    .mute{border:3px solid var(--ink);background:var(--teal);box-shadow:4px 4px 0 var(--shadow);padding:9px 12px;font-weight:900;min-width:48px}
+    .mute:active,.btn:active,.coin-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow)}
+    .ticker{border:3px solid var(--ink);background:var(--ink);color:var(--paper);overflow:hidden;margin-bottom:12px;white-space:nowrap;font-weight:900;font-size:12px;padding:5px}
+    .ticker span{display:inline-block;animation:ticker 16s linear infinite;padding-left:100%}
+    @keyframes ticker{to{transform:translateX(-100%)}}
+    .hud{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+    .stat{border:3px solid var(--ink);background:var(--panel);box-shadow:4px 4px 0 var(--shadow);padding:8px 10px;min-width:0}
+    .stat b{display:block;font:22px/1 "Archivo Black",sans-serif;white-space:nowrap}
+    .stat small{font-size:10px;font-weight:900;color:var(--muted)}
+    .stat.phase{background:var(--yellow)}
+    .main-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+    .stage{min-width:0}
+    .canvas-wrap{position:relative;border:4px solid var(--ink);background:#4bc3b2;box-shadow:7px 7px 0 var(--shadow);overflow:hidden}
+    canvas{display:block;width:100%;height:clamp(290px,44vw,440px);touch-action:manipulation;cursor:crosshair}
+    .timerbar{height:15px;border-top:3px solid var(--ink);background:var(--panel)}
+    .timerbar i{display:block;height:100%;width:100%;background:var(--red);transition:width .12s linear}
+    .inspect-card{margin-top:12px;border:3px solid var(--ink);background:var(--panel);box-shadow:5px 5px 0 var(--shadow);padding:10px 12px;min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .inspect-card strong{font-family:"Archivo Black",sans-serif}
+    .tell-grid{display:flex;gap:8px;flex-wrap:wrap;font-size:12px}
+    .tell{background:var(--steel);border:2px solid var(--ink);padding:4px 7px;font-weight:900}
+    .scrambled{background:var(--pink)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .btn{border:4px solid var(--ink);box-shadow:5px 5px 0 var(--shadow);background:var(--yellow);padding:12px 16px;font-weight:900;text-transform:uppercase;cursor:pointer;flex:1;min-width:170px}
+    .btn.danger{background:var(--pink)} .btn.teal{background:var(--teal)}
+    .btn:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(1)}
+    .side{display:grid;gap:12px}
+    .side-panel{border:3px solid var(--ink);box-shadow:5px 5px 0 var(--shadow);background:var(--panel);padding:11px}
+    .side-panel h2{font:17px/1 "Archivo Black",sans-serif;margin:0 0 10px;text-transform:uppercase}
+    .laws{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+    .laws li{border:2px solid var(--ink);background:var(--steel);padding:7px;font-size:11px;font-weight:900}
+    .laws li:first-child{background:var(--pink)}
+    .law-hour{background:var(--ink);color:var(--paper);padding:1px 4px;margin-right:4px}
+    .odds{display:grid;gap:6px}
+    .odd{display:flex;justify-content:space-between;border-bottom:2px dashed var(--ink);font-size:12px;padding:3px 0;font-weight:900}
+    .ledger{font-size:11px;line-height:1.5;max-height:210px;overflow:auto}
+    .ledger-item{border-bottom:2px solid var(--steel);padding:6px 0}
+    .bet-panel{display:none;margin-top:14px;border:4px solid var(--ink);background:var(--pink);box-shadow:7px 7px 0 var(--shadow);padding:13px}
+    .bet-panel.show{display:block}
+    .bet-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .bet-head h2{font:20px/1 "Archivo Black",sans-serif;margin:0}
+    .coin-left{border:3px solid var(--ink);background:var(--yellow);padding:6px 9px;font-weight:900}
+    .bet-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .bet-class{border:3px solid var(--ink);background:var(--panel);padding:9px;text-align:center}
+    .bet-class.locked{display:none}
+    .bet-class h3{font:15px/1 "Archivo Black",sans-serif;margin:0 0 4px}
+    .bet-class .od{font-size:11px;color:var(--muted);font-weight:900}
+    .count{font:30px/1 "Archivo Black",sans-serif;margin:8px 0}
+    .stepper{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+    .coin-btn{border:3px solid var(--ink);background:var(--teal);box-shadow:3px 3px 0 var(--shadow);font-weight:900;font-size:20px;padding:5px;cursor:pointer}
+    .coin-btn.minus{background:var(--steel)}
+    .payout-note{font-size:10px;font-weight:900;margin:10px 0 0}
+    .results{display:none;margin-top:14px;border:4px solid var(--ink);background:var(--teal);box-shadow:7px 7px 0 var(--shadow);padding:13px}
+    .results.show{display:block}
+    .results h2{font:22px/1 "Archivo Black",sans-serif;margin:0 0 9px}
+    .result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+    .result-card{border:3px solid var(--ink);background:var(--panel);padding:8px;font-size:10px;font-weight:900}
+    .result-card b{display:block;font-family:"Archivo Black",sans-serif;font-size:13px;margin-bottom:4px}
+    .class-pill{display:inline-block;border:2px solid var(--ink);padding:2px 4px;background:var(--yellow);margin-bottom:4px}
+    .modal-layer{position:fixed;inset:0;z-index:20;background:var(--veil);display:grid;place-items:center;padding:18px}
+    .modal-layer.hide{display:none}
+    .modal{width:min(600px,100%);border:5px solid var(--ink);background:var(--yellow);color:#171315;box-shadow:11px 11px 0 #000;padding:clamp(18px,4vw,34px);position:relative}
+    .modal.story{background:var(--pink)}
+    .modal h2{font:clamp(27px,7vw,48px)/.95 "Archivo Black",sans-serif;text-transform:uppercase;margin:0 0 18px}
+    .modal p{font-size:clamp(15px,3vw,20px);line-height:1.45;font-weight:900;margin:0 0 22px}
+    .modal .btn{width:100%;background:var(--teal)}
+    .how{display:grid;gap:9px;margin:0 0 18px;padding:0;list-style:none}
+    .how li{border:3px solid #171315;background:#fff8e7;padding:9px;font-size:12px;font-weight:900}
+    .how b{font-family:"Archivo Black",sans-serif}
+    .end-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+    .end-stats div{border:3px solid #171315;background:#fff8e7;padding:8px;text-align:center}
+    .end-stats b{display:block;font:21px/1 "Archivo Black",sans-serif}
+    .danger-flash{animation:danger .32s linear}
+    @keyframes danger{50%{background:var(--red);filter:contrast(1.5)}}
+    .shake{animation:shake .38s linear}
+    @keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,5px)}}
+    @keyframes jiggle{0%,100%{transform:rotate(0)}30%{transform:rotate(-1deg)}70%{transform:rotate(1deg)}}
+    .jiggle{animation:jiggle .18s linear 3}
+    @media(max-width:820px){
+      .main-grid{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}.side-panel:last-child{grid-column:1/-1}
+      .hud{grid-template-columns:repeat(3,1fr)}.stat:nth-child(4),.stat:nth-child(5){grid-column:span 1}
+      .mast{align-items:flex-start}.brand h1{font-size:clamp(29px,10vw,46px)}
+    }
+    @media(max-width:520px){
+      .app{padding:9px 8px 28px}.mast{align-items:center}.brand p{font-size:10px}.mute{padding:8px}
+      .hud{grid-template-columns:repeat(2,1fr)}.stat.phase{grid-column:1/-1}.stat b{font-size:19px}
+      canvas{height:370px}.side{grid-template-columns:1fr}.side-panel:last-child{grid-column:auto}
+      .bet-grid{grid-template-columns:repeat(2,1fr)}.result-grid{grid-template-columns:repeat(2,1fr)}
+      .inspect-card{align-items:flex-start;flex-direction:column}.btn{min-width:140px}.modal{padding:18px}.end-stats{grid-template-columns:1fr 1fr}
+    }
+    @media(prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}.ticker span{padding-left:0}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="mast">
+      <div class="brand"><h1>SLAUGHTER<br>QUOTIENT</h1><p>VEX-9 FLOOR LEDGER // DAILY ROGUELIKE 2026-10-10</p></div>
+      <button class="mute" id="mute" aria-label="Toggle sound">SFX ON</button>
+    </header>
+    <div class="ticker"><span>DEAD LABOUR IS STILL LABOUR • ALL WAGERS FINAL • KEEP HANDS CLEAR OF THE TEETH • QUOTA IS MERCY • </span></div>
+
+    <section class="hud" aria-label="Run statistics">
+      <div class="stat phase"><small>PHASE</small><b id="phaseText">LOCKED</b></div>
+      <div class="stat"><small>HOUR</small><b id="hourText">0 / 6</b></div>
+      <div class="stat"><small>BANKROLL</small><b id="bankrollText">36 ¢</b></div>
+      <div class="stat"><small>QUOTA</small><b id="tonsText">0.0 / 12t</b></div>
+      <div class="stat"><small>INSPECT CLOCK</small><b id="clockText">—</b></div>
+    </section>
+
+    <div class="main-grid">
+      <main class="stage">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="gameCanvas" aria-label="Six haunted carcasses moving on the VEX-9 conveyor. Tap one to inspect its tells."></canvas>
+          <div class="timerbar"><i id="timerFill"></i></div>
+        </div>
+        <div class="inspect-card" id="inspectCard">
+          <strong>TAP A CARCASS TO READ IT</strong><div class="tell-grid"><span class="tell">TREMOR ?</span><span class="tell">MARBLING ?</span><span class="tell">DRIP ?</span></div>
+        </div>
+        <div class="actions"><button class="btn teal" id="betNow" disabled>PLACE BETS NOW</button></div>
+
+        <section class="bet-panel" id="betPanel">
+          <div class="bet-head"><h2>LAY THE LINE</h2><div class="coin-left">UNPLACED <span id="coinsLeft">12</span></div></div>
+          <div class="bet-grid" id="betGrid"></div>
+          <p class="payout-note">PAYOUT = BET × ODDS × SHARE OF THIS LINE. Allocate every available coin.</p>
+          <div class="actions"><button class="btn danger" id="weighBtn" disabled>WEIGH THE LINE</button></div>
+        </section>
+
+        <section class="results" id="results">
+          <h2 id="resultTitle">THE LINE SPEAKS</h2>
+          <div class="result-grid" id="resultGrid"></div>
+          <div class="actions"><button class="btn" id="nextBtn">NEXT HOUR</button></div>
+        </section>
+      </main>
+
+      <aside class="side">
+        <section class="side-panel"><h2>Floor laws</h2><ol class="laws" id="laws"><li>NO ACTIVE LAWS. YET.</li></ol></section>
+        <section class="side-panel"><h2>Posted odds</h2><div class="odds" id="oddsList"></div></section>
+        <section class="side-panel"><h2>Bookie's notes</h2><div class="ledger" id="ledger"><div class="ledger-item">Tells are honest, not certain. Archetypes keep their habits between runs.</div></div></section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="modalLayer">
+    <section class="modal story" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">NIGHT SHIFT</h2>
+      <p id="modalText">The VEX-9 meat works ran 200 years on living backs. Now the dead run the line — and the line still takes bets.</p>
+      <button class="btn" id="modalBtn">CONTINUE</button>
+    </section>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  const $=s=>document.querySelector(s);
+  const canvas=$('#gameCanvas'), ctx=canvas.getContext('2d');
+  const app=$('#app'), wrap=$('#canvasWrap');
+  const modalLayer=$('#modalLayer'), modal=$('#modal'), modalTitle=$('#modalTitle'), modalText=$('#modalText'), modalBtn=$('#modalBtn');
+  const classes=['LIGHT','MEATY','HEAVY','BONE'];
+  const odds={LIGHT:3.1,MEATY:2.05,HEAVY:2.85,BONE:9};
+  const colors={LIGHT:'#ffe34d',MEATY:'#ff5aa7',HEAVY:'#3de3cf',BONE:'#f7f1df'};
+  const laws=[
+    {hour:2,text:'BELT RUNS FASTER — shorter inspect window.'},
+    {hour:3,text:'CURSED BONE CLASS OPENS.'},
+    {hour:4,text:'RIGGED LAMP — some visible tells are scrambled.'},
+    {hour:5,text:'GRINDER TAX — wager pool shrinks to 11.'},
+    {hour:6,text:'FULL SPEED BELT + SCRAMBLED TELLS.'}
+  ];
+  const archetypes=[
+    {id:'pig',name:'SWIFT-TWITCH PIG',base:[.19,.28,.48,.05],bias:'Hard tremor leans HEAVY.'},
+    {id:'cow',name:'MARBLED COW SIDE',base:[.08,.38,.49,.05],bias:'Dense marbling leans HEAVY.'},
+    {id:'goat',name:'DROOLING GOAT HEAD',base:[.28,.45,.19,.08],bias:'Fast drip leans MEATY; dry eyes hide BONE.'},
+    {id:'sack',name:'TWITCHING SACK',base:[.48,.27,.18,.07],bias:'Soft tremor usually stays LIGHT.'},
+    {id:'chicken',name:'LIMP CHICKEN FLOCK',base:[.58,.27,.11,.04],bias:'Low marbling strongly leans LIGHT.'},
+    {id:'lump',name:'PULSING UNKNOWN LUMP',base:[.13,.29,.35,.23],bias:'Extreme tells can expose cursed BONE.'}
+  ];
+  const st={screen:0,started:false,phase:'locked',hour:0,bankroll:36,tons:0,bets:{},carcasses:[],selected:-1,timeLeft:0,timerMax:0,lastTick:0,running:false,muted:false,audio:null,particles:[],shake:0,ledger:[],wins:0,totalWagered:0,totalPaid:0,layout:[]};
+  let anim=0, timerLoop=0;
+
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+  function rng(a,b){return a+Math.random()*(b-a)}
+  function level(v){return v<.34?'LOW':v<.67?'MID':'HIGH'}
+  function choose(weights){let r=Math.random(),sum=0;for(let i=0;i<weights.length;i++){sum+=weights[i];if(r<=sum)return i}return weights.length-1}
+  function sound(type){
+    if(st.muted)return;
+    try{
+      if(!st.audio)st.audio=new (window.AudioContext||window.webkitAudioContext)();
+      if(st.audio.state==='suspended')st.audio.resume();
+      const ac=st.audio,o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);
+      const now=ac.currentTime;
+      let f=type==='coin'?900:type==='slam'?90:type==='bad'?130:420;
+      o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(type==='slam'?45:f*1.45,now+.12);
+      g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(type==='slam'?.15:.07,now+.01);g.gain.exponentialRampToValueAtTime(.0001,now+.16);
+      o.start(now);o.stop(now+.18);
+    }catch(e){}
+  }
+  $('#mute').addEventListener('click',function(){st.muted=!st.muted;this.textContent=st.muted?'SFX OFF':'SFX ON';if(!st.muted)sound('coin')});
+
+  function showStoryStep(){
+    if(st.screen===0){
+      modal.className='modal story'; modalTitle.textContent='NIGHT SHIFT';
+      modalText.textContent='The VEX-9 meat works ran 200 years on living backs. Now the dead run the line — and the line still takes bets.';
+      modalBtn.textContent='CONTINUE';
+    }else if(st.screen===1){
+      modal.className='modal story'; modalTitle.textContent='THE QUOTA';
+      modalText.textContent="You are the Floor Bookie. Tonight's quota: 12 TONS. Read the carcasses. Lay your odds. Go broke and the grinder takes you too.";
+      modalBtn.textContent='SHOW ME THE FLOOR';
+    }else{
+      modal.className='modal'; modalTitle.textContent='HOW THE BOOK RUNS'; modalText.textContent='';
+      modalText.innerHTML='<ul class="how"><li><b>1 · INSPECT</b> Tap carcasses. Read tremor, marbling, and drip before the clock dies.</li><li><b>2 · BET</b> Place all 12 coins across weight classes. From Hour 5, the grinder eats one.</li><li><b>3 · WEIGH</b> The line reveals. Your payout follows class odds × line share.</li><li><b>WIN</b> Survive 6 hours and process 12 tons. Bankroll 0 means the grinder wins.</li><li><b>CONTROLS</b> Click or tap carcasses and buttons.</li></ul>';
+      modalBtn.textContent='CLOCK IN';
+    }
+  }
+  modalBtn.addEventListener('click',function(){
+    sound('coin');
+    if(st.phase==='complete'||st.phase==='dead'){modalLayer.classList.add('hide');startRun();return}
+    if(st.screen<2){st.screen++;showStoryStep()}else{modalLayer.classList.add('hide');startRun()}
+  });
+
+  function normalize(arr){const s=arr.reduce((a,b)=>a+b,0);return arr.map(v=>v/s)}
+  function makeCarcass(a,index){
+    const trueT={tremor:Math.random(),marble:Math.random(),drip:Math.random()};
+    let w=a.base.slice();
+    if(a.id==='pig'){w[2]+=trueT.tremor*.25;w[0]+=(1-trueT.tremor)*.18}
+    if(a.id==='cow'){w[2]+=trueT.marble*.3;w[1]+=(1-trueT.marble)*.18}
+    if(a.id==='goat'){w[1]+=trueT.drip*.24;w[3]+=(1-trueT.drip)*.09}
+    if(a.id==='sack'){w[0]+=(1-trueT.tremor)*.25;w[2]+=trueT.tremor*.22}
+    if(a.id==='chicken'){w[0]+=(1-trueT.marble)*.25;w[1]+=trueT.marble*.18}
+    if(a.id==='lump'){w[3]+=(trueT.tremor+trueT.drip>1.38)?.34:0;w[2]+=trueT.marble*.16}
+    w=normalize(w);
+    let ci=choose(w);if(st.hour<3&&ci===3)ci=Math.random()<.55?2:1;
+    const cls=classes[ci];
+    const ranges={LIGHT:[.18,.30],MEATY:[.31,.44],HEAVY:[.46,.62],BONE:[.68,.9]};
+    const weight=rng(ranges[cls][0],ranges[cls][1]);
+    const shown={...trueT};let scrambled=[];
+    if(st.hour>=4){
+      const keys=['tremor','marble','drip'];const key=keys[(index+st.hour)%3];shown[key]=1-trueT[key];scrambled.push(key);
+      if(st.hour===6&&index%2===0){const key2=keys[(index+st.hour+1)%3];shown[key2]=clamp(trueT[key2]+rng(-.55,.55),0,1);scrambled.push(key2)}
+    }
+    return {a,trueT,shown,scrambled,cls,weight,freeze:0,x:0,y:0,rot:rng(-.08,.08),phase:rng(0,6.2)};
+  }
+  function startRun(){
+    Object.assign(st,{started:true,phase:'inspect',hour:0,bankroll:36,tons:0,bets:{},selected:-1,wins:0,totalWagered:0,totalPaid:0,ledger:[]});
+    nextHour();
+  }
+  function nextHour(){
+    st.hour++;
+    if(st.hour>6){finish(true);return}
+    st.phase='inspect';st.selected=-1;st.bets={LIGHT:0,MEATY:0,HEAVY:0,BONE:0};
+    st.carcasses=archetypes.map((a,i)=>makeCarcass(a,i));
+    st.timerMax=[0,18,14,12,10,9,7][st.hour];st.timeLeft=st.timerMax;st.lastTick=performance.now();st.running=true;
+    $('#betPanel').classList.remove('show');$('#results').classList.remove('show');$('#betNow').disabled=false;
+    $('#inspectCard').innerHTML='<strong>TAP A CARCASS TO READ IT</strong><div class="tell-grid"><span class="tell">TREMOR ?</span><span class="tell">MARBLING ?</span><span class="tell">DRIP ?</span></div>';
+    updateAll();
+    cancelAnimationFrame(timerLoop);timerLoop=requestAnimationFrame(tickTimer);
+    sound('coin');
+  }
+  function tickTimer(now){
+    if(!st.running||st.phase!=='inspect')return;
+    const dt=Math.min(.1,(now-st.lastTick)/1000);st.lastTick=now;st.timeLeft=Math.max(0,st.timeLeft-dt);
+    $('#clockText').textContent=st.timeLeft.toFixed(1)+'s';$('#timerFill').style.width=(100*st.timeLeft/st.timerMax)+'%';
+    if(st.timeLeft<=0){beginBet()}else timerLoop=requestAnimationFrame(tickTimer);
+  }
+  function beginBet(){
+    if(st.phase!=='inspect')return;
+    st.running=false;st.phase='bet';st.timeLeft=0;$('#clockText').textContent='CLOSED';$('#timerFill').style.width='0%';
+    $('#betNow').disabled=true;$('#betPanel').classList.add('show');renderBet();updateAll();sound('coin');
+  }
+  $('#betNow').addEventListener('click',beginBet);
+
+  function poolSize(){return st.hour>=5?11:12}
+  function placed(){return classes.reduce((s,c)=>s+(st.bets[c]||0),0)}
+  function renderBet(){
+    const bone=st.hour>=3;
+    $('#betGrid').innerHTML=classes.map(c=>'<div class="bet-class '+(c==='BONE'&&!bone?'locked':'')+'"><h3>'+icon(c)+' '+c+'</h3><div class="od">PAYS ×'+odds[c].toFixed(2)+'</div><div class="count" id="count'+c+'">'+(st.bets[c]||0)+'</div><div class="stepper"><button class="coin-btn minus" data-c="'+c+'" data-d="-1" aria-label="Remove coin from '+c+'">−</button><button class="coin-btn" data-c="'+c+'" data-d="1" aria-label="Add coin to '+c+'">＋</button></div></div>').join('');
+    $('#betGrid').querySelectorAll('button').forEach(b=>b.addEventListener('click',function(){
+      const c=this.dataset.c,d=+this.dataset.d;
+      if(d>0&&placed()>=poolSize())return;
+      if(d<0&&st.bets[c]<=0)return;
+      st.bets[c]+=d;sound('coin');this.closest('.bet-class').classList.remove('jiggle');void this.closest('.bet-class').offsetWidth;this.closest('.bet-class').classList.add('jiggle');renderBetStatus();
+    }));renderBetStatus();
+  }
+  function renderBetStatus(){
+    classes.forEach(c=>{const el=$('#count'+c);if(el)el.textContent=st.bets[c]||0});
+    const left=poolSize()-placed();$('#coinsLeft').textContent=left;$('#weighBtn').disabled=left!==0;
+  }
+  function icon(c){return c==='LIGHT'?'◔':c==='MEATY'?'◆':c==='HEAVY'?'⬢':'☠'}
+  $('#weighBtn').addEventListener('click',weigh);
+  function weigh(){
+    if(st.phase!=='bet'||placed()!==poolSize())return;
+    // Outcomes and all accounting resolve here, synchronously, before any effects.
+    st.phase='weigh';
+    const counts={LIGHT:0,MEATY:0,HEAVY:0,BONE:0};let hourTons=0;
+    st.carcasses.forEach(c=>{counts[c.cls]++;hourTons+=c.weight});
+    let payout=0;classes.forEach(c=>{payout+=st.bets[c]*odds[c]*(counts[c]/6)});payout=Math.round(payout);
+    const stake=poolSize();st.bankroll=Math.max(0,st.bankroll-stake+payout);st.tons+=hourTons;st.totalWagered+=stake;st.totalPaid+=payout;if(payout>stake)st.wins++;
+    st.last={counts,payout,stake,hourTons};
+    st.ledger.unshift('H'+st.hour+': '+hourTons.toFixed(2)+'t • stake '+stake+' • paid '+payout+' • '+classes.filter(c=>counts[c]).map(c=>c+' '+counts[c]).join(' / '));
+    $('#betPanel').classList.remove('show');showResults();updateAll();
+    wrap.classList.remove('shake');void wrap.offsetWidth;wrap.classList.add('shake');
+    app.classList.remove('danger-flash');if(payout<stake){void app.offsetWidth;app.classList.add('danger-flash');sound('bad')}else sound('slam');
+    burst(payout>=stake?90:35,payout>=stake?'good':'bad');
+  }
+  function showResults(){
+    const r=st.last;$('#results').classList.add('show');
+    const delta=Math.abs(r.payout-r.stake);
+    $('#resultTitle').textContent=(r.payout>=r.stake?'THE HOUSE COUGHS UP ':'THE GRINDER KEEPS ')+delta+' COIN'+(delta===1?'':'S');
+    $('#resultGrid').innerHTML=st.carcasses.map(c=>'<article class="result-card"><b>'+c.a.name+'</b><span class="class-pill" style="background:'+colors[c.cls]+'">'+c.cls+' · '+c.weight.toFixed(2)+'t</span><br>TRUE: TREMOR '+level(c.trueT.tremor)+' · MARBLE '+level(c.trueT.marble)+' · DRIP '+level(c.trueT.drip)+'<br><em>'+c.a.bias+'</em></article>').join('');
+    $('#nextBtn').textContent=st.bankroll<=0?'FACE THE GRINDER':st.hour>=6?'SHIFT TALLY':'NEXT HOUR';
+  }
+  $('#nextBtn').addEventListener('click',function(){
+    if(st.bankroll<=0){finish(false);return}
+    if(st.hour>=6){finish(st.tons>=12);return}
+    nextHour();
+  });
+
+  function finish(win){
+    st.running=false;st.phase=win?'complete':'dead';updateAll();modalLayer.classList.remove('hide');modal.className='modal '+(win?'':'story');
+    modalTitle.textContent=win?'SHIFT COMPLETE':'RUN OVER';
+    modalText.innerHTML=(win?'The quota stamp hits like a gunshot. You leave VEX-9 richer, alive, and only lightly haunted.':'The ledger is empty. The grinder has room for one more line item.')+'<div class="end-stats"><div><b>'+st.tons.toFixed(2)+'t</b>processed</div><div><b>'+st.bankroll+'¢</b>bankroll</div><div><b>'+st.hour+'/6</b>hours</div><div><b>'+st.wins+'</b>profitable lines</div><div><b>'+st.totalWagered+'</b>wagered</div><div><b>'+st.totalPaid+'</b>paid</div></div>';
+    modalBtn.textContent='RUN IT AGAIN';
+  }
+
+  function updateAll(){
+    $('#phaseText').textContent=st.phase.toUpperCase();$('#hourText').textContent=st.hour+' / 6';$('#bankrollText').textContent=st.bankroll+' ¢';$('#tonsText').textContent=st.tons.toFixed(1)+' / 12t';
+    if(st.phase!=='inspect'&&st.phase!=='locked')$('#clockText').textContent=st.phase==='bet'?'CLOSED':'—';
+    const active=laws.filter(l=>l.hour<=st.hour).reverse();$('#laws').innerHTML=active.length?active.map(l=>'<li><span class="law-hour">H'+l.hour+'</span>'+l.text+'</li>').join(''):'<li>NO ACTIVE LAWS. YET.</li>';
+    $('#oddsList').innerHTML=classes.filter(c=>c!=='BONE'||st.hour>=3).map(c=>'<div class="odd"><span>'+icon(c)+' '+c+'</span><span>×'+odds[c].toFixed(2)+'</span></div>').join('');
+    $('#ledger').innerHTML='<div class="ledger-item">Tells are honest, not certain. Archetypes keep their habits between runs.</div>'+st.ledger.map(x=>'<div class="ledger-item">'+x+'</div>').join('');
+  }
+
+  function inspectAt(x,y){
+    if(st.phase!=='inspect')return;
+    for(let i=st.layout.length-1;i>=0;i--){const r=st.layout[i];if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h){
+      st.selected=i;const c=st.carcasses[i];c.freeze=1.25;sound('coin');
+      $('#inspectCard').innerHTML='<strong>'+c.a.name+'</strong><div class="tell-grid">'+[['tremor','TREMOR'],['marble','MARBLING'],['drip','DRIP']].map(k=>'<span class="tell '+(c.scrambled.includes(k[0])?'scrambled':'')+'">'+k[1]+' '+level(c.shown[k[0]])+(c.scrambled.includes(k[0])?' ?':'')+'</span>').join('')+'</div>';
+      return;
+    }}
+  }
+  function pointer(e){const r=canvas.getBoundingClientRect();const p=e.touches?e.touches[0]:e;inspectAt((p.clientX-r.left)*canvas.width/r.width,(p.clientY-r.top)*canvas.height/r.height)}
+  canvas.addEventListener('click',pointer);
+
+  function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d)}
+  window.addEventListener('resize',resize);resize();
+  function draw(now){
+    const W=canvas.width,H=canvas.height,d=window.devicePixelRatio||1;ctx.clearRect(0,0,W,H);
+    const cssW=W/Math.min(2,d),cssH=H/Math.min(2,d);ctx.save();ctx.scale(W/cssW,H/cssH);
+    drawFactory(cssW,cssH,now);
+    if(st.carcasses.length)drawCarcasses(cssW,cssH,now);
+    drawParticles();ctx.restore();anim=requestAnimationFrame(draw);
+  }
+  function drawFactory(W,H,now){
+    ctx.fillStyle='#48c7b4';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#2b2528';for(let x=0;x<W;x+=54){ctx.fillRect(x,0,26,55);ctx.fillRect(x+8,55,10,28)}
+    ctx.fillStyle='#ffe34d';ctx.fillRect(0,H*.64,W,H*.36);ctx.strokeStyle='#171315';ctx.lineWidth=5;ctx.strokeRect(-2,H*.64,W+4,H*.36+2);
+    const off=(now*.08)%48;for(let x=-48+off;x<W+48;x+=48){ctx.fillStyle='#5a5457';ctx.beginPath();ctx.arc(x,H*.72,13,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#aaa2a4';ctx.beginPath();ctx.arc(x,H*.72,5,0,Math.PI*2);ctx.fill()}
+    ctx.fillStyle='#171315';ctx.fillRect(0,H*.78,W,H*.1);
+    ctx.fillStyle='#ed2b2b';ctx.font='900 13px IBM Plex Mono';ctx.fillText('VEX-9 // DO NOT FEED THE WAGE DEAD',12,23);
+    // scale
+    ctx.fillStyle='#fff8e7';ctx.strokeStyle='#171315';ctx.lineWidth=5;ctx.fillRect(W-135,H*.48,110,72);ctx.strokeRect(W-135,H*.48,110,72);
+    ctx.fillStyle='#ff5aa7';ctx.fillRect(W-119,H*.5,78,28);ctx.strokeRect(W-119,H*.5,78,28);ctx.fillStyle='#171315';ctx.font='900 12px IBM Plex Mono';ctx.fillText('SCALE',W-104,H*.535);
+  }
+  function drawCarcasses(W,H,now){
+    const mobile=W<620;st.layout=[];
+    st.carcasses.forEach((c,i)=>{
+      const cols=mobile?3:6,rows=mobile?2:1;
+      const col=i%cols,row=Math.floor(i/cols);const cellW=W/cols,cellH=(H*.58)/rows;
+      const beltY=mobile?72+row*(H*.42):H*.16;
+      const cx=col*cellW+cellW/2+Math.sin(now*.0017+c.phase)*(st.phase==='inspect'&&c.freeze<=0?7:1);
+      const cy=beltY+cellH*.36+Math.sin(now*.004+c.phase)*(st.phase==='inspect'&&c.freeze<=0?2.5:0);
+      c.freeze=Math.max(0,c.freeze-.016);
+      const scale=Math.min(1.05,cellW/120)*(mobile?.9:1);
+      st.layout.push({x:col*cellW+4,y:beltY-8,w:cellW-8,h:cellH*.8});
+      ctx.save();ctx.translate(cx,cy);ctx.scale(scale,scale);ctx.rotate(c.rot+(c.freeze>0?0:Math.sin(now*.01*c.shown.tremor+c.phase)*.045*c.shown.tremor));
+      if(i===st.selected){ctx.fillStyle='#fff8e7';ctx.strokeStyle='#171315';ctx.lineWidth=4;ctx.fillRect(-50,-57,100,105);ctx.strokeRect(-50,-57,100,105)}
+      drawThing(c.a.id,ctx,now,c);ctx.restore();
+      ctx.fillStyle='#171315';ctx.textAlign='center';ctx.font='900 '+(mobile?9:10)+'px IBM Plex Mono';ctx.fillText((i+1)+' '+c.a.name.split(' ')[0],cx,cy+cellH*.32);ctx.textAlign='left';
+    });
+  }
+  function line(x1,y1,x2,y2,w=4){ctx.lineWidth=w;ctx.strokeStyle='#171315';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+  function oval(x,y,rx,ry,fill){ctx.fillStyle=fill;ctx.strokeStyle='#171315';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
+  function drawThing(id,g,now,c){
+    const pulse=1+Math.sin(now*.008+c.phase)*.05;
+    if(id==='pig'){
+      oval(0,0,38,24,'#ff7eae');oval(32,-2,15,13,'#ff9bc2');oval(39,-2,5,4,'#171315');
+      g.fillStyle='#ff7eae';g.strokeStyle='#171315';g.lineWidth=4;g.beginPath();g.moveTo(18,-19);g.lineTo(27,-38);g.lineTo(33,-17);g.fill();g.stroke();line(-22,18,-28,35);line(2,20,5,36);g.beginPath();g.arc(-40,-2,9,0,Math.PI*1.7);g.stroke();
+    }else if(id==='cow'){
+      g.fillStyle='#cf3f54';g.strokeStyle='#171315';g.lineWidth=4;g.beginPath();g.moveTo(-33,-35);g.lineTo(30,-28);g.lineTo(38,24);g.lineTo(-10,35);g.lineTo(-35,12);g.closePath();g.fill();g.stroke();
+      g.strokeStyle='#fff1c7';g.lineWidth=5;for(let i=0;i<4;i++){g.beginPath();g.moveTo(-25+i*15,-24);g.bezierCurveTo(-12+i*10,-8,-25+i*18,10,-8+i*12,26);g.stroke()}
+    }else if(id==='goat'){
+      oval(0,1,28,29,'#e8d3a2');g.fillStyle='#ffe34d';g.strokeStyle='#171315';g.lineWidth=4;g.beginPath();g.moveTo(-20,-22);g.lineTo(-38,-42);g.lineTo(-26,-8);g.moveTo(20,-22);g.lineTo(38,-42);g.lineTo(26,-8);g.stroke();
+      oval(-10,-4,4,6,'#ed2b2b');oval(10,-4,4,6,'#ed2b2b');g.fillStyle='#3de3cf';g.beginPath();g.moveTo(7,25);g.quadraticCurveTo(13,42,4,45);g.quadraticCurveTo(-3,36,7,25);g.fill();g.stroke();
+    }else if(id==='sack'){
+      g.fillStyle='#bda779';g.strokeStyle='#171315';g.lineWidth=4;g.beginPath();g.moveTo(-24,-31);g.lineTo(22,-31);g.lineTo(35,25);g.quadraticCurveTo(0,42,-35,25);g.closePath();g.fill();g.stroke();line(-25,-20,24,-20,3);line(-15,-28,-8,-38,3);line(12,-28,20,-38,3);g.fillStyle='#ed2b2b';g.beginPath();g.arc(4,5,7,0,Math.PI*2);g.fill();g.stroke();
+    }else if(id==='chicken'){
+      for(let i=0;i<3;i++){const x=(i-1)*28,y=i===1?-7:4;oval(x,y,17,14,'#fff2d2');oval(x+10,y-13,8,8,'#fff2d2');g.fillStyle='#ed2b2b';g.beginPath();g.moveTo(x+16,y-14);g.lineTo(x+27,y-10);g.lineTo(x+17,y-6);g.fill();g.stroke();line(x-7,y+12,x-9,y+26,2);line(x+4,y+12,x+6,y+26,2)}
+    }else{
+      g.save();g.scale(pulse,pulse);g.fillStyle='#8e63df';g.strokeStyle='#171315';g.lineWidth=4;g.beginPath();for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=i%2?31:42;const x=Math.cos(a)*r,y=Math.sin(a)*r*.75;if(i===0)g.moveTo(x,y);else g.lineTo(x,y)}g.closePath();g.fill();g.stroke();oval(-12,-3,7,10,'#ffe34d');oval(13,-4,7,10,'#ffe34d');g.fillStyle='#171315';g.fillRect(-16,20,34,6);g.restore();
+    }
+  }
+  function burst(n,type){const W=canvas.width/(Math.min(2,window.devicePixelRatio||1)),H=canvas.height/(Math.min(2,window.devicePixelRatio||1));for(let i=0;i<n;i++)st.particles.push({x:W*.5,y:H*.48,vx:rng(-6,6),vy:rng(-9,-2),life:rng(25,70),c:type==='good'?[ '#ffe34d','#ff5aa7','#3de3cf'][i%3]:'#ed2b2b',s:rng(3,8)})}
+  function drawParticles(){for(let i=st.particles.length-1;i>=0;i--){const p=st.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.22;p.life--;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s);if(p.life<=0)st.particles.splice(i,1)}}
+  draw(0);showStoryStep();updateAll();
+})();
+</script>
+</body>
+</html>

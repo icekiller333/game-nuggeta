@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — The Starblower (2026-11-29)</title>
+    <style>
+      :root{
+        --ink:#101018;
+        --paper:#FFF6E3;
+        --yellow:#FFD23F;
+        --gold:#FFB800;
+        --pink:#FF8FA3;
+        --teal:#7FE7DC;
+        --sky:#1B1B3A;
+        --sky2:#0D0D24;
+        --red:#E63946;
+        --green:#2FBF71;
+        --shadow:5px 5px 0 #000;
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        background:var(--sky2);
+        font-family:"Trebuchet MS","Segoe UI",Verdana,system-ui,sans-serif;
+        color:var(--ink);
+        overflow:hidden;
+      }
+      button{ font-family:inherit; cursor:pointer; min-height:44px; }
+      #app{
+        position:relative;
+        height:100dvh;
+        max-width:480px;
+        margin:0 auto;
+        display:flex;
+        flex-direction:column;
+        background:var(--sky);
+        overflow:hidden;
+        border-left:3px solid #000;
+        border-right:3px solid #000;
+      }
+      #app.shake{ animation:shake .45s ease; }
+      @keyframes shake{
+        0%,100%{ transform:translate(0,0); }
+        15%{ transform:translate(-8px,3px) rotate(-.6deg); }
+        30%{ transform:translate(7px,-4px) rotate(.6deg); }
+        45%{ transform:translate(-6px,-3px); }
+        60%{ transform:translate(6px,4px); }
+        75%{ transform:translate(-4px,2px); }
+      }
+
+      /* ---------- HUD ---------- */
+      #hud{
+        height:52px; flex:0 0 52px;
+        display:flex; align-items:center; gap:8px;
+        padding:6px 10px;
+        background:var(--paper);
+        border-bottom:3px solid #000;
+        z-index:5;
+      }
+      #starPips{ display:flex; gap:2px; font-size:20px; line-height:1; color:#8a6d00; letter-spacing:0; }
+      #starPips .on{ color:var(--gold); text-shadow:1px 1px 0 #000; background:#101018; border-radius:3px; padding:0 2px; }
+      #starPips .off{ color:#5c5648; }
+      #hearts{ margin-left:auto; font-size:22px; line-height:1; letter-spacing:2px; }
+      #hearts .full{ color:#C1121F; text-shadow:1px 1px 0 #000; }
+      #hearts .empty{ color:#5c5648; }
+      #muteBtn{
+        flex:0 0 auto; width:44px; height:44px; padding:0;
+        font-size:20px; line-height:1;
+        background:var(--teal); color:var(--ink);
+        border:3px solid #000; box-shadow:3px 3px 0 #000;
+      }
+      #muteBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 #000; }
+
+      /* ---------- Laws strip ---------- */
+      #laws{
+        height:36px; flex:0 0 36px;
+        display:flex; align-items:center; gap:6px;
+        padding:4px 10px;
+        background:#2A2A55;
+        border-bottom:3px solid #000;
+        overflow:hidden; white-space:nowrap;
+        z-index:5;
+      }
+      #laws .mothMini{ flex:0 0 auto; display:flex; }
+      .lawChip{
+        flex:0 1 auto; min-width:0;
+        background:var(--pink); color:var(--ink);
+        border:2px solid #000; box-shadow:2px 2px 0 #000;
+        font-size:11px; font-weight:800; letter-spacing:.3px;
+        padding:3px 7px;
+        overflow:hidden; text-overflow:ellipsis;
+      }
+      #laws .none{ color:#CFCFE8; font-size:12px; font-weight:700; letter-spacing:1px; }
+
+      /* ---------- Dome ---------- */
+      #domeWrap{
+        position:relative; flex:1 1 auto; min-height:104px;
+        overflow:hidden;
+        background:radial-gradient(120% 130% at 50% 0%, #2E2E63 0%, var(--sky) 55%, var(--sky2) 100%);
+      }
+      #domeSvg{ position:absolute; inset:0; width:100%; height:100%; }
+      .domeStar{ position:absolute; width:30px; height:30px; transform:translate(-50%,-50%) scale(0); transition:transform .35s cubic-bezier(.2,2.2,.4,1); pointer-events:none; }
+      .domeStar.lit{ transform:translate(-50%,-50%) scale(1); }
+      .domeStar svg{ width:100%; height:100%; filter:drop-shadow(2px 2px 0 #000); }
+      #moonMoth{ position:absolute; top:8px; right:10px; width:40px; opacity:.9; animation:flutter 3.2s ease-in-out infinite; pointer-events:none; }
+      @keyframes flutter{ 0%,100%{ transform:translateY(0) rotate(-4deg);} 50%{ transform:translateY(6px) rotate(5deg);} }
+
+      /* ---------- Message line ---------- */
+      #msg{
+        height:46px; flex:0 0 46px;
+        display:flex; align-items:center; justify-content:center;
+        padding:4px 12px;
+        background:var(--yellow);
+        border-top:3px solid #000; border-bottom:3px solid #000;
+        font-weight:800; font-size:14.5px; line-height:1.25; text-align:center;
+        overflow:hidden; z-index:5;
+      }
+      #msg.pop{ background:#C1121F; color:#fff; }
+      #msg.good{ background:var(--green); color:#08130c; }
+      #msg.perfect{ background:var(--gold); }
+
+      /* ---------- Station ---------- */
+      #station{
+        height:196px; flex:0 0 196px;
+        display:flex; gap:10px;
+        padding:10px 12px 8px;
+        background:#3A2B20;
+        background-image:repeating-linear-gradient(0deg, transparent 0 22px, rgba(0,0,0,.25) 22px 24px);
+        overflow:hidden;
+      }
+      #stage{
+        position:relative; flex:1 1 auto; min-width:0;
+        background:#241A12;
+        border:3px solid #000; box-shadow:inset 0 0 0 2px #574433;
+        overflow:hidden;
+      }
+      #furnace{
+        position:absolute; left:50%; bottom:6px; transform:translateX(-50%);
+        width:120px; height:26px;
+        background:radial-gradient(50% 100% at 50% 100%, #FF9E3D 0%, #E63946 55%, rgba(230,57,70,0) 100%);
+        border-radius:50% 50% 0 0 / 100% 100% 0 0;
+        opacity:.85;
+      }
+      #pipeSvg{ position:absolute; left:0; bottom:26px; width:100%; height:26px; }
+      #bubble{
+        position:absolute; left:50%; bottom:44px;
+        width:26px; height:26px;
+        transform:translateX(-50%);
+        border-radius:50%;
+        background:radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 12%, rgba(190,240,255,.75) 30%, rgba(127,231,220,.45) 62%, rgba(120,170,255,.5) 100%);
+        border:3px solid #0b2b33;
+        box-shadow:3px 3px 0 rgba(0,0,0,.55), inset -4px -6px 10px rgba(30,80,120,.35);
+        transition:none;
+      }
+      #bubble::after{
+        content:""; position:absolute; top:14%; left:18%;
+        width:26%; height:18%; border-radius:50%;
+        background:rgba(255,255,255,.9); transform:rotate(-24deg);
+      }
+      #bubble.wobble{ animation:wob .3s ease-in-out infinite; }
+      @keyframes wob{ 0%,100%{ border-radius:50% 48% 52% 50%; } 50%{ border-radius:48% 52% 50% 54%; } }
+      .particle{
+        position:absolute; width:9px; height:9px; pointer-events:none; z-index:4;
+        background:var(--gold); border:2px solid #000;
+        animation:burst .7s ease-out forwards;
+      }
+      .particle.pink{ background:var(--pink); }
+      .particle.teal{ background:var(--teal); }
+      @keyframes burst{
+        from{ transform:translate(0,0) rotate(0deg); opacity:1; }
+        to{ transform:translate(var(--dx),var(--dy)) rotate(200deg); opacity:0; }
+      }
+
+      /* Gauge */
+      #gaugeCol{ flex:0 0 62px; display:flex; flex-direction:column; align-items:center; gap:4px; }
+      #gaugeLabel{ color:#FFE9B8; font-size:11px; font-weight:800; letter-spacing:1px; height:14px; }
+      #gauge{
+        position:relative; width:40px; flex:1 1 auto; min-height:0;
+        background:#12122B; border:3px solid #000; box-shadow:3px 3px 0 #000;
+        overflow:hidden;
+      }
+      #band{
+        position:absolute; left:0; right:0;
+        background:repeating-linear-gradient(45deg, var(--gold) 0 8px, #FFCF3D 8px 16px);
+        border-top:3px solid #000; border-bottom:3px solid #000;
+        z-index:2;
+      }
+      #bandCore{
+        position:absolute; left:0; right:0; background:rgba(255,255,255,.45); z-index:3;
+        border-top:2px dashed #000; border-bottom:2px dashed #000;
+      }
+      #fill{
+        position:absolute; left:0; right:0; bottom:0; height:0%;
+        background:linear-gradient(180deg, var(--teal), #3FA7A0);
+        border-top:3px solid #fff; z-index:1;
+      }
+      .tick{ position:absolute; right:3px; font-size:9px; font-weight:800; color:#FFE9B8; z-index:4; transform:translateY(50%); }
+      #gauge.hiddenMeter #fill, #gauge.hiddenMeter .tick{ display:none; }
+
+      /* ---------- Blow bar ---------- */
+      #blowBar{
+        flex:0 0 auto; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+        background:var(--paper); border-top:3px solid #000;
+        z-index:5;
+      }
+      #blowBtn{
+        width:100%; height:64px;
+        font-size:26px; font-weight:900; letter-spacing:3px;
+        background:var(--yellow); color:var(--ink);
+        border:4px solid #000; box-shadow:var(--shadow);
+        touch-action:none; user-select:none; -webkit-user-select:none;
+        animation:wiggle 2.4s ease-in-out infinite;
+      }
+      #blowBtn:active, #blowBtn.holding{ transform:translate(3px,3px) scale(.99); box-shadow:2px 2px 0 #000; animation:none; background:var(--gold); }
+      #blowBtn:disabled{ opacity:.75; animation:none; cursor:default; }
+      @keyframes wiggle{ 0%,88%,100%{ transform:rotate(0);} 91%{ transform:rotate(-1.2deg);} 94%{ transform:rotate(1.2deg);} 97%{ transform:rotate(-.8deg);} }
+
+      /* ---------- Overlays ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:20;
+        display:none; align-items:center; justify-content:center;
+        padding:18px;
+        background:rgba(10,10,28,.78);
+      }
+      .overlay.show{ display:flex; }
+      .card{
+        width:100%; max-width:340px;
+        background:var(--paper); color:var(--ink);
+        border:4px solid #000; box-shadow:8px 8px 0 #000;
+        padding:22px 20px; text-align:center;
+      }
+      .card .art{ display:flex; justify-content:center; margin-bottom:12px; }
+      .card p{ font-size:19px; line-height:1.45; font-weight:700; margin:0 0 18px; }
+      .card h1{ font-size:32px; margin:0 0 10px; letter-spacing:1px; line-height:1.1; }
+      .card .sub{ font-size:16px; font-weight:700; margin:0 0 18px; }
+      .bigBtn{
+        min-width:170px; padding:10px 26px;
+        font-size:20px; font-weight:900; letter-spacing:2px;
+        background:var(--yellow); color:var(--ink);
+        border:4px solid #000; box-shadow:var(--shadow);
+      }
+      .bigBtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 #000; }
+      .bigBtn.pink{ background:var(--pink); }
+      .bigBtn.teal{ background:var(--teal); }
+
+      /* Tour spotlight */
+      #tour{ background:rgba(10,10,28,.45); }
+      #tourFrame{
+        position:absolute; border:4px solid var(--yellow);
+        box-shadow:0 0 0 4px #000, 0 0 0 9999px rgba(10,10,28,.55);
+        pointer-events:none;
+      }
+      #tourCard{
+        position:absolute; left:50%; transform:translateX(-50%);
+        width:min(320px, calc(100% - 32px));
+        background:var(--paper); border:4px solid #000; box-shadow:6px 6px 0 #000;
+        padding:14px 16px; text-align:center; z-index:2;
+      }
+      #tourCard p{ margin:0 0 12px; font-size:17px; font-weight:800; line-height:1.35; }
+
+      @media (max-height:620px){
+        #station{ height:168px; flex-basis:168px; }
+        #blowBtn{ height:56px; font-size:23px; }
+        #hud{ height:48px; flex-basis:48px; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        #blowBtn, #moonMoth{ animation:none; }
+        #app.shake{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- HUD -->
+      <div id="hud">
+        <div id="starPips" aria-label="Stars lit"></div>
+        <div id="hearts" aria-label="Hearts"></div>
+        <button id="muteBtn" type="button" aria-label="Toggle sound">🔊</button>
+      </div>
+
+      <!-- Laws strip -->
+      <div id="laws"><span class="none">NO MOTH LAWS… YET</span></div>
+
+      <!-- Dome -->
+      <div id="domeWrap">
+        <svg id="domeSvg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <path d="M10 220 L10 130 A190 120 0 0 1 390 130 L390 220 Z" fill="#23234D" stroke="#000" stroke-width="5"/>
+          <path d="M10 130 A190 120 0 0 1 390 130" fill="none" stroke="#7FE7DC" stroke-width="3"/>
+          <path d="M78 220 L118 44 M200 220 L200 12 M322 220 L282 44" stroke="#15152F" stroke-width="10"/>
+          <path d="M10 130 L390 130 M28 178 L372 178" stroke="#15152F" stroke-width="8"/>
+          <circle cx="70" cy="70" r="2.4" fill="#8f8fc0"/><circle cx="150" cy="34" r="1.8" fill="#8f8fc0"/>
+          <circle cx="255" cy="46" r="2.2" fill="#8f8fc0"/><circle cx="330" cy="86" r="1.8" fill="#8f8fc0"/>
+          <circle cx="200" cy="90" r="1.6" fill="#8f8fc0"/><circle cx="105" cy="112" r="1.6" fill="#8f8fc0"/>
+          <circle cx="300" cy="120" r="1.6" fill="#8f8fc0"/>
+        </svg>
+        <div id="moonMoth" aria-hidden="true"></div>
+        <!-- dome stars injected by JS -->
+      </div>
+
+      <!-- Message line -->
+      <div id="msg" role="status"></div>
+
+      <!-- Station -->
+      <div id="station">
+        <div id="stage">
+          <svg id="pipeSvg" viewBox="0 0 300 26" preserveAspectRatio="none" aria-hidden="true">
+            <rect x="0" y="9" width="150" height="9" fill="#9aa3ad" stroke="#000" stroke-width="2"/>
+            <rect x="146" y="4" width="10" height="18" fill="#c8cfd6" stroke="#000" stroke-width="2"/>
+          </svg>
+          <div id="furnace"></div>
+          <div id="bubble"></div>
+        </div>
+        <div id="gaugeCol">
+          <div id="gaugeLabel">SIZE</div>
+          <div id="gauge">
+            <div id="fill"></div>
+            <div id="band"></div>
+            <div id="bandCore"></div>
+            <span class="tick" style="bottom:100%">100</span>
+            <span class="tick" style="bottom:50%">50</span>
+            <span class="tick" style="bottom:0%">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blow -->
+      <div id="blowBar">
+        <button id="blowBtn" type="button">💨 BLOW</button>
+      </div>
+
+      <!-- Story overlay -->
+      <div class="overlay show" id="storyOv">
+        <div class="card">
+          <div class="art" id="storyArt"></div>
+          <p id="storyText">The planetarium's stars fell from the dome one by one. The night sky is going dark.</p>
+          <button class="bigBtn" id="storyBtn" type="button">NEXT</button>
+        </div>
+      </div>
+
+      <!-- Law overlay -->
+      <div class="overlay" id="lawOv">
+        <div class="card">
+          <div class="art" id="lawArt"></div>
+          <p id="lawText"></p>
+          <button class="bigBtn pink" id="lawBtn" type="button">CONTINUE</button>
+        </div>
+      </div>
+
+      <!-- End overlay -->
+      <div class="overlay" id="endOv">
+        <div class="card">
+          <div class="art" id="endArt"></div>
+          <h1 id="endTitle"></h1>
+          <p class="sub" id="endSub"></p>
+          <button class="bigBtn teal" id="retryBtn" type="button">RETRY</button>
+        </div>
+      </div>
+
+      <!-- Tour overlay -->
+      <div class="overlay" id="tour">
+        <div id="tourFrame"></div>
+        <div id="tourCard">
+          <p id="tourText"></p>
+          <button class="bigBtn" id="tourBtn" type="button">NEXT</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function(){
+        "use strict";
+        var $ = function(id){ return document.getElementById(id); };
+        var app=$("app"), hud=$("hud"), starPips=$("starPips"), heartsEl=$("hearts"),
+            lawsEl=$("laws"), domeWrap=$("domeWrap"), msg=$("msg"),
+            stage=$("stage"), bubble=$("bubble"), gauge=$("gauge"),
+            fill=$("fill"), band=$("band"), bandCore=$("bandCore"),
+            blowBtn=$("blowBtn"), muteBtn=$("muteBtn");
+
+        /* ---------- SVG art ---------- */
+        function starSVG(gold){
+          var c = gold ? "#FFB800" : "#FFF3B0";
+          return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 L24.5 14.5 L38 15 L27.5 23.5 L31 37 L20 29.5 L9 37 L12.5 23.5 L2 15 L15.5 14.5 Z" fill="'+c+'" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+        }
+        function mothSVG(size){
+          return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 60 60" aria-hidden="true">'
+            + '<ellipse cx="16" cy="24" rx="13" ry="9" fill="#FF8FA3" stroke="#000" stroke-width="2.5" transform="rotate(-28 16 24)"/>'
+            + '<ellipse cx="44" cy="24" rx="13" ry="9" fill="#FF8FA3" stroke="#000" stroke-width="2.5" transform="rotate(28 44 24)"/>'
+            + '<ellipse cx="15" cy="40" rx="9" ry="6" fill="#FFD23F" stroke="#000" stroke-width="2.5" transform="rotate(24 15 40)"/>'
+            + '<ellipse cx="45" cy="40" rx="9" ry="6" fill="#FFD23F" stroke="#000" stroke-width="2.5" transform="rotate(-24 45 40)"/>'
+            + '<ellipse cx="30" cy="32" rx="6" ry="13" fill="#7FE7DC" stroke="#000" stroke-width="2.5"/>'
+            + '<circle cx="30" cy="17" r="6" fill="#7FE7DC" stroke="#000" stroke-width="2.5"/>'
+            + '<path d="M26 12 Q20 3 14 5 M34 12 Q40 3 46 5" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>'
+            + '<circle cx="27.5" cy="16" r="1.4" fill="#000"/><circle cx="32.5" cy="16" r="1.4" fill="#000"/>'
+            + '</svg>';
+        }
+        function domeArtSVG(){
+          return '<svg width="72" height="52" viewBox="0 0 72 52" aria-hidden="true">'
+            + '<path d="M4 48 L4 30 A32 26 0 0 1 68 30 L68 48 Z" fill="#23234D" stroke="#000" stroke-width="3"/>'
+            + '<path d="M36 8 L38.5 15 L46 15.5 L40.5 20 L42.5 27.5 L36 23.5 L29.5 27.5 L31.5 20 L26 15.5 L33.5 15 Z" fill="#FFB800" stroke="#000" stroke-width="2" stroke-linejoin="round"/>'
+            + '<circle cx="16" cy="24" r="2" fill="#FFF3B0"/><circle cx="56" cy="30" r="2" fill="#FFF3B0"/>'
+            + '</svg>';
+        }
+        $("moonMoth").innerHTML = mothSVG(40);
+        $("storyArt").innerHTML = domeArtSVG();
+        $("lawArt").innerHTML = mothSVG(64);
+
+        /* ---------- Audio ---------- */
+        var actx=null, muted=false;
+        function ac(){
+          try{
+            if(!actx){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) actx = new AC(); }
+            if(actx && actx.state==="suspended") actx.resume();
+            return actx;
+          }catch(e){ return null; }
+        }
+        function tone(freq, t0, dur, type, vol){
+          if(muted) return;
+          var c=ac(); if(!c) return;
+          try{
+            var o=c.createOscillator(), g=c.createGain();
+            o.type=type||"sine"; o.frequency.value=freq;
+            var s=c.currentTime+t0;
+            g.gain.setValueAtTime(0.0001,s);
+            g.gain.exponentialRampToValueAtTime(vol||0.18, s+0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, s+dur);
+            o.connect(g); g.connect(c.destination);
+            o.start(s); o.stop(s+dur+0.05);
+          }catch(e){}
+        }
+        function sndLit(){ tone(880,0,0.16,"sine",0.2); tone(1318,0.09,0.24,"sine",0.18); }
+        function sndPerfect(){ tone(880,0,0.14,"triangle",0.2); tone(1174,0.08,0.14,"triangle",0.2); tone(1568,0.16,0.3,"triangle",0.2); }
+        function sndPop(){ tone(160,0,0.22,"sawtooth",0.22); tone(70,0.02,0.3,"square",0.16); }
+        function sndDim(){ tone(330,0,0.14,"sine",0.14); tone(262,0.1,0.2,"sine",0.12); }
+        function sndBlow(){ tone(196,0,0.1,"sine",0.05); }
+
+        /* ---------- State ---------- */
+        var BAND_BASE={lo:55, hi:80}, BAND_NARROW={lo:65, hi:75};
+        var state;
+        function freshState(){
+          return {
+            phase:"story", storyStep:0,
+            stars:0, hearts:3, perfects:[],
+            value:0, blowing:false,
+            laws:[], lawFlags:{gauge:false, fast:false, narrow:false},
+            pendingLaw:null, tourStep:-1,
+            started:false
+          };
+        }
+        state = freshState();
+
+        var domeStarPos=[ [16,30],[32,16],[50,10],[68,16],[84,30],[24,52],[50,38],[76,52] ];
+        var domeStars=[];
+        (function buildDomeStars(){
+          for(var i=0;i<8;i++){
+            var d=document.createElement("div");
+            d.className="domeStar";
+            d.style.left=domeStarPos[i][0]+"%";
+            d.style.top=domeStarPos[i][1]+"%";
+            d.innerHTML=starSVG(false);
+            domeWrap.appendChild(d);
+            domeStars.push(d);
+          }
+        })();
+
+        function bandRange(){ return state.lawFlags.narrow ? BAND_NARROW : BAND_BASE; }
+        function growRate(){ return state.lawFlags.fast ? 100/0.8 : 100/1.2; }
+
+        function renderBand(){
+          var b=bandRange();
+          band.style.bottom=b.lo+"%";
+          band.style.height=(b.hi-b.lo)+"%";
+          var coreH=(b.hi-b.lo)/3, coreLo=b.lo+coreH;
+          bandCore.style.bottom=coreLo+"%";
+          bandCore.style.height=coreH+"%";
+        }
+        function renderHUD(){
+          var s="";
+          for(var i=0;i<8;i++) s += '<span class="'+(i<state.stars?"on":"off")+'">★</span>';
+          starPips.innerHTML=s;
+          var h="";
+          for(var j=0;j<3;j++) h += '<span class="'+(j<state.hearts?"full":"empty")+'">'+(j<state.hearts?"♥":"♡")+'</span>';
+          heartsEl.innerHTML=h;
+        }
+        function renderLaws(){
+          if(!state.laws.length){ lawsEl.innerHTML='<span class="none">NO MOTH LAWS… YET</span>'; return; }
+          var html='<span class="mothMini">'+mothSVG(22)+'</span>';
+          for(var i=0;i<state.laws.length;i++) html+='<span class="lawChip">'+state.laws[i]+'</span>';
+          lawsEl.innerHTML=html;
+        }
+        function renderBubble(){
+          var maxD = Math.min(stage.clientHeight-58, stage.clientWidth-30);
+          if(maxD<60) maxD=60;
+          var d = 26 + (state.value/100)*(maxD-26);
+          bubble.style.width=d+"px";
+          bubble.style.height=d+"px";
+          fill.style.height=state.value+"%";
+        }
+        function setMsg(text, cls){
+          msg.textContent=text;
+          msg.className=cls||"";
+          msg.id="msg";
+        }
+
+        /* ---------- Particles ---------- */
+        function burst(n){
+          var sr=stage.getBoundingClientRect(), br=bubble.getBoundingClientRect();
+          var cx=br.left-sr.left+br.width/2, cy=br.top-sr.top+br.height/2;
+          var colors=["","pink","teal"];
+          for(var i=0;i<n;i++){
+            var p=document.createElement("div");
+            p.className="particle "+colors[i%3];
+            var ang=(Math.PI*2*i)/n + Math.random()*0.5;
+            var dist=46+Math.random()*46;
+            p.style.setProperty("--dx", Math.cos(ang)*dist+"px");
+            p.style.setProperty("--dy", Math.sin(ang)*dist-14+"px");
+            p.style.left=(cx-5)+"px"; p.style.top=(cy-5)+"px";
+            if(i%3===0){ p.style.borderRadius="50%"; }
+            stage.appendChild(p);
+            (function(el){ setTimeout(function(){ el.remove(); }, 750); })(p);
+          }
+        }
+
+        /* ---------- Game flow ---------- */
+        var blowTimer=null, lastT=0;
+        function tick(){
+          if(!state.blowing) return;
+          var now=performance.now();
+          var dt=Math.min(0.25,(now-lastT)/1000); lastT=now;
+          state.value=Math.min(100, state.value + growRate()*dt);
+          renderBubble();
+          if(state.value>=100){ bubble.classList.add("wobble"); }
+        }
+        function startBlow(){
+          if(state.phase!=="play" || state.blowing) return;
+          ac();
+          state.blowing=true;
+          blowBtn.classList.add("holding");
+          lastT=performance.now();
+          sndBlow();
+          if(blowTimer) clearInterval(blowTimer);
+          blowTimer=setInterval(tick, 16);
+        }
+        function stopBlow(){
+          if(!state.blowing) return;
+          state.blowing=false;
+          blowBtn.classList.remove("holding");
+          if(blowTimer){ clearInterval(blowTimer); blowTimer=null; }
+          resolveStar();
+        }
+        function resolveStar(){
+          state.phase="feedback";
+          blowBtn.disabled=true;
+          bubble.classList.remove("wobble");
+          var b=bandRange(), v=state.value;
+          var coreLo=b.lo+(b.hi-b.lo)/3, coreHi=b.hi-(b.hi-b.lo)/3;
+          if(v < b.lo){
+            setMsg("TOO SMALL","");
+            sndDim();
+            bubblePopVisual(false);
+            setTimeout(nextStar, 900);
+          } else if(v > b.hi){
+            state.hearts=Math.max(0, state.hearts-1);
+            renderHUD();
+            setMsg("POP!","pop");
+            sndPop();
+            app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+            bubblePopVisual(true);
+            if(state.hearts<=0){ setTimeout(function(){ endGame(false); }, 900); return; }
+            setTimeout(nextStar, 900);
+          } else {
+            var perfect = v>=coreLo && v<=coreHi;
+            state.stars++;
+            state.perfects.push(perfect);
+            var ds=domeStars[state.stars-1];
+            ds.innerHTML=starSVG(perfect);
+            ds.classList.add("lit");
+            renderHUD();
+            setMsg(perfect ? "PERFECT!" : "STAR LIT!", perfect ? "perfect" : "good");
+            if(perfect){ sndPerfect(); burst(20); } else { sndLit(); burst(12); }
+            bubblePopVisual(false);
+            if(state.stars>=8){ setTimeout(function(){ endGame(true); }, 950); return; }
+            /* moth laws trigger on lit count */
+            var law=null;
+            if(state.stars===2 && !state.lawFlags.gauge) law="gauge";
+            else if(state.stars===4 && !state.lawFlags.fast) law="fast";
+            else if(state.stars===6 && !state.lawFlags.narrow) law="narrow";
+            if(law){ state.pendingLaw=law; setTimeout(showLaw, 900); }
+            else setTimeout(nextStar, 900);
+          }
+        }
+        function bubblePopVisual(){
+          bubble.style.transition="transform .18s ease, opacity .18s ease";
+          bubble.style.transform="translateX(-50%) scale(1.25)";
+          bubble.style.opacity="0";
+          setTimeout(function(){
+            bubble.style.transition="none";
+            bubble.style.transform="translateX(-50%) scale(1)";
+            bubble.style.opacity="1";
+          }, 200);
+        }
+        var LAW_TEXT={
+          gauge:"MOTH ATE THE GAUGE",
+          fast:"MOTH ATE THE SLOW BLOW",
+          narrow:"MOTH ATE THE BAND"
+        };
+        function showLaw(){
+          var law=state.pendingLaw; if(!law){ nextStar(); return; }
+          state.phase="law";
+          $("lawText").textContent=LAW_TEXT[law];
+          $("lawOv").classList.add("show");
+        }
+        $("lawBtn").addEventListener("click", function(){
+          var law=state.pendingLaw; state.pendingLaw=null;
+          if(law){
+            state.lawFlags[law]=true;
+            state.laws.unshift(LAW_TEXT[law]);
+            if(law==="gauge") gauge.classList.add("hiddenMeter");
+            renderBand(); renderLaws();
+          }
+          $("lawOv").classList.remove("show");
+          nextStar();
+        });
+        function nextStar(){
+          if(state.phase==="end") return;
+          state.value=0;
+          renderBubble();
+          state.phase="play";
+          blowBtn.disabled=false;
+          setMsg("STAR "+(state.stars+1)+" OF 8","");
+        }
+        function endGame(won){
+          state.phase="end";
+          blowBtn.disabled=true;
+          $("endArt").innerHTML = won ? starSVG(true).replace('viewBox','width="64" height="64" viewBox') : mothSVG(64);
+          $("endTitle").textContent = won ? "THE SKY IS LIT" : "THE DARK STAYS";
+          $("endSub").textContent = won
+            ? state.perfects.filter(Boolean).length+" perfect of 8 stars"
+            : state.stars+" of 8 stars lit";
+          $("endOv").classList.add("show");
+        }
+        function resetGame(){
+          var keepMuted=muted;
+          state=freshState();
+          state.phase="play"; state.started=true;
+          muted=keepMuted;
+          gauge.classList.remove("hiddenMeter");
+          for(var i=0;i<domeStars.length;i++){ domeStars[i].classList.remove("lit"); domeStars[i].innerHTML=starSVG(false); }
+          renderBand(); renderHUD(); renderLaws(); renderBubble();
+          blowBtn.disabled=false;
+          $("endOv").classList.remove("show");
+          $("lawOv").classList.remove("show");
+          setMsg("STAR 1 OF 8","");
+        }
+        $("retryBtn").addEventListener("click", resetGame);
+
+        /* ---------- Story ---------- */
+        var STORY2="You are the last glassblower. Blow eight glass stars before dawn, or the dark stays forever.";
+        $("storyBtn").addEventListener("click", function(){
+          if(state.storyStep===0){
+            state.storyStep=1;
+            $("storyText").textContent=STORY2;
+            $("storyBtn").textContent="START";
+            $("storyArt").innerHTML=mothSVG(56);
+          } else {
+            $("storyOv").classList.remove("show");
+            beginPlay();
+          }
+        });
+
+        /* ---------- Tour ---------- */
+        var TOUR=[
+          { el:function(){ return blowBtn; }, text:"Hold this to grow the star.", btn:"NEXT" },
+          { el:function(){ return $("station"); }, text:"Release inside the gold band.", btn:"NEXT" },
+          { el:function(){ return hud; }, text:"Light 8 stars. A pop costs a heart.", btn:"CONTINUE" }
+        ];
+        function beginPlay(){
+          state.phase="tour"; state.started=true;
+          setMsg("Hold to blow the star — release inside the gold band to light it.","");
+          blowBtn.disabled=true;
+          state.tourStep=0;
+          showTourStep();
+        }
+        function showTourStep(){
+          var step=TOUR[state.tourStep];
+          $("tourText").textContent=step.text;
+          $("tourBtn").textContent=step.btn;
+          $("tour").classList.add("show");
+          requestAnimationFrame(function(){ positionTourFrame(step.el()); });
+        }
+        function positionTourFrame(target){
+          var ar=app.getBoundingClientRect(), r=target.getBoundingClientRect();
+          var frame=$("tourFrame");
+          frame.style.left=(r.left-ar.left-5)+"px";
+          frame.style.top=(r.top-ar.top-5)+"px";
+          frame.style.width=(r.width+10)+"px";
+          frame.style.height=(r.height+10)+"px";
+          var card=$("tourCard");
+          var frameBottom=r.bottom-ar.top;
+          var top = frameBottom + 96 < ar.height ? frameBottom + 14 : Math.max(10, (r.top-ar.top) - 130);
+          card.style.top=top+"px";
+        }
+        $("tourBtn").addEventListener("click", function(){
+          state.tourStep++;
+          if(state.tourStep>=TOUR.length){
+            $("tour").classList.remove("show");
+            state.phase="play";
+            blowBtn.disabled=false;
+            /* how-to line from play start stays up until the first star resolves */
+          } else showTourStep();
+        });
+        window.addEventListener("resize", function(){
+          renderBubble();
+          if(state.phase==="tour" && state.tourStep>=0) positionTourFrame(TOUR[state.tourStep].el());
+        });
+
+        /* ---------- Controls ---------- */
+        blowBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); startBlow(); });
+        window.addEventListener("pointerup", stopBlow);
+        window.addEventListener("pointercancel", stopBlow);
+        window.addEventListener("blur", stopBlow);
+        blowBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+        function toggleMute(){
+          muted=!muted;
+          muteBtn.textContent = muted ? "🔇" : "🔊";
+        }
+        muteBtn.addEventListener("click", toggleMute);
+
+        document.addEventListener("keydown", function(e){
+          if(e.code==="Space"){
+            e.preventDefault();
+            if(!e.repeat) startBlow();
+          } else if(e.code==="KeyM"){ toggleMute(); }
+          else if(e.code==="KeyR"){
+            if(state.phase==="end" || (state.started && state.phase==="play")) resetGame();
+          }
+        });
+        document.addEventListener("keyup", function(e){
+          if(e.code==="Space"){ e.preventDefault(); stopBlow(); }
+        });
+
+        /* ---------- Init ---------- */
+        renderBand(); renderHUD(); renderLaws(); renderBubble();
+        setMsg("","");
+      })();
+    </script>
+  </body>
+</html>

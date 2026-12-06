@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Daily Roguelike — Circlework (2026-10-07)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@500;600;700&display=swap');
+    :root{
+      color-scheme:light dark;
+      --void:#17152f; --floor:#242047; --panel:#302956; --panel2:#43396e;
+      --ink:#fff7dd; --muted:#d2c9e7; --black:#080711;
+      --cyan:#72f5ec; --pink:#ff5bba; --yellow:#ffe761; --red:#ff4d5d; --green:#95ff84;
+      --shadow:#080711; --line:#080711;
+    }
+    @media (prefers-color-scheme:light){
+      :root{--void:#292451;--floor:#37306a;--panel:#453c78;--panel2:#574b8c;--ink:#fff9e9;--muted:#ded7f0;}
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--void);color:var(--ink);font-family:"IBM Plex Mono",monospace}
+    body{overflow-x:hidden;background-image:linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px}
+    button{font:inherit;color:inherit}
+    button:focus-visible{outline:4px solid var(--cyan);outline-offset:4px}
+    .app{width:min(1180px,100%);margin:0 auto;padding:14px 16px 28px;min-height:100dvh}
+    .game-layout{display:grid;grid-template-columns:minmax(0,760px) 310px;gap:18px;align-items:start}
+    .play-column{min-width:0}
+    .hud{display:grid;grid-template-columns:110px minmax(190px,1fr) 116px 112px;gap:10px;margin-bottom:14px}
+    .hud-box,.side-panel,.canvas-frame,.modal-card,.result-strip{background:var(--panel);border:4px solid var(--line);box-shadow:7px 7px 0 var(--shadow)}
+    .hud-box{padding:8px 10px;min-height:62px;display:flex;flex-direction:column;justify-content:center}
+    .label{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+    .value{font-family:"Archivo Black",sans-serif;font-size:22px;line-height:1.05;margin-top:2px}
+    .meter{height:14px;border:3px solid var(--line);background:var(--black);margin-top:6px;position:relative;overflow:hidden}
+    .meter>i{display:block;height:100%;width:100%;background:var(--yellow);transition:width .08s linear}
+    .meter.dread>i{width:0;background:var(--pink)}
+    .candle-row{display:flex;gap:8px;align-items:center}.flame{width:20px;height:28px;position:relative;flex:none}
+    .flame:before{content:"";position:absolute;width:15px;height:22px;left:3px;top:1px;background:var(--yellow);border:3px solid var(--black);border-radius:55% 45% 55% 45%;transform:rotate(7deg);animation:flicker .16s infinite alternate}
+    @keyframes flicker{to{transform:translate(1px,2px) rotate(-7deg) scale(.88,1.05)}}
+    .wards{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.ward-dot{width:15px;height:15px;border:3px solid var(--muted);background:transparent;transform:rotate(45deg)}.ward-dot.done{background:var(--cyan);border-color:var(--black)}
+    .canvas-frame{position:relative;background:var(--floor);overflow:hidden;touch-action:none;isolation:isolate}
+    .canvas-frame:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(7deg,transparent 0 25px,rgba(0,0,0,.08) 26px 27px),radial-gradient(circle at 50% 50%,transparent 0 37%,rgba(0,0,0,.24) 38% 55%,transparent 56%);pointer-events:none;z-index:0}
+    canvas{display:block;width:100%;aspect-ratio:1/1;max-height:calc(100dvh - 150px);touch-action:none;position:relative;z-index:1;cursor:crosshair}
+    .shape-name{position:absolute;z-index:2;left:10px;top:10px;border:3px solid var(--line);background:var(--yellow);color:var(--black);padding:5px 8px;font-weight:800;font-size:12px;pointer-events:none}
+    .trace-hint{position:absolute;z-index:2;left:50%;bottom:14px;transform:translateX(-50%);background:var(--black);color:var(--cyan);padding:6px 10px;font-size:12px;font-weight:700;pointer-events:none;white-space:nowrap}
+    .result-strip{margin-top:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px}.result-strip[hidden]{display:none}.tier{font-family:"Archivo Black",sans-serif;font-size:22px}.result-meta{font-size:12px;color:var(--muted);text-align:right}
+    .side-panel{padding:14px;margin-bottom:15px}.side-panel h2{font-family:"Archivo Black",sans-serif;font-size:18px;margin:0 0 10px;color:var(--yellow)}
+    .law,.kept{border-top:3px solid var(--black);padding:9px 0;font-size:12px;line-height:1.35}.law:first-of-type,.kept:first-of-type{border-top:0}.law strong,.kept strong{display:block;color:var(--pink);font-size:13px}.kept strong{color:var(--cyan)}
+    .empty{font-size:12px;color:var(--muted);line-height:1.45}.sound{width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+    .brute-btn{border:4px solid var(--line);background:var(--pink);color:var(--black);box-shadow:6px 6px 0 var(--shadow);padding:12px 16px;font-weight:900;text-transform:uppercase;cursor:pointer;transition:transform .06s,box-shadow .06s}.brute-btn:hover{filter:brightness(1.08)}.brute-btn:active,.brute-btn.pressed{transform:translate(5px,5px) rotate(-1deg);box-shadow:1px 1px 0 var(--shadow)}.brute-btn.yellow{background:var(--yellow)}.brute-btn.cyan{background:var(--cyan)}
+    .overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,5,16,.88)}.overlay[hidden]{display:none}.modal-card{width:min(570px,100%);padding:24px;background:var(--panel);position:relative}.modal-card:before{content:"";position:absolute;left:-4px;right:-4px;top:-4px;height:9px;background:linear-gradient(90deg,var(--pink) 0 33%,var(--cyan) 33% 66%,var(--yellow) 66%);border:4px solid var(--black);border-bottom:0}.modal-card h1,.modal-card h2{font-family:"Archivo Black",sans-serif;margin:8px 0 12px;line-height:1.03}.modal-card h1{font-size:clamp(28px,7vw,50px);color:var(--yellow)}.modal-card h2{font-size:clamp(24px,6vw,38px);color:var(--pink)}.modal-card p{line-height:1.55;font-size:15px;margin:0 0 18px}.modal-card .brute-btn{width:100%}
+    .how-list{margin:4px 0 20px;padding:0;list-style:none;counter-reset:steps}.how-list li{counter-increment:steps;padding:8px 0 8px 38px;position:relative;border-bottom:2px solid var(--black);font-size:13px;line-height:1.4}.how-list li:before{content:counter(steps);position:absolute;left:0;top:8px;width:26px;height:26px;display:grid;place-items:center;background:var(--cyan);color:var(--black);border:3px solid var(--black);font-weight:900}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 4px}.card{min-height:190px;border:4px solid var(--black);background:var(--panel2);color:var(--ink);box-shadow:6px 6px 0 var(--black);padding:14px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column}.card:hover{background:#564886}.card:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--black)}.card-icon{font-size:30px;color:var(--yellow);height:42px}.card strong{font-family:"Archivo Black",sans-serif;color:var(--cyan);font-size:17px}.card span{font-size:12px;line-height:1.4;margin-top:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.stat{border:3px solid var(--black);padding:9px 7px;background:var(--panel2);text-align:center}.stat b{display:block;font-family:"Archivo Black",sans-serif;font-size:21px;color:var(--cyan)}.stat small{font-size:10px;color:var(--muted);text-transform:uppercase}.toast{position:fixed;z-index:20;left:50%;top:16px;transform:translateX(-50%);background:var(--black);color:var(--yellow);border:3px solid var(--yellow);padding:8px 13px;font-weight:800;font-size:12px;pointer-events:none;opacity:0;transition:opacity .15s}.toast.show{opacity:1}
+    .shake{animation:shake .25s steps(2)}@keyframes shake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(5px,4px)}}
+    .redflash:after{content:"";position:absolute;inset:0;background:rgba(255,20,55,.38);z-index:5;pointer-events:none;animation:flash .32s forwards}@keyframes flash{to{opacity:0}}
+    @media(max-width:860px){.app{padding:10px 10px 24px}.game-layout{grid-template-columns:1fr}.side-column{display:grid;grid-template-columns:1fr 1fr;gap:12px}.side-panel{margin:0}.hud{grid-template-columns:1fr 1fr}.hud-box{min-height:58px}.hud-box:nth-child(2){grid-column:span 2;grid-row:2}.canvas-frame{box-shadow:5px 5px 0 var(--shadow)}canvas{max-height:none}.cards{grid-template-columns:1fr}.card{min-height:0}.modal-card{padding:20px 17px}.overlay{align-items:flex-start;overflow-y:auto;padding-top:28px}.stats{grid-template-columns:1fr 1fr 1fr}}
+    @media(max-width:430px){.value{font-size:19px}.hud{gap:7px}.hud-box{padding:7px 8px}.side-column{grid-template-columns:1fr}.result-strip{align-items:flex-start}.tier{font-size:18px}.result-meta{font-size:11px}.cards{gap:9px}.modal-card p{font-size:14px}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.flame:before{transform:none}}
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <section class="game-layout" aria-label="Circlework game">
+      <div class="play-column">
+        <div class="hud">
+          <div class="hud-box"><span class="label">Night</span><span class="value" id="nightText">— / 3</span></div>
+          <div class="hud-box">
+            <span class="label">Candle <b id="timeText">—</b></span>
+            <div class="candle-row"><span class="flame" aria-hidden="true"></span><div class="meter" style="flex:1"><i id="timeBar"></i></div></div>
+          </div>
+          <div class="hud-box"><span class="label">Wards</span><div class="wards" id="wardDots"></div></div>
+          <div class="hud-box"><span class="label">Score</span><span class="value" id="scoreText">0</span></div>
+          <div class="hud-box" style="grid-column:1/-1;min-height:50px"><span class="label">Dread <b id="dreadText">0 / 100</b></span><div class="meter dread"><i id="dreadBar"></i></div></div>
+        </div>
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="gameCanvas" width="620" height="620" aria-label="Trace the glowing ghost sigil"></canvas>
+          <div class="shape-name" id="shapeName">WARDING CIRCLE</div>
+          <div class="trace-hint" id="traceHint">PRESS + DRAG TO TRACE</div>
+        </div>
+        <div class="result-strip" id="resultStrip" hidden aria-live="polite"><div class="tier" id="tierText"></div><div class="result-meta" id="resultMeta"></div></div>
+      </div>
+      <aside class="side-column">
+        <section class="side-panel"><h2>LAWS</h2><div id="lawsList" class="empty">No new laws. Yet.</div></section>
+        <section class="side-panel"><h2>KEPT WARDS</h2><div id="keptList" class="empty">Your hand is empty.</div></section>
+        <button class="brute-btn yellow sound" id="soundBtn" type="button" aria-pressed="false"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4 4 0 0 0-2-3.46v6.92A4 4 0 0 0 16.5 12z"/></svg><span>SOUND ON</span></button>
+      </aside>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="overlay" id="overlay">
+    <div class="modal-card" id="modal"></div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  var W=620,H=620,canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+  var frame=document.getElementById('canvasFrame'),overlay=document.getElementById('overlay'),modal=document.getElementById('modal');
+  var state={screen:'story',night:0,dread:0,score:0,wardsHeld:0,nightsSurvived:0,time:0,maxTime:1,completed:0,required:0,order:[],shape:null,ghost:[],trace:[],drawing:false,attemptStart:0,lastTs:0,particles:[],kept:[],laws:[],sound:true,runSeed:0,settleUntil:0,staticPhase:0};
+  var CARD_POOL=[
+    {id:'beeswax',icon:'⬡',name:'BEESWAX',desc:'+12s candle each night.'},
+    {id:'salt',icon:'◇',name:'SALT LINE',desc:'+8px trace tolerance.'},
+    {id:'bell',icon:'◉',name:'IRON BELL',desc:'Broken wards add +2 dread, not +5.'},
+    {id:'rosemary',icon:'✣',name:'ROSEMARY ASH',desc:'Perfect wards reduce dread by 5, not 3.'},
+    {id:'oil',icon:'▥',name:'LAMP OIL',desc:'Each night starts with +8s candle.'},
+    {id:'bone',icon:'⌁',name:'BONE CHALK',desc:'Speed target eased by 25%.'}
+  ];
+  var SHAPES={
+    TRIANGLE:function(){return poly([[310,165],[445,420],[175,420],[310,165]],35)},
+    SQUARE:function(){return poly([[180,180],[440,180],[440,440],[180,440],[180,180]],30)},
+    ZIGZAG:function(){return poly([[170,205],[255,385],[315,215],[380,400],[450,230]],30)},
+    CIRCLE:function(){var a=[];for(var i=0;i<120;i++){var t=i/119*Math.PI*2;a.push({x:310+136*Math.cos(t),y:310+136*Math.sin(t)})}return a},
+    SPIRAL:function(){var a=[];for(var i=0;i<120;i++){var t=i/119*Math.PI*4.3,r=18+i/119*132;a.push({x:310+r*Math.cos(t),y:310+r*Math.sin(t)})}return a},
+    HOURGLASS:function(){return poly([[180,180],[440,180],[440,440],[180,440],[180,180],[440,440],[440,180],[180,440]],18)},
+    'SINE WAVE':function(){var a=[];for(var i=0;i<120;i++){var t=i/119;a.push({x:165+t*290,y:310+105*Math.sin(t*Math.PI*4)})}return a}
+  };
+  function poly(points,per){var a=[];for(var j=0;j<points.length-1;j++){for(var i=0;i<per;i++){var t=i/per;a.push({x:points[j][0]+(points[j+1][0]-points[j][0])*t,y:points[j][1]+(points[j+1][1]-points[j][1])*t})}}a.push({x:points[points.length-1][0],y:points[points.length-1][1]});return resample(a,120)}
+  function resample(points,n){var lens=[0],total=0,i;for(i=1;i<points.length;i++){total+=dist(points[i-1],points[i]);lens.push(total)}var out=[];for(var k=0;k<n;k++){var target=total*k/(n-1),j=1;while(j<lens.length&&lens[j]<target)j++;var d=lens[j]-lens[j-1]||1,t=(target-lens[j-1])/d;out.push({x:points[j-1].x+(points[j].x-points[j-1].x)*t,y:points[j-1].y+(points[j].y-points[j-1].y)*t})}return out}
+  function dist(a,b){var x=a.x-b.x,y=a.y-b.y;return Math.sqrt(x*x+y*y)}
+  function rng(){state.runSeed=(state.runSeed*1664525+1013904223)>>>0;return state.runSeed/4294967296}
+  function shuffled(a){var b=a.slice();for(var i=b.length-1;i>0;i--){var j=Math.floor(rng()*(i+1)),t=b[i];b[i]=b[j];b[j]=t}return b}
+  function has(id){return state.kept.some(function(c){return c.id===id})}
+  function show(html){modal.innerHTML=html;overlay.hidden=false}
+  function hide(){overlay.hidden=true}
+  function bindBtn(id,fn){var b=document.getElementById(id);if(b)b.addEventListener('click',function(){buttonSound();fn()})}
+  function storyOne(){show('<h1>THE HOUSE ON HOLLOW LANE</h1><p>The coven under your floorboards has been scratching at the dark since dusk. Grandmother\'s warding circle is all that stands between you and them.</p><button class="brute-btn pink" id="nextStory">NEXT</button>');bindBtn('nextStory',storyTwo)}
+  function storyTwo(){show('<h2>HOLD 3 NIGHTS.</h2><p>Trace every ward before the candle burns out — or the floor gives way.</p><button class="brute-btn cyan" id="nextHow">NEXT</button>');bindBtn('nextHow',howTo)}
+  function howTo(){show('<h2>HOW TO HOLD</h2><ol class="how-list"><li>A ghost sigil glows on the floor.</li><li>Press and drag over it — cover as much of the ghost line as you can, quickly.</li><li>Lift your finger or mouse to finish a ward.</li><li>Complete all wards before the candle burns down. Between nights, draft 1 ward-card to keep.</li></ol><button class="brute-btn yellow" id="startBtn">LIGHT THE CANDLE</button>');bindBtn('startBtn',function(){initAudio();hide();startNight(1)})}
+  function reset(){state.night=0;state.dread=0;state.score=0;state.wardsHeld=0;state.nightsSurvived=0;state.kept=[];state.laws=[];state.runSeed=(Date.now()^(Math.random()*0xffffffff))>>>0;state.particles=[];state.drawing=false;state.lastTs=performance.now();updateSide();updateHud();storyOne()}
+  function startNight(n){state.night=n;state.completed=0;state.required=[0,4,5,6][n];var base=[0,75,70,65][n];state.maxTime=base+(has('beeswax')?12:0)+(has('oil')?8:0);state.time=state.maxTime;var pool=n===1?['TRIANGLE','SQUARE','ZIGZAG','CIRCLE']:n===2?['TRIANGLE','SQUARE','ZIGZAG','CIRCLE','SPIRAL','HOURGLASS']:['TRIANGLE','SQUARE','ZIGZAG','CIRCLE','SPIRAL','HOURGLASS','SINE WAVE'];state.order=shuffled(pool).slice(0,state.required);if(n===2){state.laws.unshift({name:'THE COVEN WHISPERS',desc:'Sigils flicker behind static: tolerance −4px.'})}if(n===3){state.laws.unshift({name:'SALT RUNS THIN',desc:'The candle burns 20% faster.'})}state.screen='playing';state.lastTs=performance.now();state.settleUntil=0;updateSide();loadShape();updateHud();}
+  function loadShape(){state.shape=state.order[state.completed];state.ghost=SHAPES[state.shape]();state.trace=[];state.drawing=false;document.getElementById('shapeName').textContent=state.shape;document.getElementById('traceHint').textContent='PRESS + DRAG TO TRACE';document.getElementById('resultStrip').hidden=true}
+  function tolerance(){return 20+(has('salt')?8:0)-(state.night>=2?4:0)}
+  function speedTarget(){var targets={'TRIANGLE':4.3,'SQUARE':4.7,'ZIGZAG':5.1,'CIRCLE':4.5,'SPIRAL':6.1,'HOURGLASS':7.0,'SINE WAVE':5.7};return targets[state.shape]*(has('bone')?1.25:1)}
+  function scoreAttempt(){if(state.trace.length<10){toast('KEEP YOUR HAND DOWN');return}var hit=0,tol=tolerance(),tol2=tol*tol;for(var i=0;i<state.ghost.length;i++){var g=state.ghost[i],ok=false;for(var j=0;j<state.trace.length;j++){var dx=g.x-state.trace[j].x,dy=g.y-state.trace[j].y;if(dx*dx+dy*dy<=tol2){ok=true;break}}if(ok)hit++}var cov=hit/state.ghost.length,secs=(performance.now()-state.attemptStart)/1000,target=speedTarget();var bonus=Math.max(0,Math.round(25*(1-secs/target)));var points=Math.round(cov*100)+bonus;var tier=cov>=.95?'PERFECT':cov>=.8?'STRONG':cov>=.6?'HELD':'BROKEN';var strip=document.getElementById('resultStrip');strip.hidden=false;document.getElementById('tierText').textContent=tier;document.getElementById('tierText').style.color=tier==='BROKEN'?'var(--red)':tier==='PERFECT'?'var(--yellow)':'var(--cyan)';document.getElementById('resultMeta').textContent=Math.round(cov*100)+'% COVERAGE  ·  +'+(tier==='BROKEN'?0:points)+' PTS  ·  '+secs.toFixed(1)+'s';
+    if(tier==='BROKEN'){state.dread=Math.min(100,state.dread+(has('bell')?2:5));frame.classList.remove('shake','redflash');void frame.offsetWidth;frame.classList.add('shake','redflash');buzz();state.trace=[];document.getElementById('traceHint').textContent='BROKEN — TRACE AGAIN';if(state.dread>=100){lose('THE FLOOR GIVES WAY')}updateHud();return}
+    state.score+=points;state.wardsHeld++;state.completed++;if(tier==='PERFECT'){state.dread=Math.max(0,state.dread-(has('rosemary')?5:3));burst('#ffe761',34);chime(true)}else if(tier==='STRONG'){state.dread=Math.max(0,state.dread-1);burst('#72f5ec',16);chime(false)}else{burst('#72f5ec',9);chime(false)}updateHud();
+    if(state.completed>=state.required){state.nightsSurvived++;state.score+=150;state.settleUntil=performance.now()+420;state.screen='settling';setTimeout(endNight,430)}else{state.settleUntil=performance.now()+360;state.screen='settling';setTimeout(function(){if(state.screen==='settling'){state.screen='playing';loadShape()}},370)}
+  }
+  function endNight(){if(state.night===3){win();return}var next=state.night+1,beat=next===2?'The scratching has a rhythm now. It knows your name.':'Something down there is counting your wards. Do not stop.';state.screen='modal';show('<h2>NIGHT '+state.night+' HELD</h2><p>'+beat+'</p><button class="brute-btn cyan" id="draftBtn">CHOOSE A WARD</button>');bindBtn('draftBtn',function(){showDraft(next)})}
+  function showDraft(next){var choices=shuffled(CARD_POOL.filter(function(c){return !has(c.id)})).slice(0,3);var html='<h2>KEEP ONE WARD</h2><p>It remains for the rest of this run.</p><div class="cards">';choices.forEach(function(c){html+='<button class="card" data-id="'+c.id+'"><span class="card-icon">'+c.icon+'</span><strong>'+c.name+'</strong><span>'+c.desc+'</span></button>'});html+='</div>';show(html);Array.prototype.forEach.call(modal.querySelectorAll('.card'),function(b){b.addEventListener('click',function(){buttonSound();var c=CARD_POOL.find(function(x){return x.id===b.dataset.id});state.kept.push(c);updateSide();hide();startNight(next)})})}
+  function win(){state.screen='ended';var total=state.score+(100-state.dread);show('<h1>DAWN BREAKS</h1><p>The scratching stops.</p>'+statsHtml(total)+'<button class="brute-btn yellow" id="retryBtn">RETRY</button>');bindBtn('retryBtn',reset);victory()}
+  function lose(title){if(state.screen==='ended')return;state.screen='ended';state.drawing=false;show('<h1>'+title+'</h1><p>The circle opens beneath your feet.</p>'+statsHtml(state.score)+'<button class="brute-btn pink" id="retryBtn">RETRY</button>');bindBtn('retryBtn',reset);buzz()}
+  function statsHtml(score){return '<div class="stats"><div class="stat"><b>'+score+'</b><small>score</small></div><div class="stat"><b>'+state.wardsHeld+'</b><small>wards held</small></div><div class="stat"><b>'+state.nightsSurvived+'</b><small>nights</small></div></div>'}
+  function updateHud(){document.getElementById('nightText').textContent=state.night?state.night+' / 3':'— / 3';document.getElementById('scoreText').textContent=state.score;document.getElementById('dreadText').textContent=state.dread+' / 100';document.getElementById('dreadBar').style.width=state.dread+'%';var pct=Math.max(0,state.time/state.maxTime*100);document.getElementById('timeBar').style.width=pct+'%';document.getElementById('timeText').textContent=state.night?Math.ceil(state.time)+'s':'—';var dots='';for(var i=0;i<state.required;i++)dots+='<i class="ward-dot '+(i<state.completed?'done':'')+'"></i>';document.getElementById('wardDots').innerHTML=dots}
+  function updateSide(){var l=document.getElementById('lawsList'),k=document.getElementById('keptList');l.className=state.laws.length?'':'empty';l.innerHTML=state.laws.length?state.laws.map(function(x){return '<div class="law"><strong>'+x.name+'</strong>'+x.desc+'</div>'}).join(''):'No new laws. Yet.';k.className=state.kept.length?'':'empty';k.innerHTML=state.kept.length?state.kept.map(function(x){return '<div class="kept"><strong>'+x.name+'</strong>'+x.desc+'</div>'}).join(''):'Your hand is empty.'}
+  function pos(e){var r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+  canvas.addEventListener('pointerdown',function(e){if(state.screen!=='playing')return;e.preventDefault();try{canvas.setPointerCapture(e.pointerId)}catch(x){}state.drawing=true;state.trace=[pos(e)];state.attemptStart=performance.now();document.getElementById('traceHint').textContent='HOLD STEADY';initAudio()});
+  canvas.addEventListener('pointermove',function(e){if(!state.drawing||state.screen!=='playing')return;e.preventDefault();var p=pos(e),last=state.trace[state.trace.length-1];if(dist(p,last)>2){state.trace.push(p);if(state.trace.length>900)state.trace.shift();if(Math.random()<.65)spark(p)}});
+  function pointerEnd(e){if(!state.drawing)return;e.preventDefault();state.drawing=false;if(state.screen==='playing')scoreAttempt()}
+  canvas.addEventListener('pointerup',pointerEnd);canvas.addEventListener('pointercancel',pointerEnd);canvas.addEventListener('contextmenu',function(e){e.preventDefault()});
+  function spark(p){state.particles.push({x:p.x,y:p.y,vx:(Math.random()-.5)*2.8,vy:(Math.random()-.5)*2.8-1,life:1,color:'#72f5ec',size:2+Math.random()*4})}
+  function burst(color,n){var g=state.ghost[Math.floor(state.ghost.length/2)]||{x:310,y:310};for(var i=0;i<n;i++){var a=Math.random()*Math.PI*2,s=2+Math.random()*6;state.particles.push({x:g.x,y:g.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color:color,size:3+Math.random()*6})}}
+  function draw(ts){ctx.clearRect(0,0,W,H);state.staticPhase+=.05;ctx.save();ctx.translate(310,310);ctx.strokeStyle='rgba(114,245,236,.16)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,238,0,Math.PI*2);ctx.stroke();ctx.beginPath();for(var i=0;i<12;i++){var a=i*Math.PI/6;ctx.moveTo(Math.cos(a)*198,Math.sin(a)*198);ctx.lineTo(Math.cos(a)*230,Math.sin(a)*230)}ctx.stroke();ctx.restore();
+    if(state.ghost.length){var flicker=state.night>=2?(Math.sin(ts*.034)+Math.random()*.5>-.65?1:.22):1;ctx.save();ctx.globalAlpha=flicker;ctx.strokeStyle=state.night===3?'#ff5bba':'#ffe761';ctx.lineWidth=10;ctx.setLineDash([13,11]);ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=18;pathPoints(state.ghost);ctx.stroke();ctx.restore()}
+    if(state.trace.length>1){ctx.save();ctx.strokeStyle='#72f5ec';ctx.lineWidth=8;ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='#72f5ec';ctx.shadowBlur=15;ctx.setLineDash([]);pathPoints(state.trace);ctx.stroke();ctx.restore()}
+    for(var j=state.particles.length-1;j>=0;j--){var p=state.particles[j];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=.025;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);if(p.life<=0)state.particles.splice(j,1)}ctx.globalAlpha=1;
+    if(state.screen==='playing'){var dt=Math.min(.05,(ts-state.lastTs)/1000);state.time-=dt*(state.night===3?1.2:1);if(state.time<=0){state.time=0;lose('THE CANDLE DIES')}updateHud()}state.lastTs=ts;requestAnimationFrame(draw)}
+  function pathPoints(a){ctx.beginPath();ctx.moveTo(a[0].x,a[0].y);for(var i=1;i<a.length;i++)ctx.lineTo(a[i].x,a[i].y)}
+  var audio=null;
+  function initAudio(){if(!state.sound)return;try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch(e){audio=null}}
+  function tone(freq,dur,type,vol,delay){if(!state.sound)return;try{initAudio();if(!audio)return;var o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+(delay||0);o.type=type||'sine';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol||.04,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+dur)}catch(e){}}
+  function buttonSound(){tone(180,.05,'square',.025)}function buzz(){tone(72,.28,'sawtooth',.07);tone(53,.34,'square',.035)}function chime(perfect){tone(perfect?660:440,.12,'square',.035);tone(perfect?990:660,.16,'sine',.025,.08)}function victory(){tone(440,.18,'square',.04);tone(660,.2,'square',.04,.16);tone(880,.3,'sine',.05,.32)}
+  document.getElementById('soundBtn').addEventListener('click',function(){state.sound=!state.sound;this.setAttribute('aria-pressed',String(!state.sound));this.querySelector('span').textContent=state.sound?'SOUND ON':'SOUND OFF';if(state.sound){initAudio();buttonSound()}});
+  function toast(s){var t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},850)}
+  window.addEventListener('keydown',function(e){if(e.key==='Escape'&&state.drawing){state.drawing=false;state.trace=[]}});
+  reset();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

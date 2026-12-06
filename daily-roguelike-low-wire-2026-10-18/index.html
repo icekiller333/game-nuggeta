@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — Low Wire (2026-10-18)</title>
+    <style>
+      :root{
+        --bg:#dff2ff; --page-ink:#101418; --panel:#ffffff; --board:#fff7cc;
+        --mint:#a9ecc4; --pink:#ffc2d4; --peach:#ffd9a0; --sky:#aee3ff;
+        --yellow:#ffe45e; --green:#2fd35f; --amber:#ffb020; --red:#ff5252;
+        --shadow:6px 6px 0 #101418; --shadow-s:4px 4px 0 #101418;
+        --line:#101418;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#131a2a; --page-ink:#f2f5ff; --panel:#26304a; --board:#3a3423;
+          --shadow:6px 6px 0 #000; --shadow-s:4px 4px 0 #000; --line:#0a0d14;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg);
+        background-image:repeating-linear-gradient(0deg, transparent 0 34px, rgba(16,20,24,.05) 34px 36px);
+        color:var(--page-ink);
+        font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+        -webkit-tap-highlight-color:transparent;
+        overflow-x:hidden;
+      }
+      #app{ max-width:1180px; margin:0 auto; padding:10px 12px 26px; }
+      /* ---------- HUD ---------- */
+      #hud{ display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; margin-bottom:12px; }
+      .hud-box{
+        background:var(--panel); border:3px solid var(--line); box-shadow:var(--shadow-s);
+        padding:7px 12px; display:flex; align-items:center; gap:10px; color:#101418;
+      }
+      @media (prefers-color-scheme: dark){ .hud-box{ color:#f2f5ff; } }
+      #tunnelPips{ display:flex; gap:5px; }
+      .pip{ width:20px; height:20px; border:3px solid var(--line); background:#fff; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:11px; color:#101418; }
+      .pip.done{ background:var(--green); }
+      .pip.now{ background:var(--yellow); animation:pipPulse .8s infinite alternate; }
+      @keyframes pipPulse{ from{ transform:scale(1);} to{ transform:scale(1.14);} }
+      #timerWrap{ flex:1 1 200px; min-width:170px; }
+      #timerBarOuter{ flex:1; height:18px; border:3px solid var(--line); background:#fff; }
+      #timerBar{ height:100%; width:100%; background:var(--green); transition:width .12s linear; }
+      #timerNum{ font-family:ui-monospace,Menlo,monospace; font-weight:900; font-size:22px; min-width:52px; text-align:center; }
+      .hbtn{
+        font:inherit; font-weight:900; font-size:14px; cursor:pointer;
+        background:var(--yellow); color:#101418; border:3px solid var(--line);
+        box-shadow:var(--shadow-s); padding:8px 14px; letter-spacing:.4px;
+      }
+      .hbtn:hover{ animation:jiggle .28s 3; }
+      .hbtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--line); }
+      @keyframes jiggle{ 0%{transform:rotate(0)} 25%{transform:rotate(-1.6deg) translateY(-1px)} 75%{transform:rotate(1.6deg) translateY(1px)} 100%{transform:rotate(0)} }
+      /* ---------- Layout ---------- */
+      #stage{ position:relative; }
+      #stage.shake{ animation:shakeAnim .45s; }
+      #stage.shake-sm{ animation:shakeAnim .25s; }
+      @keyframes shakeAnim{
+        0%{transform:translate(0,0)} 15%{transform:translate(-7px,3px) rotate(-.5deg)}
+        35%{transform:translate(6px,-4px) rotate(.5deg)} 55%{transform:translate(-5px,-3px)}
+        75%{transform:translate(5px,3px)} 100%{transform:translate(0,0)}
+      }
+      #mid{ display:grid; grid-template-columns:290px 1fr; gap:14px; align-items:start; }
+      #mid > *, #circuits > *{ min-width:0; }
+      @media (max-width:760px){ #mid{ grid-template-columns:1fr; } }
+      .board{
+        background:var(--board); border:3px solid var(--line); box-shadow:var(--shadow);
+        padding:10px 12px; color:#101418; margin-bottom:14px;
+      }
+      @media (prefers-color-scheme: dark){ .board{ color:#f2f5ff; } }
+      .board h2{ margin:0 0 8px; font-size:15px; letter-spacing:1px; font-weight:900; }
+      .order-card{
+        position:relative; background:#fff; color:#101418; border:3px solid var(--line);
+        padding:9px 10px; margin-bottom:10px; font-weight:800; font-size:14px; line-height:1.35;
+      }
+      .order-card .tag{ display:block; font-size:10px; letter-spacing:1.5px; font-weight:900; opacity:.65; margin-bottom:3px; }
+      .order-card.hidden-order{ background:#3b3b46; color:#cfd2ff; text-align:center; font-size:20px; letter-spacing:4px; }
+      .order-card.revealed{ background:#ffd9d9; animation:jolt .4s; }
+      @keyframes jolt{ 0%{transform:translateX(0)} 20%{transform:translateX(-8px) rotate(-1.5deg)} 45%{transform:translateX(8px)} 70%{transform:translateX(-5px)} 100%{transform:translateX(0)} }
+      .stamp{
+        position:absolute; right:6px; top:50%; transform:translateY(-50%) rotate(-12deg);
+        border:3px solid var(--red); color:var(--red); font-weight:900; font-size:13px;
+        padding:1px 6px; letter-spacing:1px; background:rgba(255,255,255,.75); display:none;
+      }
+      .order-card.broken .stamp{ display:block; }
+      .law{
+        background:#fff; color:#101418; border:3px solid var(--line); padding:7px 9px;
+        margin-bottom:8px; font-size:13px; font-weight:700; line-height:1.35; box-shadow:3px 3px 0 var(--line);
+      }
+      .law b{ font-weight:900; }
+      .law .lt{ display:inline-block; background:var(--yellow); border:2px solid var(--line); font-size:10px; font-weight:900; padding:0 5px; margin-right:6px; letter-spacing:.5px; }
+      .law-none{ font-size:13px; font-weight:700; opacity:.75; }
+      /* ---------- Circuits ---------- */
+      #circuits{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+      @media (max-width:520px){ #circuits{ gap:8px; } }
+      .circuit{
+        border:3px solid var(--line); box-shadow:var(--shadow); padding:10px;
+        color:#101418; position:relative; transition:filter .3s;
+      }
+      .circuit.c0{ background:var(--mint); } .circuit.c1{ background:var(--pink); } .circuit.c2{ background:var(--peach); }
+      .circuit.burnt{ filter:grayscale(1) brightness(.72); }
+      .circuit.droptarget{ outline:4px dashed #101418; outline-offset:-9px; }
+      .circuit.tele{ animation:teleShake .18s infinite; }
+      @keyframes teleShake{ 0%{transform:translate(0)} 50%{transform:translate(1.5px,-1.5px)} 100%{transform:translate(-1.5px,1px)} }
+      .c-head{ display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
+      .c-name{ font-weight:900; font-size:19px; letter-spacing:.5px; }
+      .c-status{ font-size:10px; font-weight:900; letter-spacing:1px; border:2.5px solid var(--line); padding:1px 6px; background:#fff; }
+      .c-status.ok{ background:var(--green); } .c-status.warn{ background:var(--amber); }
+      .c-status.bad{ background:var(--red); color:#fff; } .c-status.dead{ background:#555; color:#fff; }
+      .c-status.idle{ background:#dfe9ff; }
+      .gauge{ width:100%; height:auto; display:block; margin:2px 0 0; }
+      .c-load{ display:flex; justify-content:space-between; align-items:baseline; margin-top:-4px; }
+      .c-loadnum{ font-family:ui-monospace,Menlo,monospace; font-weight:900; font-size:24px; }
+      .c-cells-label{ font-size:10px; font-weight:900; letter-spacing:1px; opacity:.7; }
+      .c-slots{ display:flex; flex-wrap:wrap; gap:6px; min-height:56px; margin-top:6px; background:rgba(255,255,255,.45); border:2.5px dashed rgba(16,20,24,.5); padding:5px; }
+      .badge{
+        display:none; margin-top:7px; font-weight:900; font-size:12.5px; padding:4px 7px;
+        border:2.5px solid var(--line); line-height:1.3;
+      }
+      .badge.tele{ display:block; background:var(--yellow); animation:badgeFlash .3s infinite alternate; }
+      @keyframes badgeFlash{ from{ background:var(--yellow);} to{ background:#fff; } }
+      .badge.burn{ display:block; background:var(--red); color:#fff; }
+      .badge.ghostb{ display:block; background:#cdb4ff; }
+      .badge.emptyb{ display:block; background:#fff; }
+      .burnbar{ height:8px; border:2px solid var(--line); background:#fff; margin-top:4px; display:none; }
+      .burnbar > div{ height:100%; background:var(--red); width:0%; }
+      /* ---------- Cells ---------- */
+      .cell{
+        position:relative; width:56px; min-height:56px; background:#fff; color:#101418;
+        border:3px solid var(--line); box-shadow:3px 3px 0 var(--line);
+        display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+        padding:3px 2px 2px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+        flex:0 0 auto;
+      }
+      .cell svg{ width:34px; height:34px; display:block; pointer-events:none; }
+      .cell-val{ font-family:ui-monospace,Menlo,monospace; font-weight:900; font-size:13px; line-height:1; pointer-events:none; }
+      .cell.selected{ outline:4px solid #101418; outline-offset:2px; background:var(--yellow); }
+      .cell.hot{ background:#ffd2b0; animation:hotWiggle .3s infinite alternate; }
+      @keyframes hotWiggle{ from{ transform:rotate(-1.6deg);} to{ transform:rotate(1.6deg);} }
+      .hot-tag{
+        position:absolute; top:-9px; right:-7px; background:var(--red); color:#fff;
+        font-size:9px; font-weight:900; padding:1px 4px; border:2px solid var(--line); display:none; letter-spacing:.5px;
+      }
+      .cell.hot .hot-tag{ display:block; }
+      .mult-tag{
+        position:absolute; top:-9px; left:-7px; background:#101418; color:var(--yellow);
+        font-size:9px; font-weight:900; padding:1px 4px; border:2px solid var(--line); display:none;
+      }
+      .cell.mult2 .mult-tag{ display:block; }
+      .circuit .cell{ width:48px; min-height:50px; }
+      .circuit .cell svg{ width:28px; height:28px; }
+      @media (max-width:520px){
+        .cell{ width:48px; min-height:50px; } .cell svg{ width:28px; height:28px; }
+        .circuit .cell{ width:40px; min-height:44px; } .circuit .cell svg{ width:23px; height:23px; }
+        .c-name{ font-size:15px; } .c-loadnum{ font-size:19px; }
+        .c-load{ flex-direction:column; align-items:flex-start; gap:1px; margin-top:0; }
+        .c-cells-label{ font-size:9px; }
+        .c-status{ font-size:9px; padding:1px 4px; letter-spacing:.5px; }
+      }
+      /* ---------- Tray ---------- */
+      #trayBox{
+        margin-top:14px; background:var(--panel); border:3px solid var(--line); box-shadow:var(--shadow);
+        padding:10px 12px; color:#101418;
+      }
+      @media (prefers-color-scheme: dark){ #trayBox{ color:#f2f5ff; } }
+      #trayBox.droptarget{ outline:4px dashed #101418; outline-offset:-9px; }
+      #trayHead{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }
+      #trayHead h2{ margin:0; font-size:15px; letter-spacing:1px; font-weight:900; }
+      #tray{ display:flex; flex-wrap:wrap; gap:9px; min-height:64px; margin-top:8px; padding:8px; background:rgba(127,160,200,.16); border:2.5px dashed rgba(128,140,160,.7); }
+      #trayEmpty{ font-weight:800; font-size:13px; opacity:.65; align-self:center; padding:6px; display:none; }
+      #hints{ margin-top:14px; font-size:12.5px; font-weight:700; line-height:1.55; opacity:.85; }
+      #hints b{ background:var(--panel); border:2px solid var(--line); padding:0 5px; color:#101418; font-weight:900; }
+      @media (prefers-color-scheme: dark){ #hints b{ color:#f2f5ff; } }
+      /* ---------- Drag ghost / fx ---------- */
+      #dragGhost{ position:fixed; z-index:60; pointer-events:none; display:none; transform:translate(-50%,-55%) rotate(-3deg) scale(1.08); filter:drop-shadow(5px 6px 0 rgba(16,20,24,.45)); }
+      #fx{ position:fixed; inset:0; z-index:50; pointer-events:none; }
+      #flash{ position:fixed; inset:0; z-index:55; pointer-events:none; background:#fff; opacity:0; }
+      /* ---------- Overlay / modals ---------- */
+      #overlay{
+        position:fixed; inset:0; z-index:70; background:rgba(10,14,24,.66);
+        display:flex; align-items:center; justify-content:center; padding:14px;
+      }
+      #overlay.hidden{ display:none; }
+      .modal{
+        background:var(--panel); color:#101418; border:4px solid var(--line); box-shadow:10px 10px 0 #000;
+        max-width:620px; width:100%; max-height:92vh; overflow-y:auto; padding:22px 22px 18px;
+      }
+      @media (prefers-color-scheme: dark){ .modal{ color:#f2f5ff; } }
+      .modal h1{ margin:0 0 10px; font-size:26px; font-weight:900; line-height:1.15; letter-spacing:.3px; }
+      .modal h1 .accent{ background:var(--yellow); color:#101418; padding:0 7px; border:3px solid var(--line); display:inline-block; transform:rotate(-1deg); }
+      .modal p{ font-size:16.5px; line-height:1.5; font-weight:600; margin:0 0 12px; }
+      .modal ul{ margin:0 0 14px; padding-left:20px; }
+      .modal li{ font-size:14.5px; line-height:1.45; font-weight:600; margin-bottom:8px; }
+      .modal li b{ font-weight:900; }
+      .bigbtn{
+        font:inherit; font-weight:900; font-size:17px; cursor:pointer; letter-spacing:.5px;
+        background:var(--green); color:#101418; border:3.5px solid var(--line);
+        box-shadow:5px 5px 0 var(--line); padding:12px 22px; width:100%; margin-top:4px;
+      }
+      .bigbtn:hover{ animation:jiggle .28s 3; }
+      .bigbtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--line); }
+      .bigbtn.alt{ background:var(--yellow); }
+      .statgrid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0; }
+      .stat{ border:3px solid var(--line); background:var(--sky); color:#101418; padding:9px 6px; text-align:center; box-shadow:3px 3px 0 var(--line); }
+      .stat .n{ font-family:ui-monospace,Menlo,monospace; font-weight:900; font-size:26px; }
+      .stat .l{ font-size:10.5px; font-weight:900; letter-spacing:.6px; }
+      .newcells{ display:flex; gap:9px; flex-wrap:wrap; margin:8px 0 4px; }
+      .modal .law{ box-shadow:none; }
+      .kbd{ font-family:ui-monospace,Menlo,monospace; font-weight:900; background:#101418; color:#fff; padding:0 5px; font-size:12.5px; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="hud">
+        <div class="hud-box"><strong style="font-size:13px;letter-spacing:1px;">TUNNEL</strong><div id="tunnelPips"></div></div>
+        <div class="hud-box" id="timerWrap"><span style="font-weight:900;font-size:13px;letter-spacing:1px;">TIME</span><div id="timerBarOuter"><div id="timerBar"></div></div><span id="timerNum">45</span></div>
+        <button class="hbtn" id="pauseBtn" type="button">❚❚ PAUSE</button>
+        <button class="hbtn" id="soundBtn" type="button">SOUND: ON</button>
+      </div>
+
+      <div id="stage">
+        <div id="mid">
+          <div id="sideCol">
+            <div class="board" id="fuseBox">
+              <h2>⚡ FUSE BOX — STANDING ORDERS</h2>
+              <div class="order-card" id="orderVisible">
+                <span class="tag">ORDER 1 — READABLE</span>
+                NO CIRCUIT HOLDS MORE THAN 3 CELLS.
+                <span class="stamp">BROKEN</span>
+              </div>
+              <div class="order-card hidden-order" id="orderHidden">
+                <span class="tag" style="color:#9fa3c8;">ORDER 2 — SEALED</span>
+                ? ? ?
+              </div>
+            </div>
+            <div class="board" id="lawBoard">
+              <h2>📜 TUNNEL LAWS <span style="font-size:11px;opacity:.7;">(NEWEST FIRST — THEY STACK, NEVER REVERSE)</span></h2>
+              <div id="lawList"><div class="law-none">Tunnel 1: no laws yet. Baseline wire rules.</div></div>
+            </div>
+          </div>
+
+          <div id="circuits"></div>
+        </div>
+
+        <div id="trayBox" data-drop="tray">
+          <div id="trayHead">
+            <h2>🔋 CELL TRAY</h2>
+            <span id="trayCount" style="font-weight:900;font-size:13px;"></span>
+          </div>
+          <div id="tray"><div id="trayEmpty">Tray empty — pull cells off a circuit to shed load.</div></div>
+        </div>
+
+        <div id="hints">
+          <b>DRAG</b> cells tray ↔ circuits &nbsp;·&nbsp; <b>TAB</b> select tray cell &nbsp;·&nbsp; <b>1/2/3</b> send to A/B/C &nbsp;·&nbsp; <b>Q/W/E</b> pull top cell off A/B/C &nbsp;·&nbsp; <b>SPACE</b> pause &nbsp;·&nbsp; Keep needles in the <span style="color:#159947;font-weight:900;">GREEN (20–60%)</span>. Red (&gt;85%) for 2s = burnout.
+        </div>
+      </div>
+    </div>
+
+    <canvas id="fx"></canvas>
+    <div id="flash"></div>
+    <div id="dragGhost"></div>
+
+    <div id="overlay"><div class="modal" id="modalBox"></div></div>
+
+    <script>
+    (function(){
+      "use strict";
+      /* ================= SINGLE STATE OBJECT ================= */
+      var S = {
+        phase: "story1",        // story1 | story2 | onboard | play | paused | inter | win | lose
+        prevPhase: "play",
+        tunnel: 1,
+        timeLeft: 45,
+        circuits: [],           // {base,surge,fine,ghost,ghostT,cells:[],burnt,redT,emptyT,load,needle,needleV,teleT,teleOn}
+        tray: [],               // cell objects
+        cellSeq: 0,
+        selId: null,            // selected tray cell id (keyboard)
+        surgeTimer: 7,
+        orderBroken: false,
+        hiddenRevealed: false,
+        muted: false,
+        stats: { tunnels: 0, surges: 0, routed: 0 },
+        laws: []                // newest-first strings {t, html}
+      };
+      var TUNNEL_TIME = 45, TRAY_MAX = 6;
+      var DRIFT = [0.45, 0.55, 0.65, 0.75, 0.85, 1.05];
+      var SURGE_BASE = [9.5, 7.1, 8.0, 7.4, 6.6, 5.0]; // T2 already includes the 25% law cut
+      var VALUES = [8, 12, 18, 25];
+      var TYPES = { 8:"capacitor", 12:"coil", 18:"fuse", 25:"battery" };
+      var NAMES = ["A","B","C"];
+
+      /* ================= AUDIO (never throws) ================= */
+      var AC = null;
+      function ac(){
+        try{
+          if(!AC){ var Ctx = window.AudioContext || window.webkitAudioContext; if(Ctx) AC = new Ctx(); }
+          if(AC && AC.state === "suspended") AC.resume();
+          return AC;
+        }catch(e){ return null; }
+      }
+      function tone(freq, dur, type, vol, slideTo, delay){
+        if(S.muted) return;
+        try{
+          var ctx = ac(); if(!ctx) return;
+          var t = ctx.currentTime + (delay||0);
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type||"square"; o.frequency.setValueAtTime(freq, t);
+          if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t+dur);
+          g.gain.setValueAtTime(vol||0.06, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t); o.stop(t+dur+0.02);
+        }catch(e){}
+      }
+      function noiseBurst(dur, vol){
+        if(S.muted) return;
+        try{
+          var ctx = ac(); if(!ctx) return;
+          var len = Math.floor(ctx.sampleRate*dur), buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          var d = buf.getChannelData(0);
+          for(var i=0;i<len;i++) d[i] = (Math.random()*2-1)*(1-i/len);
+          var src = ctx.createBufferSource(); src.buffer = buf;
+          var g = ctx.createGain(); g.gain.value = vol||0.15;
+          var f = ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value = 900;
+          src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+        }catch(e){}
+      }
+      var SFX = {
+        place: function(){ tone(520,.07,"square",.05,760); },
+        pull:  function(){ tone(420,.07,"square",.05,300); },
+        deny:  function(){ tone(140,.12,"sawtooth",.07,90); },
+        warn:  function(){ tone(70,1.1,"sawtooth",.10,55); tone(140,.5,"square",.04,120,.1); },
+        surge: function(){ tone(900,.25,"sawtooth",.09,120); noiseBurst(.25,.12); },
+        fine:  function(){ tone(220,.18,"square",.08,110); tone(220,.18,"square",.08,110,.22); },
+        burn:  function(){ noiseBurst(.6,.25); tone(300,.55,"sawtooth",.1,40); },
+        reveal:function(){ tone(180,.3,"square",.09,620); },
+        clear: function(){ tone(523,.12,"square",.06); tone(659,.12,"square",.06,null,.11); tone(784,.2,"square",.06,null,.22); },
+        win:   function(){ var n=[523,659,784,1047,784,1047,1319]; for(var i=0;i<n.length;i++) tone(n[i],.22,"square",.07,null,i*.13); noiseBurst(.5,.06); },
+        lose:  function(){ tone(392,.4,"sawtooth",.08,98); tone(196,.8,"sawtooth",.08,49,.35); }
+      };
+
+      /* ================= DOM REFS ================= */
+      function $(id){ return document.getElementById(id); }
+      var stageEl=$("stage"), circuitsEl=$("circuits"), trayEl=$("tray"), trayBoxEl=$("trayBox"),
+          overlayEl=$("overlay"), modalEl=$("modalBox"), ghostEl=$("dragGhost"),
+          flashEl=$("flash"), fxC=$("fx"), fxX=fxC.getContext("2d");
+
+      /* ================= CELL ART (item-specific vectors) ================= */
+      function cellSVG(type){
+        var s = '<svg viewBox="0 0 48 48" aria-hidden="true">';
+        if(type==="capacitor"){
+          s += '<line x1="18" y1="36" x2="18" y2="45" stroke="#101418" stroke-width="3"/>'
+             + '<line x1="30" y1="36" x2="30" y2="45" stroke="#101418" stroke-width="3"/>'
+             + '<rect x="12" y="10" width="24" height="26" fill="#6ec6ff" stroke="#101418" stroke-width="2.5"/>'
+             + '<ellipse cx="24" cy="10" rx="12" ry="4" fill="#d8f3ff" stroke="#101418" stroke-width="2.5"/>'
+             + '<rect x="12" y="19" width="24" height="6" fill="#ffffff" opacity="0.55"/>'
+             + '<line x1="19" y1="14" x2="19" y2="32" stroke="#101418" stroke-width="2"/>'
+             + '<line x1="29" y1="14" x2="29" y2="32" stroke="#101418" stroke-width="2"/>';
+        } else if(type==="coil"){
+          s += '<rect x="5" y="33" width="38" height="6" fill="#c98bff" stroke="#101418" stroke-width="2.5"/>'
+             + '<path d="M6 30 a6 9 0 0 1 12 0 a6 9 0 0 1 12 0 a6 9 0 0 1 12 0" fill="none" stroke="#101418" stroke-width="7.5" stroke-linecap="round"/>'
+             + '<path d="M6 30 a6 9 0 0 1 12 0 a6 9 0 0 1 12 0 a6 9 0 0 1 12 0" fill="none" stroke="#ffb84d" stroke-width="3.5" stroke-linecap="round"/>'
+             + '<line x1="6" y1="30" x2="6" y2="38" stroke="#101418" stroke-width="3"/>'
+             + '<line x1="42" y1="30" x2="42" y2="38" stroke="#101418" stroke-width="3"/>';
+        } else if(type==="fuse"){
+          s += '<rect x="3" y="16" width="8" height="16" fill="#aeb9c4" stroke="#101418" stroke-width="2.5"/>'
+             + '<rect x="37" y="16" width="8" height="16" fill="#aeb9c4" stroke="#101418" stroke-width="2.5"/>'
+             + '<rect x="11" y="15" width="26" height="18" fill="#dff6ff" stroke="#101418" stroke-width="2.5"/>'
+             + '<polyline points="13,27 18,20 23,28 28,20 33,27" fill="none" stroke="#ff5252" stroke-width="2.8"/>'
+             + '<circle cx="24" cy="8" r="3" fill="#ffe45e" stroke="#101418" stroke-width="2"/>';
+        } else { /* battery */
+          s += '<rect x="7" y="13" width="31" height="24" fill="#8be04e" stroke="#101418" stroke-width="2.5"/>'
+             + '<rect x="38" y="20" width="5" height="10" fill="#101418"/>'
+             + '<polygon points="24,16 29,16 25,24 30,24 19,35 22,26 17,26" fill="#ffe45e" stroke="#101418" stroke-width="1.6"/>';
+        }
+        return s + "</svg>";
+      }
+      function cellHTML(cell){
+        return cellSVG(TYPES[cell.value])
+          + '<span class="cell-val">+' + cell.value + "</span>"
+          + '<span class="hot-tag">HOT ×2</span><span class="mult-tag">×2</span>';
+      }
+      function makeCellEl(cell){
+        var d = document.createElement("div");
+        d.className = "cell" + (cell.hotT>0 ? " hot":"") + (cell.mult===2 ? " mult2":"") + (cell.id===S.selId ? " selected":"");
+        d.dataset.cid = cell.id;
+        d.innerHTML = cellHTML(cell);
+        return d;
+      }
+
+      /* ================= MODEL HELPERS ================= */
+      function mkCell(hot){
+        var r = Math.random(), v = r<0.35?8 : r<0.65?12 : r<0.85?18 : 25;
+        S.cellSeq++;
+        return { id:"c"+S.cellSeq, value:v, mult:1, hotT: hot?5:0 };
+      }
+      function findCell(id){
+        var i, j;
+        for(i=0;i<S.tray.length;i++) if(S.tray[i].id===id) return { cell:S.tray[i], where:"tray", idx:i };
+        for(i=0;i<3;i++) for(j=0;j<S.circuits[i].cells.length;j++)
+          if(S.circuits[i].cells[j].id===id) return { cell:S.circuits[i].cells[j], where:i, idx:j };
+        return null;
+      }
+      function cellsLoad(c){
+        var sum=0; for(var i=0;i<c.cells.length;i++) sum += c.cells[i].value * c.cells[i].mult;
+        return sum;
+      }
+      function computeLoad(c){
+        if(c.burnt) return 0;
+        var ghost = c.ghostT>0 ? c.ghost * (c.ghostT/8) : 0;
+        var L = c.base + cellsLoad(c) + c.surge + c.fine + ghost;
+        return Math.max(0, L);
+      }
+      function aliveCount(){ var n=0; for(var i=0;i<3;i++) if(!S.circuits[i].burnt) n++; return n; }
+
+      /* ================= PARTICLES / FLASH (decorative only) ================= */
+      var parts = [];
+      function burst(x, y, colors, n, spread){
+        for(var i=0;i<n;i++){
+          var a = Math.random()*Math.PI*2, sp = (Math.random()*0.7+0.3)*(spread||240);
+          parts.push({ x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-70, life:0.7+Math.random()*0.5, t:0,
+                       col:colors[i%colors.length], size:3+Math.random()*5, rot:Math.random()*6, vr:(Math.random()-0.5)*12 });
+        }
+      }
+      function flash(color, op){
+        try{
+          flashEl.style.background = color; flashEl.style.transition = "none"; flashEl.style.opacity = op;
+          requestAnimationFrame(function(){ flashEl.style.transition = "opacity .45s"; flashEl.style.opacity = 0; });
+        }catch(e){}
+      }
+      function shake(big){
+        stageEl.classList.remove("shake","shake-sm");
+        void stageEl.offsetWidth;
+        stageEl.classList.add(big ? "shake" : "shake-sm");
+      }
+      function fxLoop(){
+        fxC.width = window.innerWidth; fxC.height = window.innerHeight;
+        var last = performance.now();
+        function frame(now){
+          var dt = Math.min(0.05,(now-last)/1000); last = now;
+          fxX.clearRect(0,0,fxC.width,fxC.height);
+          for(var i=parts.length-1;i>=0;i--){
+            var p = parts[i]; p.t += dt;
+            if(p.t>=p.life){ parts.splice(i,1); continue; }
+            p.vy += 520*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.rot += p.vr*dt;
+            fxX.save(); fxX.translate(p.x,p.y); fxX.rotate(p.rot);
+            fxX.globalAlpha = 1 - p.t/p.life; fxX.fillStyle = p.col;
+            fxX.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.7); fxX.restore();
+          }
+          /* needle spring (visual only) */
+          for(var ci=0; ci<3; ci++){
+            var c = S.circuits[ci]; if(!c) continue;
+            var target = c.burnt ? 0 : Math.min(100, c.load);
+            c.needleV += (target - c.needle) * 90 * dt;
+            c.needleV *= Math.pow(0.0001, dt); /* strong damping w/ overshoot from spring */
+            c.needle += c.needleV * dt;
+            if(needleRefs[ci]) needleRefs[ci].setAttribute("transform","rotate(" + (-90 + c.needle*1.8) + " 50 54)");
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      /* ================= CIRCUIT DOM ================= */
+      var needleRefs = [null,null,null], circuitEls = [], loadNumRefs = [], statusRefs = [],
+          slotRefs = [], badgeRefs = [], burnBarRefs = [], burnFillRefs = [];
+      function arcPath(a, b, r){
+        function pt(L){ var th = (180 - L*1.8) * Math.PI/180; return (50 + r*Math.cos(th)).toFixed(1) + " " + (54 - r*Math.sin(th)).toFixed(1); }
+        return "M " + pt(a) + " A " + r + " " + r + " 0 0 1 " + pt(b);
+      }
+      function buildCircuits(){
+        circuitsEl.innerHTML = "";
+        for(var i=0;i<3;i++){
+          (function(i){
+            var d = document.createElement("div");
+            d.className = "circuit c"+i; d.dataset.drop = "circuit-"+i;
+            d.innerHTML =
+              '<div class="c-head"><span class="c-name">CIRCUIT ' + NAMES[i] + '</span><span class="c-status idle">—</span></div>'
+              + '<svg class="gauge" viewBox="0 0 100 60">'
+              +   '<path d="' + arcPath(0,20,42) + '" stroke="#bcd3e8" stroke-width="9" fill="none"/>'
+              +   '<path d="' + arcPath(20,60,42) + '" stroke="#2fd35f" stroke-width="9" fill="none"/>'
+              +   '<path d="' + arcPath(60,85,42) + '" stroke="#ffb020" stroke-width="9" fill="none"/>'
+              +   '<path d="' + arcPath(85,100,42) + '" stroke="#ff5252" stroke-width="9" fill="none"/>'
+              +   '<g class="needle"><line x1="50" y1="54" x2="50" y2="18" stroke="#101418" stroke-width="3.4" stroke-linecap="round"/></g>'
+              +   '<circle cx="50" cy="54" r="5" fill="#101418"/><circle cx="50" cy="54" r="2" fill="#ffe45e"/>'
+              +   '<text x="7" y="59" font-size="7.5" font-weight="900" fill="#101418">0</text>'
+              +   '<text x="86" y="59" font-size="7.5" font-weight="900" fill="#101418">100</text>'
+              + "</svg>"
+              + '<div class="c-load"><span class="c-loadnum">0%</span><span class="c-cells-label">LOAD · CELLS <span class="ccount">0</span>/3</span></div>'
+              + '<div class="c-slots"></div>'
+              + '<div class="badge"></div>'
+              + '<div class="burnbar"><div></div></div>';
+            circuitsEl.appendChild(d);
+            circuitEls[i] = d;
+            needleRefs[i] = d.querySelector(".needle");
+            loadNumRefs[i] = d.querySelector(".c-loadnum");
+            statusRefs[i] = d.querySelector(".c-status");
+            slotRefs[i] = d.querySelector(".c-slots");
+            badgeRefs[i] = d.querySelector(".badge");
+            burnBarRefs[i] = d.querySelector(".burnbar");
+            burnFillRefs[i] = d.querySelector(".burnbar > div");
+          })(i);
+        }
+      }
+      function renderCells(){
+        trayEl.innerHTML = "";
+        for(var i=0;i<S.tray.length;i++) trayEl.appendChild(makeCellEl(S.tray[i]));
+        if(!S.tray.length){
+          var te = document.createElement("div");
+          te.id = "trayEmpty";
+          te.textContent = "Tray empty — pull cells off a circuit to shed load.";
+          trayEl.appendChild(te);
+        }
+        $("trayCount").textContent = S.tray.length + " / " + TRAY_MAX + " CELLS";
+        for(var ci=0; ci<3; ci++){
+          var c = S.circuits[ci], slot = slotRefs[ci];
+          slot.innerHTML = "";
+          for(var j=0;j<c.cells.length;j++) slot.appendChild(makeCellEl(c.cells[j]));
+          circuitEls[ci].querySelector(".ccount").textContent = c.cells.length;
+          circuitEls[ci].classList.toggle("burnt", c.burnt);
+        }
+      }
+      function renderLaws(){
+        var list = $("lawList");
+        if(!S.laws.length){ list.innerHTML = '<div class="law-none">Tunnel 1: no laws yet. Baseline wire rules.</div>'; return; }
+        var h = "";
+        for(var i=0;i<S.laws.length;i++) h += '<div class="law"><span class="lt">T' + S.laws[i].t + "</span>" + S.laws[i].html + "</div>";
+        list.innerHTML = h;
+      }
+      function renderOrders(){
+        $("orderVisible").classList.toggle("broken", S.orderBroken);
+        var h = $("orderHidden");
+        if(S.hiddenRevealed){
+          h.className = "order-card revealed";
+          h.innerHTML = '<span class="tag">ORDER 2 — REVEALED (YOU BROKE IT)</span>NO CIRCUIT MAY SIT EMPTY.';
+        } else {
+          h.className = "order-card hidden-order";
+          h.innerHTML = '<span class="tag" style="color:#9fa3c8;">ORDER 2 — SEALED</span>? ? ?';
+        }
+      }
+      function renderPips(){
+        var h = "";
+        for(var i=1;i<=6;i++) h += '<div class="pip' + (i<S.tunnel?" done": i===S.tunnel?" now":"") + '">' + i + "</div>";
+        $("tunnelPips").innerHTML = h;
+      }
+
+      /* ================= CORE ACTIONS (synchronous outcomes) ================= */
+      function rectCenter(el){ var r = el.getBoundingClientRect(); return { x:r.left+r.width/2, y:r.top+r.height/2 }; }
+
+      function placeCell(id, ci, fromDrag){
+        var loc = findCell(id); if(!loc) return false;
+        var c = S.circuits[ci];
+        if(c.burnt){ SFX.deny(); return false; }
+        if(loc.where === ci) return false;
+        /* remove from origin */
+        if(loc.where === "tray") S.tray.splice(loc.idx,1); else S.circuits[loc.where].cells.splice(loc.idx,1);
+        var cell = loc.cell;
+        /* hot doubling (T3 law: cells arrive hot from tunnel 3 on) */
+        cell.mult = (S.tunnel>=3 && cell.hotT>0) ? 2 : 1;
+        cell.hotT = 0;
+        c.cells.push(cell);
+        if(loc.where === "tray"){ S.stats.routed++; if(S.selId===id) S.selId = null; }
+        /* visible order: 4th cell breaks it */
+        if(c.cells.length > 3){
+          c.fine += 30;
+          if(!S.orderBroken){ S.orderBroken = true; }
+          SFX.fine(); shake(false); renderOrders();
+          var cc = rectCenter(circuitEls[ci]); burst(cc.x, cc.y, ["#ff5252","#ffe45e","#101418"], 14, 200);
+          flashOrderNote(ci, "ORDER BROKEN! +30 SPIKE");
+        } else {
+          SFX.place();
+          var p = rectCenter(circuitEls[ci]); burst(p.x, p.y, ["#ffe45e","#2fd35f","#ffffff"], 10, 170);
+        }
+        c.load = computeLoad(c);
+        renderCells();
+        return true;
+      }
+      function pullCell(ci){ /* top cell off circuit -> tray */
+        var c = S.circuits[ci];
+        if(c.burnt || !c.cells.length) { SFX.deny(); return false; }
+        if(S.tray.length >= TRAY_MAX){ SFX.deny(); jiggleEl(trayBoxEl); return false; }
+        var cell = c.cells.pop();
+        cell.mult = 1;
+        S.tray.push(cell);
+        SFX.pull();
+        c.load = computeLoad(c);
+        renderCells();
+        return true;
+      }
+      function moveToTray(id){
+        var loc = findCell(id); if(!loc || loc.where==="tray") return false;
+        if(S.tray.length >= TRAY_MAX){ SFX.deny(); jiggleEl(trayBoxEl); return false; }
+        var cell = S.circuits[loc.where].cells.splice(loc.idx,1)[0];
+        cell.mult = 1;
+        S.tray.push(cell);
+        SFX.pull();
+        S.circuits[loc.where].load = computeLoad(S.circuits[loc.where]);
+        renderCells();
+        return true;
+      }
+      function jiggleEl(el){
+        el.style.animation = "none"; void el.offsetWidth;
+        el.style.animation = "jolt .35s"; setTimeout(function(){ el.style.animation=""; }, 380);
+      }
+      function flashOrderNote(ci, txt){
+        var b = badgeRefs[ci];
+        b.className = "badge burn"; b.style.display = "block"; b.textContent = "⚠ " + txt;
+        b._noteUntil = performance.now() + 1600;
+      }
+
+      function burnCircuit(ci){
+        var c = S.circuits[ci];
+        c.burnt = true; c.cells = []; c.teleOn = false; c.redT = 0; c.load = 0;
+        SFX.burn(); shake(true); flash("#ff2d2d", .35);
+        var p = rectCenter(circuitEls[ci]);
+        burst(p.x, p.y, ["#555","#222","#ff7b00","#ff5252"], 34, 320);
+        renderCells();
+        if(aliveCount()===0) endGame(false);
+      }
+
+      function startTelegraph(){
+        S.surgeTimer = SURGE_BASE[S.tunnel-1] * (0.85 + Math.random()*0.4);
+        var alive = [];
+        for(var i=0;i<3;i++) if(!S.circuits[i].burnt) alive.push(i);
+        if(!alive.length) return;
+        var targets = [ alive[Math.floor(Math.random()*alive.length)] ];
+        if(S.tunnel>=5 && alive.length>1 && Math.random()<0.45){
+          var rest = alive.filter(function(x){ return x!==targets[0]; });
+          targets.push(rest[Math.floor(Math.random()*rest.length)]);
+        }
+        for(var k=0;k<targets.length;k++){
+          var c = S.circuits[targets[k]];
+          c.teleOn = true; c.teleT = 2.5;
+          circuitEls[targets[k]].classList.add("tele");
+        }
+        SFX.warn(); shake(false);
+      }
+      function landSurge(ci){
+        var c = S.circuits[ci];
+        c.teleOn = false; circuitEls[ci].classList.remove("tele");
+        if(c.burnt) return;
+        c.surge += 40;
+        S.stats.surges++;
+        SFX.surge(); shake(true); flash("#ffe45e", .25);
+        var p = rectCenter(circuitEls[ci]);
+        burst(p.x, p.y-10, ["#ffe45e","#ffb020","#ffffff","#101418"], 26, 300);
+        /* T4 phantom load */
+        if(S.tunnel>=4){
+          var others = [];
+          for(var i=0;i<3;i++) if(i!==ci && !S.circuits[i].burnt) others.push(i);
+          if(others.length){
+            var g = S.circuits[others[Math.floor(Math.random()*others.length)]];
+            g.ghost = 15; g.ghostT = 8;
+          }
+        }
+        c.load = computeLoad(c);
+      }
+
+      /* ================= GAME FLOW ================= */
+      function newCircuit(){ return { base:14, surge:0, fine:0, ghost:0, ghostT:0, cells:[], burnt:false, redT:0, emptyT:0, load:14, needle:14, needleV:0, teleOn:false, teleT:0 }; }
+      function resetRun(){
+        S.tunnel = 1; S.timeLeft = TUNNEL_TIME; S.surgeTimer = 7;
+        S.orderBroken = false; S.hiddenRevealed = false;
+        S.stats = { tunnels:0, surges:0, routed:0 }; S.laws = []; S.selId = null;
+        S.circuits = [newCircuit(), newCircuit(), newCircuit()];
+        S.tray = [];
+        for(var i=0;i<3;i++){ var pc = mkCell(false); pc.value = [8,12,8][i]; S.circuits[i].cells.push(pc); }
+        for(var j=0;j<3;j++) S.tray.push(mkCell(false));
+        for(var k=0;k<3;k++) S.circuits[k].load = computeLoad(S.circuits[k]);
+        renderCells(); renderLaws(); renderOrders(); renderPips(); refreshBadges();
+      }
+      function startTunnel(){
+        for(var i=0;i<3;i++){
+          var c = S.circuits[i];
+          if(!c.burnt){ c.base = 14; c.surge = 0; c.fine = 0; c.ghost = 0; c.ghostT = 0; c.redT = 0; c.emptyT = 0; c.teleOn = false; circuitEls[i].classList.remove("tele"); c.load = computeLoad(c); }
+        }
+        S.timeLeft = TUNNEL_TIME;
+        S.surgeTimer = 6 + Math.random()*2;
+        renderPips(); renderCells();
+        S.phase = "play";
+        overlayEl.classList.add("hidden");
+      }
+      var LAW_TEXT = {
+        2: "<b>SURGE STORM</b> — ghost-train surges come 25% more often.",
+        3: "<b>HOT CELLS</b> — new cells arrive overheated. Placing one while hot doubles its load. A cell cools after 5s in the tray.",
+        4: "<b>PHANTOM LOAD</b> — every surge also adds +15 ghost load to a random other circuit. It fades after 8s.",
+        5: "<b>DOUBLE SURGE</b> — surges can now strike two circuits at once.",
+        6: "<b>FINAL RUN</b> — surges faster, base drift faster. Hold the line."
+      };
+      function tunnelComplete(){
+        S.stats.tunnels = S.tunnel;
+        if(S.tunnel >= 6){ endGame(true); return; }
+        S.phase = "inter";
+        SFX.clear();
+        var next = S.tunnel + 1;
+        var hot = next >= 3;
+        var added = [];
+        for(var i=0;i<2;i++){
+          if(S.tray.length < TRAY_MAX){ var nc = mkCell(hot); S.tray.push(nc); added.push(nc); }
+        }
+        if(LAW_TEXT[next]) S.laws.unshift({ t:next, html:LAW_TEXT[next] });
+        renderLaws(); renderCells();
+        var cellsHtml = added.length
+          ? '<p style="margin-bottom:4px;"><b>+2 fresh load-cells</b>' + (hot ? ' — they arrive <span style="color:#e2543e;font-weight:900;">HOT</span>: placing one in the first 5s doubles its load.' : ":") + '</p><div class="newcells">'
+            + added.map(function(c){ return '<div class="cell' + (c.hotT>0?" hot":"") + '">' + cellHTML(c) + "</div>"; }).join("") + "</div>"
+          : '<p><b>Tray was full</b> — no room for fresh cells.</p>';
+        showModal(
+          "<h1>TUNNEL " + S.tunnel + " <span class='accent'>CLEARED</span></h1>"
+          + '<p>The train rolls into tunnel ' + next + ". A new law takes hold — it stacks on the old ones and never reverses.</p>"
+          + (LAW_TEXT[next] ? '<div class="law"><span class="lt">NEW LAW · T' + next + "</span>" + LAW_TEXT[next] + "</div>" : "")
+          + cellsHtml
+          + '<button class="bigbtn" id="mBtn" type="button">RIDE TUNNEL ' + next + "</button>"
+        );
+        $("mBtn").addEventListener("click", function(){ S.tunnel = next; startTunnel(); });
+      }
+      function endGame(won){
+        S.phase = won ? "win" : "lose";
+        if(won){ S.stats.tunnels = 6; SFX.win(); flash("#ffe45e", .4);
+          for(var i=0;i<5;i++) burst(window.innerWidth*(0.15+0.7*Math.random()), window.innerHeight*0.3, ["#ffe45e","#2fd35f","#ff8fb2","#6ec6ff","#101418"], 30, 340);
+        } else { SFX.lose(); flash("#20222c", .5); shake(true); }
+        var st = S.stats;
+        showModal(
+          "<h1>" + (won ? "SURFACE <span class='accent'>REACHED</span>" : "THE LINE GOES <span class='accent'>DARK</span>") + "</h1>"
+          + "<p>" + (won
+              ? "Dawn hits your face at the top of the Hollow Line. " + aliveCount() + " circuit" + (aliveCount()===1?"":"s") + " still humming behind you. The city never knew how close it came."
+              : "All three circuits are ash. Somewhere below, the Hollow Line sighs and goes quiet for good.") + "</p>"
+          + '<div class="statgrid">'
+          +   '<div class="stat"><div class="n">' + st.tunnels + '</div><div class="l">TUNNELS SURVIVED</div></div>'
+          +   '<div class="stat"><div class="n">' + st.surges + '</div><div class="l">SURGES WEATHERED</div></div>'
+          +   '<div class="stat"><div class="n">' + st.routed + '</div><div class="l">CELLS ROUTED</div></div>'
+          + "</div>"
+          + '<button class="bigbtn" id="mBtn" type="button">RETRY</button>'
+        );
+        $("mBtn").addEventListener("click", function(){ resetRun(); showStory1(); });
+      }
+
+      /* ================= MODALS / OPENING SEQUENCE ================= */
+      function showModal(html){ modalEl.innerHTML = html; overlayEl.classList.remove("hidden"); }
+      function showStory1(){
+        S.phase = "story1";
+        showModal(
+          "<h1>LOW <span class='accent'>WIRE</span></h1>"
+          + "<p>The Hollow Line subway died at midnight. You are its last electrician. The surface station is six tunnels up. Keep the lights alive.</p>"
+          + '<button class="bigbtn" id="mBtn" type="button">DOWN TO THE PLATFORM →</button>'
+        );
+        $("mBtn").addEventListener("click", showStory2);
+      }
+      function showStory2(){
+        S.phase = "story2";
+        showModal(
+          "<h1>THE FUSE BOX</h1>"
+          + "<p>The fuse box holds two standing orders. You can read only ONE. The other bites the instant you break it.</p>"
+          + '<button class="bigbtn" id="mBtn" type="button">OPEN THE FUSE BOX →</button>'
+        );
+        $("mBtn").addEventListener("click", showOnboard);
+      }
+      function showOnboard(){
+        S.phase = "onboard";
+        showModal(
+          "<h1>HOW TO KEEP THE LIGHTS ON</h1>"
+          + "<ul>"
+          + "<li><b>GOAL:</b> Ride all 6 tunnels to the surface (45 seconds each). You <b>WIN</b> if at least one circuit is still alive at the end of tunnel 6. You <b>LOSE</b> if all three circuits burn out.</li>"
+          + "<li><b>HOW:</b> Three circuits A, B, C, each with a voltage needle gauge. Drag load-cells from the tray onto a circuit to add load. Drag cells OFF a circuit back to the tray to shed load.</li>"
+          + "<li>Keep every needle in the <b>GREEN band (20–60%)</b>. If a needle sits in the <b>RED zone (above 85%)</b> for more than 2 seconds, that circuit <b>BURNS OUT</b> — gone forever, never restored.</li>"
+          + "<li><b>GHOST-TRAIN SURGES:</b> a flashing ⚡ appears on a circuit 2.5 seconds before a surge hits it (<b>+40 load</b>). Shed cells off that circuit before the surge lands.</li>"
+          + "<li><b>BETWEEN TUNNELS:</b> surges pause and you receive 2 fresh load-cells. Each new tunnel adds a new law; laws stack, never reverse, and are always listed newest-first.</li>"
+          + "<li><b>STANDING ORDERS</b> (fuse box, always visible): the readable order — <b>“NO CIRCUIT HOLDS MORE THAN 3 CELLS.”</b> Dropping a 4th cell onto a circuit breaks the order and spikes that circuit +30 load. The hidden order reveals itself the instant you break it.</li>"
+          + "<li><b>CONTROLS:</b> drag with mouse or touch. Keyboard: <span class='kbd'>TAB</span> cycles tray cells, <span class='kbd'>1/2/3</span> sends the selected tray cell to circuit A/B/C, <span class='kbd'>Q/W/E</span> pulls the top cell off circuit A/B/C back to the tray, <span class='kbd'>SPACE</span> pauses.</li>"
+          + "</ul>"
+          + '<button class="bigbtn" id="mBtn" type="button">START TUNNEL 1 →</button>'
+        );
+        $("mBtn").addEventListener("click", function(){ startTunnel(); });
+      }
+      function showPause(){
+        S.prevPhase = "play"; S.phase = "paused";
+        showModal(
+          "<h1>PAUSED</h1><p>The train idles in the dark. The needles hold their breath.</p>"
+          + '<button class="bigbtn" id="mBtn" type="button">RESUME</button>'
+          + '<button class="bigbtn alt" id="mBtn2" type="button" style="margin-top:10px;">RESTART RUN</button>'
+        );
+        $("mBtn").addEventListener("click", resumeGame);
+        $("mBtn2").addEventListener("click", function(){ resetRun(); showStory1(); });
+      }
+      function resumeGame(){ if(S.phase==="paused"){ S.phase = "play"; overlayEl.classList.add("hidden"); } }
+
+      /* ================= BADGES / PER-TICK RENDER ================= */
+      function refreshBadges(){
+        for(var i=0;i<3;i++){
+          var c = S.circuits[i], b = badgeRefs[i];
+          if(c.burnt){ b.className="badge"; b.style.display="none"; burnBarRefs[i].style.display="none"; continue; }
+          if(b._noteUntil && performance.now() < b._noteUntil){ /* transient order note holds the badge */ }
+          else if(c.teleOn){ b.className="badge tele"; b.style.display="block"; b.textContent = "⚡ GHOST TRAIN IN " + c.teleT.toFixed(1) + "s — SHED LOAD!"; }
+          if(c.teleOn){ b.className="badge tele"; b.style.display="block"; b.textContent = "⚡ GHOST TRAIN IN " + c.teleT.toFixed(1) + "s — SHED LOAD!"; }
+          else if(c.load>85){ b.className="badge burn"; b.style.display="block"; b.textContent = "!! IN THE RED — BURNING!"; }
+          else if(c.ghostT>0 && c.ghost>0){ b.className="badge ghostb"; b.style.display="block"; b.textContent = "PHANTOM LOAD +" + Math.round(c.ghost*(c.ghostT/8)) + " (" + Math.ceil(c.ghostT) + "s)"; }
+          else if(c.cells.length===0){ b.className="badge emptyb"; b.style.display="block"; b.textContent = "EMPTY — something in the fuse box dislikes this… (" + Math.max(0, 3-c.emptyT).toFixed(1) + "s)"; }
+          else { b.className="badge"; b.style.display="none"; }
+          if(c.load>85){ burnBarRefs[i].style.display="block"; burnFillRefs[i].style.width = Math.min(100, c.redT/2*100) + "%"; }
+          else burnBarRefs[i].style.display="none";
+          loadNumRefs[i].textContent = Math.round(Math.min(100,c.load)) + "%";
+          var st = statusRefs[i];
+          if(c.burnt){ st.className="c-status dead"; st.textContent="BURNT OUT"; }
+          else if(c.load>85){ st.className="c-status bad"; st.textContent="RED ZONE"; }
+          else if(c.load>60){ st.className="c-status warn"; st.textContent="AMBER"; }
+          else if(c.load>=20){ st.className="c-status ok"; st.textContent="GREEN"; }
+          else { st.className="c-status idle"; st.textContent="LOW"; }
+        }
+      }
+
+      /* ================= MAIN TICK (all outcomes resolve here / in input handlers) ================= */
+      var lastTick = performance.now();
+      setInterval(function(){
+        var now = performance.now();
+        var dt = Math.min(0.1, (now-lastTick)/1000); lastTick = now;
+        if(S.phase !== "play") return;
+        /* tunnel clock */
+        S.timeLeft -= dt;
+        $("timerNum").textContent = Math.max(0, Math.ceil(S.timeLeft));
+        var tb = $("timerBar");
+        tb.style.width = Math.max(0, S.timeLeft/TUNNEL_TIME*100) + "%";
+        tb.style.background = S.timeLeft<10 ? "#ff5252" : S.timeLeft<22 ? "#ffb020" : "#2fd35f";
+        if(S.timeLeft <= 0){ tunnelComplete(); return; }
+        /* surge scheduling */
+        var anyTele = false;
+        for(var i=0;i<3;i++) if(S.circuits[i].teleOn) anyTele = true;
+        if(!anyTele){
+          S.surgeTimer -= dt;
+          if(S.surgeTimer <= 0) startTelegraph();
+        }
+        /* per-circuit simulation */
+        for(var ci=0; ci<3; ci++){
+          var c = S.circuits[ci];
+          if(c.burnt) continue;
+          c.base = Math.min(96, c.base + DRIFT[S.tunnel-1]*dt);
+          if(c.surge>0) c.surge = Math.max(0, c.surge - 11*dt);
+          if(c.fine>0) c.fine = Math.max(0, c.fine - 5*dt);
+          if(c.ghostT>0) c.ghostT = Math.max(0, c.ghostT - dt);
+          /* telegraph countdown -> surge lands synchronously */
+          if(c.teleOn){
+            c.teleT -= dt;
+            if(c.teleT <= 0) landSurge(ci);
+          }
+          c.load = computeLoad(c);
+          /* burnout */
+          if(c.load > 85){ c.redT += dt; if(c.redT > 2.0){ burnCircuit(ci); if(S.phase!=="play") return; continue; } }
+          else c.redT = 0;
+          /* hidden order: empty circuit */
+          if(c.cells.length===0){
+            c.emptyT += dt;
+            if(c.emptyT >= 3){
+              c.emptyT = 0; c.fine += 25;
+              if(!S.hiddenRevealed){
+                S.hiddenRevealed = true; renderOrders(); SFX.reveal(); shake(true);
+                flashOrderNote(ci, "SEALED ORDER REVEALED! +25 FINE");
+              } else { SFX.fine(); flashOrderNote(ci, "EMPTY CIRCUIT! +25 FINE"); }
+              c.load = computeLoad(c);
+            }
+          } else c.emptyT = 0;
+        }
+        /* hot cells cool only while sitting in the tray */
+        var hotChanged = false;
+        for(var t=0;t<S.tray.length;t++){
+          var cell = S.tray[t];
+          if(cell.hotT>0){ cell.hotT = Math.max(0, cell.hotT - dt); if(cell.hotT===0) hotChanged = true; }
+        }
+        if(hotChanged) renderCells();
+        else { /* keep hot class in sync without full re-render */
+          var els = trayEl.querySelectorAll(".cell");
+          for(var e=0;e<els.length;e++){
+            var f = findCell(els[e].dataset.cid);
+            if(f) els[e].classList.toggle("hot", f.cell.hotT>0);
+          }
+        }
+        refreshBadges();
+      }, 50);
+
+      /* ================= DRAG & DROP (pointer events, mouse + touch) ================= */
+      var drag = null;
+      function cellFromEvent(e){
+        var t = e.target;
+        while(t && !(t.classList && t.classList.contains("cell"))) t = t.parentElement;
+        return t;
+      }
+      document.addEventListener("pointerdown", function(e){
+        ac();
+        if(S.phase!=="play") return;
+        var el = cellFromEvent(e);
+        if(!el) return;
+        var id = el.dataset.cid, loc = findCell(id);
+        if(!loc) return;
+        if(loc.where==="tray"){ S.selId = id; renderCells(); el = trayEl.querySelector('[data-cid="'+id+'"]') || el; }
+        drag = { id:id, x0:e.clientX, y0:e.clientY, active:false, srcEl:el };
+        e.preventDefault();
+      });
+      document.addEventListener("pointermove", function(e){
+        if(!drag) return;
+        if(!drag.active){
+          if(Math.hypot(e.clientX-drag.x0, e.clientY-drag.y0) < 6) return;
+          drag.active = true;
+          ghostEl.innerHTML = "";
+          var g = makeCellEl(findCell(drag.id).cell);
+          g.style.width = "56px"; ghostEl.appendChild(g); ghostEl.style.display = "block";
+          drag.srcEl.style.opacity = "0.35";
+        }
+        ghostEl.style.left = e.clientX + "px"; ghostEl.style.top = e.clientY + "px";
+        var drop = dropAt(e.clientX, e.clientY);
+        highlightDrop(drop);
+      });
+      document.addEventListener("pointerup", function(e){
+        if(!drag) return;
+        var d = drag; drag = null;
+        ghostEl.style.display = "none"; highlightDrop(null);
+        if(d.srcEl) d.srcEl.style.opacity = "";
+        if(!d.active || S.phase!=="play") return;
+        var drop = dropAt(e.clientX, e.clientY);
+        if(!drop) { renderCells(); return; }
+        if(drop === "tray") moveToTray(d.id);
+        else placeCell(d.id, parseInt(drop.split("-")[1], 10), true);
+      });
+      document.addEventListener("pointercancel", function(){
+        if(drag && drag.srcEl) drag.srcEl.style.opacity = "";
+        drag = null; ghostEl.style.display = "none"; highlightDrop(null); renderCells();
+      });
+      function dropAt(x, y){
+        ghostEl.style.display = "none";
+        var el = document.elementFromPoint(x, y);
+        if(drag && drag.active) ghostEl.style.display = "block";
+        while(el && !(el.dataset && el.dataset.drop)) el = el.parentElement;
+        return el ? el.dataset.drop : null;
+      }
+      function highlightDrop(drop){
+        for(var i=0;i<3;i++) circuitEls[i].classList.toggle("droptarget", drop==="circuit-"+i);
+        trayBoxEl.classList.toggle("droptarget", drop==="tray");
+      }
+
+      /* ================= KEYBOARD ================= */
+      document.addEventListener("keydown", function(e){
+        ac();
+        if(e.code==="Space"){
+          if(S.phase==="play"){ e.preventDefault(); showPause(); }
+          else if(S.phase==="paused"){ e.preventDefault(); resumeGame(); }
+          return;
+        }
+        if(S.phase!=="play") return;
+        if(e.key==="Tab"){
+          e.preventDefault();
+          if(!S.tray.length) return;
+          var idx = -1;
+          for(var i=0;i<S.tray.length;i++) if(S.tray[i].id===S.selId) idx = i;
+          idx = (idx+1) % S.tray.length;
+          S.selId = S.tray[idx].id;
+          tone(660,.05,"square",.04);
+          renderCells();
+          return;
+        }
+        var k = e.key.toLowerCase();
+        if(k==="1"||k==="2"||k==="3"){
+          var ci = parseInt(k,10)-1;
+          if(S.selId){ var id = S.selId; if(!placeCell(id, ci, false)) SFX.deny(); }
+          else SFX.deny();
+        }
+        else if(k==="q") pullCell(0);
+        else if(k==="w") pullCell(1);
+        else if(k==="e") pullCell(2);
+      });
+
+      /* ================= HUD BUTTONS ================= */
+      $("pauseBtn").addEventListener("click", function(){ if(S.phase==="play") showPause(); else if(S.phase==="paused") resumeGame(); });
+      $("soundBtn").addEventListener("click", function(){
+        S.muted = !S.muted;
+        $("soundBtn").textContent = S.muted ? "SOUND: OFF" : "SOUND: ON";
+        if(!S.muted) SFX.place();
+      });
+
+      /* ================= BOOT ================= */
+      buildCircuits();
+      resetRun();
+      fxLoop();
+      showStory1();
+    })();
+    </script>
+  </body>
+</html>

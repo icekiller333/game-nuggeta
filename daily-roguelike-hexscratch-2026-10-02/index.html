@@ -1,0 +1,1330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>HEXSCRATCH — a folk-horror scratch-card climb</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        color-scheme: light dark;
+        --line:#1d1406;
+        --txt:#221806;
+        --panel:#fffdf4;
+        --panel2:#ffe9a8;
+        --page1:#ffd23f;
+        --page2:#ff9e5e;
+        --pink:#ff5d8f;
+        --teal:#06d6a0;
+        --blue:#4cc9f0;
+        --orange:#ff8c42;
+        --red:#ef476f;
+        --yellow:#ffd166;
+        --gold:#ffb703;
+        --shadow:6px 6px 0 var(--line);
+        --shadow-sm:4px 4px 0 var(--line);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --line:#000000;
+          --txt:#ffeec2;
+          --panel:#2c2114;
+          --panel2:#3d2c17;
+          --page1:#191007;
+          --page2:#2a1608;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        font-family:"IBM Plex Mono", ui-monospace, monospace;
+        color:var(--txt);
+        background:linear-gradient(160deg, var(--page1), var(--page2));
+        min-height:100vh;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #stage{
+        max-width:620px;
+        margin:0 auto;
+        padding:10px 12px 40px;
+        position:relative;
+      }
+      /* ---------- sky scene ---------- */
+      #sky{
+        position:relative;
+        height:118px;
+        border:3px solid var(--line);
+        box-shadow:var(--shadow);
+        overflow:hidden;
+        background:linear-gradient(180deg,#ffd97a,#ff9d76);
+        transition:background 1s;
+      }
+      #moon{
+        position:absolute; top:12px; right:18px;
+        width:56px; height:56px; border-radius:50%;
+        background:#fff3b0;
+        border:3px solid var(--line);
+        box-shadow:0 0 26px 6px rgba(255,243,176,.75);
+        transition:background 1s, box-shadow 1s;
+      }
+      #moon::before, #moon::after{
+        content:""; position:absolute; border-radius:50%;
+        background:rgba(0,0,0,.10);
+      }
+      #moon::before{ width:12px; height:12px; left:9px; top:14px; }
+      #moon::after{ width:8px; height:8px; left:30px; top:32px; }
+      #skyline{ position:absolute; left:0; right:0; bottom:0; width:100%; height:64px; display:block; }
+      #sky-word{
+        position:absolute; left:10px; top:8px;
+        font-family:"Archivo Black", sans-serif;
+        font-size:13px; letter-spacing:1px;
+        background:var(--panel); color:var(--txt);
+        border:3px solid var(--line); padding:3px 8px;
+        box-shadow:3px 3px 0 var(--line);
+      }
+      /* ---------- HUD ---------- */
+      #hud{
+        display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;
+      }
+      .hud-box{
+        flex:1 1 0; min-width:100px;
+        background:var(--panel); border:3px solid var(--line);
+        box-shadow:var(--shadow-sm); padding:7px 10px;
+      }
+      .hud-label{ font-size:10px; font-weight:700; letter-spacing:1.5px; opacity:.75; }
+      .hud-value{ font-family:"Archivo Black", sans-serif; font-size:22px; line-height:1.1; display:flex; align-items:center; gap:6px; }
+      .hud-value.pop{ animation:pop .35s ease; }
+      .hud-value.hurt{ animation:hurtflash .4s ease; }
+      @keyframes pop{ 0%{transform:scale(1)} 40%{transform:scale(1.25) rotate(-2deg)} 100%{transform:scale(1)} }
+      @keyframes hurtflash{ 0%{color:var(--red)} 100%{} }
+      .coin-ico{ width:20px; height:20px; flex:none; }
+      /* ---------- generic panels & buttons ---------- */
+      .panel{
+        background:var(--panel); border:3px solid var(--line);
+        box-shadow:var(--shadow); padding:16px; margin-top:14px;
+      }
+      .btn{
+        font-family:"Archivo Black", sans-serif;
+        font-size:17px; letter-spacing:.5px;
+        color:var(--txt); background:var(--yellow);
+        border:3px solid var(--line); box-shadow:var(--shadow-sm);
+        padding:12px 18px; cursor:pointer; border-radius:0;
+        text-transform:uppercase; user-select:none;
+        transition:transform .06s, box-shadow .06s;
+      }
+      .btn:hover{ animation:wiggle .3s ease-in-out; }
+      .btn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--line); }
+      .btn:focus-visible{ outline:3px dashed var(--red); outline-offset:3px; }
+      .btn.pink{ background:var(--pink); color:#fff; }
+      .btn.teal{ background:var(--teal); }
+      .btn.blue{ background:var(--blue); }
+      .btn.orange{ background:var(--orange); }
+      .btn.ghost{ background:var(--panel); font-size:13px; padding:9px 12px; }
+      .btn[hidden]{ display:none !important; }
+      @keyframes wiggle{ 0%{transform:rotate(0)} 25%{transform:rotate(-1.6deg)} 60%{transform:rotate(1.6deg)} 100%{transform:rotate(0)} }
+      .btn.attn{ animation:jiggle .9s ease-in-out 4; }
+      @keyframes jiggle{ 0%,100%{transform:rotate(0)} 20%{transform:rotate(-1.4deg) scale(1.03)} 40%{transform:rotate(1.4deg)} 60%{transform:rotate(-1deg) scale(1.02)} 80%{transform:rotate(1deg)} }
+      /* ---------- title screen ---------- */
+      #screen-title{ text-align:left; }
+      .game-title{
+        font-family:"Archivo Black", sans-serif;
+        font-size:clamp(34px, 10.5vw, 68px);
+        line-height:.92; margin:6px 0 4px;
+        color:var(--txt);
+        text-shadow:4px 4px 0 var(--pink), 8px 8px 0 var(--teal);
+        letter-spacing:1px;
+      }
+      .subtitle{ font-weight:700; font-size:15px; line-height:1.45; margin:12px 0 4px; }
+      .onboard{ font-size:14px; line-height:1.5; background:var(--panel2); border:3px solid var(--line); padding:9px 11px; box-shadow:var(--shadow-sm); }
+      #btn-start{ font-size:22px; margin-top:16px; width:100%; padding:16px; }
+      .title-art{ display:flex; gap:8px; margin-top:16px; }
+      .title-art .mini{
+        flex:1; border:3px solid var(--line); background:#fff8e7; box-shadow:var(--shadow-sm);
+        padding:8px 4px 4px; text-align:center;
+      }
+      .title-art .mini svg{ width:70%; height:auto; }
+      .title-art .mini span{ display:block; font-size:9px; font-weight:700; letter-spacing:1px; margin-top:2px; color:#221806; }
+      /* ---------- rule banner ---------- */
+      #banner{
+        margin-top:14px; background:var(--red); color:#fff;
+        border:3px solid var(--line); box-shadow:var(--shadow);
+        padding:11px 13px; font-weight:700; font-size:14px; line-height:1.4;
+      }
+      #banner[hidden]{ display:none; }
+      #banner.show{ animation:bannerin .35s ease; }
+      @keyframes bannerin{ 0%{transform:translateY(-8px) rotate(-1deg); opacity:0} 100%{transform:none; opacity:1} }
+      /* ---------- ticket ---------- */
+      #ticket-head{
+        display:flex; justify-content:space-between; align-items:stretch; gap:8px; flex-wrap:wrap;
+      }
+      .th-box{
+        border:3px solid var(--line); box-shadow:var(--shadow-sm);
+        background:var(--panel2); padding:7px 10px; font-weight:700; font-size:13px;
+      }
+      .th-box b{ font-family:"Archivo Black", sans-serif; font-size:16px; }
+      #potential{ background:var(--teal); }
+      #ticket{
+        position:relative; margin-top:14px;
+        background:#ff8c42; border:3px solid var(--line); box-shadow:var(--shadow);
+        padding:12px;
+      }
+      #ticket::before{
+        content:"GRINNING HARVEST FAIR ★ OFFICIAL HEX TICKET ★ NO REFUNDS ★";
+        display:block; font-size:9px; font-weight:700; letter-spacing:1px;
+        color:#221806; text-align:center; margin-bottom:9px;
+        border-bottom:3px dashed var(--line); padding-bottom:7px;
+      }
+      #ticket.charred{ animation:charbg 1s forwards; }
+      @keyframes charbg{ to{ background:#3a3230; } }
+      #ticket.charred .cell{ animation:charcell 1s forwards; }
+      @keyframes charcell{ to{ filter:grayscale(1) brightness(.45) contrast(1.2); } }
+      #grid{
+        display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;
+        touch-action:none; user-select:none; -webkit-user-select:none;
+      }
+      .cell{
+        position:relative; aspect-ratio:1/1; overflow:hidden;
+        background:#fff8e7; border:3px solid var(--line);
+      }
+      .cell .sym{ position:absolute; inset:5%; display:grid; place-items:center; }
+      .cell .sym svg{ width:92%; height:92%; }
+      .cell canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; transition:opacity .22s, transform .22s; }
+      .cell.revealed canvas{ opacity:0; transform:scale(1.18) rotate(-5deg); pointer-events:none; }
+      .cell.revealed .sym{ animation:cellpop .3s ease; }
+      @keyframes cellpop{ 0%{transform:scale(.4) rotate(-8deg)} 60%{transform:scale(1.15) rotate(3deg)} 100%{transform:scale(1)} }
+      .cell.cursed-rev{ background:#ffd9de; box-shadow:inset 0 0 0 3px var(--red); }
+      .cell:focus-visible{ outline:3px dashed var(--red); outline-offset:2px; z-index:4; }
+      .cell.waxed .sym{ filter:grayscale(.65) brightness(.92); }
+      .cell.ignored .sym{ filter:grayscale(.4); opacity:.75; }
+      .tag{
+        position:absolute; left:0; top:0; z-index:3;
+        font-size:8px; font-weight:700; letter-spacing:.5px;
+        background:var(--line); color:#ffe9a8; padding:2px 4px;
+        display:none;
+      }
+      .cell.peeked .tag.peek, .cell.waxed .tag.wax, .cell.ignored .tag.ign{ display:block; }
+      .tag.wax{ background:var(--orange); color:#221806; left:auto; right:0; }
+      .tag.ign{ background:#666; color:#fff; left:auto; right:0; top:auto; bottom:0; }
+      #stamp{
+        position:absolute; inset:0; display:none; place-items:center; pointer-events:none; z-index:5;
+      }
+      #stamp span{
+        font-family:"Archivo Black", sans-serif; font-size:clamp(30px,9vw,52px);
+        color:var(--red); border:5px solid var(--red); padding:4px 16px;
+        transform:rotate(-11deg); background:rgba(255,248,231,.82);
+        letter-spacing:2px;
+      }
+      #stamp.on{ display:grid; }
+      #stamp.on span{ animation:stampin .25s ease; }
+      @keyframes stampin{ 0%{transform:rotate(-11deg) scale(2.2); opacity:0} 100%{transform:rotate(-11deg) scale(1); opacity:1} }
+      #status{
+        margin-top:12px; min-height:42px;
+        background:var(--panel); border:3px solid var(--line); box-shadow:var(--shadow-sm);
+        padding:9px 11px; font-size:13.5px; font-weight:600; line-height:1.45;
+      }
+      #status:empty{ display:none; }
+      #actions{ display:flex; gap:9px; flex-wrap:wrap; margin-top:12px; }
+      #btn-cash{ flex:1 1 200px; font-size:19px; }
+      #candle-choices{ display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
+      #candle-choices[hidden]{ display:none; }
+      .choice-btn{
+        display:flex; align-items:center; gap:6px;
+        font-family:"IBM Plex Mono", monospace; font-weight:700; font-size:12px;
+        background:var(--panel); border:3px solid var(--line); box-shadow:3px 3px 0 var(--line);
+        padding:5px 8px; cursor:pointer; border-radius:0; color:var(--txt);
+      }
+      .choice-btn svg{ width:24px; height:24px; }
+      .choice-btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--line); }
+      /* ---------- side panels ---------- */
+      #side{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+      @media (max-width:520px){ #side{ grid-template-columns:1fr; } }
+      .side-box{ background:var(--panel); border:3px solid var(--line); box-shadow:var(--shadow-sm); padding:10px 12px; }
+      .side-box h3{ font-family:"Archivo Black", sans-serif; font-size:13px; margin:0 0 8px; letter-spacing:.5px; }
+      #rules-list{ list-style:none; margin:0; padding:0; font-size:12.5px; line-height:1.4; }
+      #rules-list li{ padding:6px 7px; border:3px solid var(--line); margin-bottom:6px; background:var(--panel2); font-weight:600; }
+      #rules-list li.newest{ background:var(--pink); color:#fff; }
+      #rules-list li .rf{ font-size:9px; font-weight:700; letter-spacing:1px; opacity:.8; display:block; }
+      #relic-strip{ display:flex; flex-wrap:wrap; gap:6px; }
+      .relic-chip{
+        width:46px; height:46px; background:#fff8e7; border:3px solid var(--line);
+        display:grid; place-items:center; box-shadow:3px 3px 0 var(--line);
+      }
+      .relic-chip svg{ width:36px; height:36px; }
+      .none-note{ font-size:12px; opacity:.7; font-weight:600; }
+      /* ---------- draft ---------- */
+      #screen-draft h2, #screen-over h2{
+        font-family:"Archivo Black", sans-serif; font-size:30px; margin:2px 0 6px;
+        text-shadow:3px 3px 0 var(--teal);
+      }
+      .draft-sub{ font-weight:600; font-size:13.5px; margin:0 0 12px; }
+      #draft-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+      @media (max-width:520px){ #draft-row{ grid-template-columns:1fr; } }
+      .draft-card{
+        background:#fff8e7; color:#221806; border:3px solid var(--line); box-shadow:var(--shadow-sm);
+        padding:14px 10px 12px; cursor:pointer; text-align:center; border-radius:0;
+        font-family:"IBM Plex Mono", monospace;
+        transition:transform .06s, box-shadow .06s;
+      }
+      .draft-card:hover{ animation:wiggle .3s ease-in-out; }
+      .draft-card:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--line); }
+      .draft-card svg{ width:72px; height:72px; }
+      .draft-card .rc-name{ font-family:"Archivo Black", sans-serif; font-size:15px; margin:8px 0 5px; line-height:1.15; }
+      .draft-card .rc-desc{ font-size:12px; line-height:1.45; font-weight:600; }
+      /* ---------- game over ---------- */
+      .stat-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:14px 0; }
+      @media (max-width:520px){ .stat-grid{ grid-template-columns:1fr; } }
+      .stat-box{ border:3px solid var(--line); background:var(--panel2); box-shadow:var(--shadow-sm); padding:10px; text-align:center; }
+      .stat-box .sv{ font-family:"Archivo Black", sans-serif; font-size:26px; }
+      .stat-box .sl{ font-size:10px; font-weight:700; letter-spacing:1.5px; }
+      #btn-again{ width:100%; font-size:20px; padding:15px; }
+      /* ---------- opening story / onboarding ---------- */
+      #intro-modal{
+        position:fixed; inset:0; z-index:100;
+        display:grid; place-items:center;
+        padding:20px;
+        background:rgba(29,20,6,.78);
+      }
+      #intro-modal[hidden]{ display:none; }
+      .intro-card{
+        width:min(520px, 100%);
+        max-height:calc(100vh - 40px); overflow:auto;
+        background:var(--panel); color:var(--txt);
+        border:3px solid var(--line); box-shadow:9px 9px 0 var(--pink);
+        padding:18px;
+      }
+      .intro-step{
+        display:inline-block; margin:0 0 10px;
+        border:3px solid var(--line); background:var(--teal);
+        padding:3px 7px; font-size:10px; font-weight:700; letter-spacing:1px;
+      }
+      .intro-card h2{
+        margin:0 0 10px; font-family:"Archivo Black", sans-serif;
+        font-size:clamp(25px,7vw,36px); line-height:1;
+        text-shadow:3px 3px 0 var(--yellow);
+      }
+      .intro-card p{ margin:0 0 12px; font-size:14px; font-weight:600; line-height:1.55; }
+      .intro-card .story-line{
+        background:var(--panel2); border:3px solid var(--line);
+        box-shadow:var(--shadow-sm); padding:10px 12px;
+      }
+      .intro-lessons{ list-style:none; margin:0 0 15px; padding:0; counter-reset:lesson; }
+      .intro-lessons li{
+        counter-increment:lesson; display:grid; grid-template-columns:30px 1fr; gap:8px;
+        align-items:start; padding:8px 0; border-bottom:2px dashed var(--line);
+        font-size:13px; font-weight:600; line-height:1.4;
+      }
+      .intro-lessons li::before{
+        content:counter(lesson); display:grid; place-items:center;
+        width:26px; height:26px; background:var(--yellow);
+        border:2px solid var(--line); font-family:"Archivo Black", sans-serif;
+      }
+      .intro-card .btn{ width:100%; }
+      body.modal-open{ overflow:hidden; }
+      @media (max-width:420px){
+        #intro-modal{ padding:12px; }
+        .intro-card{ max-height:calc(100vh - 24px); padding:14px; box-shadow:6px 6px 0 var(--pink); }
+      }
+      /* ---------- fx layers ---------- */
+      #fx{ position:fixed; inset:0; pointer-events:none; z-index:60; }
+      #fly-layer{ position:fixed; inset:0; pointer-events:none; z-index:61; }
+      .fly-coin{
+        position:absolute; width:22px; height:22px; border-radius:50%;
+        background:radial-gradient(circle at 35% 35%, #ffe97a, #ffb703 70%);
+        border:3px solid #1d1406;
+      }
+      .float-txt{
+        position:absolute; font-family:"Archivo Black", sans-serif; font-size:19px;
+        color:var(--red); text-shadow:2px 2px 0 #fff; white-space:nowrap;
+      }
+      .shake-sm{ animation:shk .3s ease; }
+      .shake-lg{ animation:shk .55s ease; }
+      @keyframes shk{
+        0%,100%{transform:translate(0,0) rotate(0)}
+        20%{transform:translate(-7px,3px) rotate(-.7deg)}
+        40%{transform:translate(6px,-4px) rotate(.7deg)}
+        60%{transform:translate(-5px,-2px) rotate(-.5deg)}
+        80%{transform:translate(5px,3px) rotate(.4deg)}
+      }
+      section[hidden]{ display:none !important; }
+      @media (prefers-reduced-motion: reduce){
+        .shake-sm,.shake-lg,.btn.attn,.btn:hover{ animation:none !important; }
+        .cell.revealed .sym{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <div id="sky">
+        <div id="sky-word">GRINNING HARVEST FAIR</div>
+        <div id="moon"></div>
+        <svg id="skyline" viewBox="0 0 620 64" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="#1d1406">
+            <path d="M0 64 L0 44 L30 44 L45 22 L60 44 L110 44 L110 64 Z"/>
+            <path d="M130 64 L130 40 L165 14 L200 40 L200 64 Z"/>
+            <rect x="158" y="4" width="14" height="12"/>
+            <path d="M470 64 L470 42 L505 20 L540 42 L540 64 Z"/>
+            <path d="M560 64 L560 46 L585 30 L610 46 L620 46 L620 64 Z"/>
+            <rect x="0" y="58" width="620" height="6"/>
+          </g>
+          <g stroke="#1d1406" stroke-width="4" fill="none">
+            <circle cx="330" cy="34" r="26"/>
+            <path d="M330 8 L330 60 M304 34 L356 34 M312 16 L348 52 M348 16 L312 52"/>
+          </g>
+          <rect x="326" y="52" width="8" height="12" fill="#1d1406"/>
+        </svg>
+      </div>
+
+      <div id="hud">
+        <div class="hud-box">
+          <div class="hud-label">SOUL-CHIPS</div>
+          <div class="hud-value" id="hud-chips">
+            <svg class="coin-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffb703" stroke="#1d1406" stroke-width="2.4"/><path d="M12 5 L14 10 L19 10 L15 13 L16.5 18 L12 15 L7.5 18 L9 13 L5 10 L10 10 Z" fill="#1d1406"/></svg>
+            <span id="chips-num">20</span>
+          </div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">HAYLOFT FLOOR</div>
+          <div class="hud-value" id="hud-floor">—</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">BEST FLOOR (SESSION)</div>
+          <div class="hud-value" id="hud-best">—</div>
+        </div>
+      </div>
+
+      <section id="screen-title" class="panel">
+        <div class="game-title">HEXSCRATCH</div>
+        <p class="subtitle">Climb the Grinning Harvest Fair's haunted hayloft, one scratch ticket per floor.</p>
+        <p class="onboard">Drag to scratch; match 3 to win, then cash out — or keep scratching for more.</p>
+        <button class="btn pink" id="btn-start">Start Run</button>
+        <div class="title-art" id="title-art"></div>
+      </section>
+
+      <section id="screen-game" hidden>
+        <div id="banner" hidden></div>
+        <div id="ticket-head">
+          <div class="th-box">FLOOR <b id="th-floor">1</b></div>
+          <div class="th-box">TICKET <b id="th-price">5</b> CHIPS</div>
+          <div class="th-box" id="potential">NO MATCH YET</div>
+        </div>
+        <div id="ticket">
+          <div id="grid"></div>
+          <div id="stamp"><span id="stamp-txt">BURNED</span></div>
+        </div>
+        <div id="status" role="status"></div>
+        <div id="actions">
+          <button class="btn teal" id="btn-cash" hidden>Cash Out</button>
+          <button class="btn orange" id="btn-new" hidden>New Ticket</button>
+          <button class="btn blue ghost" id="btn-candle" hidden>Use Wax Candle</button>
+          <button class="btn ghost" id="btn-whistle" hidden>Tin Whistle: Fresh Ticket</button>
+        </div>
+        <div id="candle-choices" hidden></div>
+        <div id="side">
+          <div class="side-box">
+            <h3>HOUSE RULES — THEY ONLY EVER STACK</h3>
+            <ul id="rules-list"></ul>
+          </div>
+          <div class="side-box">
+            <h3>RELICS IN YOUR POCKET</h3>
+            <div id="relic-strip"><span class="none-note">None yet. The fair provides.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-draft" class="panel" hidden>
+        <h2>CHOOSE A RELIC</h2>
+        <p class="draft-sub">Floor cleared. The fair offers three trinkets. Take one.</p>
+        <div id="draft-row"></div>
+      </section>
+
+      <section id="screen-over" class="panel" hidden>
+        <h2>THE FAIR CLOSES</h2>
+        <p class="draft-sub" id="over-cause">Your chips ran dry. Somewhere above, a crow laughs.</p>
+        <div class="stat-grid">
+          <div class="stat-box"><div class="sv" id="ov-floors">0</div><div class="sl">FLOORS CLIMBED</div></div>
+          <div class="stat-box"><div class="sv" id="ov-match">—</div><div class="sl">BEST MATCH</div></div>
+          <div class="stat-box"><div class="sv" id="ov-best">—</div><div class="sl">BEST FLOOR (SESSION)</div></div>
+        </div>
+        <button class="btn pink" id="btn-again">Scratch Again</button>
+      </section>
+    </main>
+
+    <div id="intro-modal" hidden aria-hidden="true">
+      <div class="intro-card" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-copy">
+        <div id="intro-story">
+          <div class="intro-step">STORY 1 / 2</div>
+          <h2 id="intro-title">THE FAIR OPENS AT MIDNIGHT</h2>
+          <p id="intro-copy">The Grinning Harvest Fair has been abandoned for years. Tonight, one lantern burns above the hayloft—and a voice from the rafters knows your name.</p>
+          <p class="story-line">The ladder accepts only winning tickets. Climb before the harvest moon sets, or leave part of yourself in the prize booth.</p>
+          <button class="btn pink" id="btn-intro-next">How do I climb?</button>
+        </div>
+        <div id="intro-how" hidden>
+          <div class="intro-step">HOW TO PLAY 2 / 2</div>
+          <h2>SCRATCH. DECIDE. CLIMB.</h2>
+          <ol class="intro-lessons">
+            <li>Your ticket is bought automatically. Drag across a covered cell, or focus it and press Enter.</li>
+            <li>Match 3 safe symbols to unlock <b>Cash Out</b> and climb one floor.</li>
+            <li>Keep scratching: 4 of a kind pays 4×, and 5 pays 8×—but every extra cell risks a curse.</li>
+            <li>New house rules stack each floor. The newest rule always appears first.</li>
+          </ol>
+          <button class="btn teal" id="btn-intro-play">Enter the Hayloft</button>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="fx"></canvas>
+    <div id="fly-layer"></div>
+
+    <script>
+    "use strict";
+    var $ = function(s){ return document.querySelector(s); };
+    var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var INK = "#241a08";
+
+    function mulberry32(a){
+      return function(){
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        var t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    function shuffle(arr, rng){
+      for (var i = arr.length - 1; i > 0; i--){
+        var j = Math.floor(rng() * (i + 1));
+        var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+      }
+      return arr;
+    }
+
+    /* ---------------- procedural folk-horror symbol art ---------------- */
+    var SYMBOLS = {
+      moon: { name: "Harvest Moon", svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle cx="32" cy="32" r="24" fill="#ffb703" stroke="' + INK + '" stroke-width="3"/>' +
+        '<circle cx="22" cy="22" r="4" fill="#e08e00"/><circle cx="42" cy="42" r="3" fill="#e08e00"/><circle cx="44" cy="18" r="2.4" fill="#e08e00"/>' +
+        '<path d="M20 30 q4 -5 8 0 M36 30 q4 -5 8 0" stroke="' + INK + '" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<path d="M26 42 q6 5 12 0" stroke="' + INK + '" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="18" cy="37" r="3.4" fill="#ff5d8f" opacity=".65"/><circle cx="46" cy="37" r="3.4" fill="#ff5d8f" opacity=".65"/>' +
+        '<path d="M8 56 l3 -6 M56 56 l-3 -6" stroke="#7a4a12" stroke-width="3" stroke-linecap="round"/></svg>' },
+      lantern: { name: "Paper Lantern", svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<path d="M32 2 v5" stroke="' + INK + '" stroke-width="3"/>' +
+        '<rect x="23" y="7" width="18" height="7" fill="#ffd23f" stroke="' + INK + '" stroke-width="3"/>' +
+        '<rect x="16" y="14" width="32" height="34" rx="11" fill="#ff6b4a" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M24 16 v30 M32 14 v34 M40 16 v30" stroke="#c63c1e" stroke-width="2.4" fill="none"/>' +
+        '<circle cx="32" cy="31" r="6.5" fill="#ffe97a"/>' +
+        '<rect x="23" y="48" width="18" height="6" fill="#ffd23f" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M27 54 v5 M32 54 v7 M37 54 v5" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/></svg>' },
+      key: { name: "Bone Key", svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle cx="19" cy="29" r="12" fill="#f1ead8" stroke="' + INK + '" stroke-width="3"/>' +
+        '<rect x="10" y="37" width="18" height="9" fill="#f1ead8" stroke="' + INK + '" stroke-width="3"/>' +
+        '<circle cx="14.5" cy="29" r="3" fill="' + INK + '"/><circle cx="23.5" cy="29" r="3" fill="' + INK + '"/>' +
+        '<path d="M19 33 l-2.4 4 h4.8 z" fill="' + INK + '"/>' +
+        '<path d="M14 41 v4 M19 41 v4 M24 41 v4" stroke="' + INK + '" stroke-width="2.2"/>' +
+        '<rect x="29" y="26" width="26" height="6.5" fill="#f1ead8" stroke="' + INK + '" stroke-width="3"/>' +
+        '<rect x="43" y="32" width="6" height="9" fill="#f1ead8" stroke="' + INK + '" stroke-width="3"/>' +
+        '<rect x="51" y="32" width="6" height="13" fill="#f1ead8" stroke="' + INK + '" stroke-width="3"/></svg>' },
+      mask: { name: "Scarecrow Mask", svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<path d="M18 6 l-4 -3 M32 5 v-3 M46 6 l4 -3" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/>' +
+        '<rect x="13" y="8" width="38" height="46" rx="13" fill="#d9a066" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M15 20 h34 M15 44 h34" stroke="#a9743c" stroke-width="2" stroke-dasharray="4 3"/>' +
+        '<path d="M20 24 l7 7 M27 24 l-7 7 M37 24 l7 7 M44 24 l-7 7" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M20 41 l4 -4 4 4 4 -4 4 4 4 -4 4 4" stroke="' + INK + '" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<rect x="40" y="45" width="10" height="10" fill="#ff5d8f" stroke="' + INK + '" stroke-width="2.4" stroke-dasharray="3 2"/></svg>' },
+      acorn: { name: "Black Acorn", svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<path d="M32 12 q2 -7 8 -8" stroke="#4a3319" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M12 30 a20 13 0 0 1 40 0 z" fill="#221a12" stroke="' + INK + '" stroke-width="3"/>' +
+        '<circle cx="22" cy="24" r="1.8" fill="#5a4632"/><circle cx="32" cy="21" r="1.8" fill="#5a4632"/><circle cx="42" cy="24" r="1.8" fill="#5a4632"/>' +
+        '<path d="M17 30 c0 15 9 24 15 27 c6 -3 15 -12 15 -27 z" fill="#9c6642" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M24 36 c0 7 3 12 6 15" stroke="#c68d54" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>' },
+      crow: { name: "The Crow", cursed: true, svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<path d="M14 38 L3 48 l13 1 z" fill="#23202b" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/>' +
+        '<ellipse cx="29" cy="38" rx="17" ry="11" transform="rotate(-14 29 38)" fill="#23202b" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M18 34 q10 -8 22 -4 q-9 9 -22 4z" fill="#3b3650"/>' +
+        '<circle cx="44" cy="27" r="8.5" fill="#23202b" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M51 24 L62 28 L51 32 z" fill="#ff9e00" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<circle cx="46" cy="26" r="2" fill="#fff"/><circle cx="46.6" cy="26" r="1" fill="' + INK + '"/>' +
+        '<path d="M26 48 v6 M36 48 v6 M23 54 h6 M33 54 h6" stroke="#ff9e00" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M40 21 l3 -4" stroke="#7b5cff" stroke-width="3" stroke-linecap="round"/></svg>' },
+      goat: { name: "The Goat", cursed: true, svg:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<path d="M23 15 C11 13 7 4 13 2 C20 0 25 7 25 13" fill="none" stroke="#8a6d3b" stroke-width="4.4" stroke-linecap="round"/>' +
+        '<path d="M41 15 C53 13 57 4 51 2 C44 0 39 7 39 13" fill="none" stroke="#8a6d3b" stroke-width="4.4" stroke-linecap="round"/>' +
+        '<ellipse cx="14" cy="24" rx="7" ry="4" transform="rotate(-30 14 24)" fill="#d8d2c4" stroke="' + INK + '" stroke-width="2.6"/>' +
+        '<ellipse cx="50" cy="24" rx="7" ry="4" transform="rotate(30 50 24)" fill="#d8d2c4" stroke="' + INK + '" stroke-width="2.6"/>' +
+        '<path d="M21 13 h22 v21 q0 15 -11 20 q-11 -5 -11 -20 z" fill="#e8e3d8" stroke="' + INK + '" stroke-width="3"/>' +
+        '<path d="M32 16 l1.8 3.7 4 .6 -2.9 2.8 .7 4 -3.6 -1.9 -3.6 1.9 .7 -4 -2.9 -2.8 4 -.6z" fill="#ef476f"/>' +
+        '<circle cx="26.5" cy="31" r="2.6" fill="#c1121f"/><circle cx="37.5" cy="31" r="2.6" fill="#c1121f"/>' +
+        '<path d="M28 41 h8 M32 41 v4" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M27 50 l5 11 5 -11 q-5 3 -10 0z" fill="#cfc8b8" stroke="' + INK + '" stroke-width="2.4"/></svg>' }
+    };
+    var SAFE_SYMBOLS = ["moon", "lantern", "key", "mask", "acorn"];
+
+    /* ---------------- relics ---------------- */
+    var RELICS = [
+      { id: "nail", name: "Silver Nail", desc: "Peek 3 covered cells on every ticket.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M10 38 L30 18 l5 5 L15 43 l-6 1 z" fill="#c0c8d0" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/><path d="M28 12 l9 -7 6 6 -7 9 z" fill="#8d99a6" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/></svg>' },
+      { id: "shoe", name: "Cold Iron Horseshoe", desc: "The first Crow each floor does not count.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M13 5 v15 a11 11 0 0 0 22 0 V5" fill="none" stroke="#5b6b7a" stroke-width="7" stroke-linecap="round"/><circle cx="13" cy="9" r="1.7" fill="#dfe7ee"/><circle cx="13" cy="17" r="1.7" fill="#dfe7ee"/><circle cx="35" cy="9" r="1.7" fill="#dfe7ee"/><circle cx="35" cy="17" r="1.7" fill="#dfe7ee"/></svg>' },
+      { id: "rag", name: "Blessed Rag", desc: "2 scratches per floor ignore the blood price.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M8 10 q6 -4 12 0 q6 4 12 0 q5 -3 8 -1 v26 q-6 4 -12 0 q-6 -4 -12 0 q-5 3 -8 1 z" fill="#4cc9f0" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 18 h22 M13 27 h22" stroke="#1d7fa8" stroke-width="2.2" stroke-dasharray="4 3"/></svg>' },
+      { id: "candle", name: "Wax Candle", desc: "Once per ticket: reveal every cell of one symbol. They cannot score or curse.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M24 3 q6 8 0 13 q-6 -5 0 -13z" fill="#ff9e00" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/><rect x="15" y="17" width="18" height="24" fill="#fff3d6" stroke="' + INK + '" stroke-width="2.6"/><path d="M15 24 q4 4 0 8 M33 24 q-4 4 0 8" stroke="#e8d9ae" stroke-width="2.4" fill="none"/><rect x="11" y="41" width="26" height="4" fill="#ef476f" stroke="' + INK + '" stroke-width="2.2"/></svg>' },
+      { id: "button", name: "Lucky Button", desc: "Cash-outs pay 25% more.",
+        svg: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16" fill="#ff5d8f" stroke="' + INK + '" stroke-width="2.8"/><circle cx="19" cy="19" r="2.2" fill="#fff"/><circle cx="29" cy="19" r="2.2" fill="#fff"/><circle cx="19" cy="29" r="2.2" fill="#fff"/><circle cx="29" cy="29" r="2.2" fill="#fff"/><path d="M19 19 L29 29 M29 19 L19 29" stroke="#ffd166" stroke-width="1.8"/></svg>' },
+      { id: "salt", name: "Salt Pouch", desc: "The first Goat each floor does not count toward doom.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M16 16 q-6 16 2 25 h12 q8 -9 2 -25 z" fill="#f1ead8" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/><path d="M15 15 q9 -5 18 0 l-2 6 q-7 -3 -14 0 z" fill="#ef476f" stroke="' + INK + '" stroke-width="2.4"/><circle cx="20" cy="8" r="1.8" fill="#fff" stroke="' + INK + '" stroke-width="1.4"/><circle cx="27" cy="5" r="1.8" fill="#fff" stroke="' + INK + '" stroke-width="1.4"/><circle cx="24" cy="11" r="1.8" fill="#fff" stroke="' + INK + '" stroke-width="1.4"/></svg>' },
+      { id: "whistle", name: "Tin Whistle", desc: "Once per floor: swap an unscratched ticket for a fresh one, free.",
+        svg: '<svg viewBox="0 0 48 48"><path d="M4 20 h20 l4 4 h10 a7 7 0 0 1 0 14 h-22 q-8 0 -8 -8 v-4 H4 z" fill="#ffd23f" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/><rect x="26" y="24" width="10" height="6" fill="#1d1406"/><circle cx="38" cy="31" r="2" fill="#fff"/></svg>' },
+      { id: "doll", name: "Husk Doll", desc: "Gain 6 soul-chips right now. She smiles about it.",
+        svg: '<svg viewBox="0 0 48 48"><circle cx="24" cy="10" r="6.5" fill="#f2c14e" stroke="' + INK + '" stroke-width="2.6"/><path d="M24 16 L13 42 h22 z" fill="#e07a3f" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/><path d="M20 22 l-3 16 M28 22 l3 16 M24 20 v20" stroke="#a34d1d" stroke-width="2"/><path d="M14 26 l-6 4 M34 26 l6 4" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/><circle cx="21.5" cy="10" r="1.3" fill="' + INK + '"/><circle cx="26.5" cy="10" r="1.3" fill="' + INK + '"/></svg>' }
+    ];
+    function relicById(id){ for (var i = 0; i < RELICS.length; i++) if (RELICS[i].id === id) return RELICS[i]; return null; }
+
+    /* ---------------- rules (stack, never reverse; newest on top) ---------------- */
+    var RULES = [
+      { floor: 1, text: "Match 3 of a symbol to win. Cash out to climb — or keep scratching: 4 of a kind pays 4×, 5 pays 8×." },
+      { floor: 2, text: "The CROW is cursed. Reveal 2 crows and the ticket BURNS." },
+      { floor: 3, text: "Blood price: every revealed cell costs 1 extra chip." },
+      { floor: 4, text: "The GOAT dooms tickets. Reveal 2 goats and the ticket is DOOMED: cash out at half, or the next scratch burns it." }
+    ];
+
+    /* ---------------- audio (tiny synth, resumed on first tap) ---------------- */
+    var AC = null;
+    function audioInit(){
+      if (AC) { if (AC.resume) AC.resume(); return; }
+      try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; }
+    }
+    function tone(freq, dur, type, vol, slideTo, delay){
+      if (!AC) return;
+      try {
+        var t0 = AC.currentTime + (delay || 0);
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = type || "square"; o.frequency.setValueAtTime(freq, t0);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+        g.gain.setValueAtTime(vol || 0.04, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(AC.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+      } catch (e) {}
+    }
+    function sndReveal(){ tone(300 + Math.random() * 220, 0.07, "triangle", 0.05); }
+    function sndMatch(big){ tone(523, 0.1, "square", 0.05); tone(659, 0.1, "square", 0.05, null, 0.07); tone(784, 0.14, "square", 0.055, null, 0.14); if (big) tone(1046, 0.2, "square", 0.05, null, 0.22); }
+    function sndCoin(){ tone(1318, 0.09, "square", 0.045); tone(1760, 0.14, "square", 0.04, null, 0.06); }
+    function sndBurn(){ tone(160, 0.5, "sawtooth", 0.06, 40); tone(90, 0.6, "triangle", 0.05, 30, 0.05); }
+    function sndCurse(){ tone(392, 0.16, "sawtooth", 0.045, 196); }
+    function sndClick(){ tone(700, 0.05, "square", 0.03); }
+
+    /* ---------------- particle fx ---------------- */
+    var fxCanvas = $("#fx"), fxCtx = fxCanvas.getContext("2d");
+    var particles = [], fxRunning = false;
+    function fxResize(){ fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight; }
+    window.addEventListener("resize", fxResize); fxResize();
+    function fxLoop(){
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      particles = particles.filter(function(p){ return p.life > 0; });
+      for (var i = 0; i < particles.length; i++){
+        var p = particles[i];
+        p.life -= 0.016; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.rot += p.vr;
+        fxCtx.save(); fxCtx.translate(p.x, p.y); fxCtx.rotate(p.rot);
+        fxCtx.globalAlpha = Math.max(0, Math.min(1, p.life));
+        fxCtx.fillStyle = p.color;
+        if (p.shape === "circ") { fxCtx.beginPath(); fxCtx.arc(0, 0, p.size, 0, 7); fxCtx.fill(); }
+        else fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.62);
+        fxCtx.restore();
+      }
+      if (particles.length) requestAnimationFrame(fxLoop);
+      else { fxRunning = false; fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); }
+    }
+    function burst(x, y, colors, n, speed, shapes){
+      if (REDUCED) n = Math.min(n, 4);
+      for (var i = 0; i < n; i++){
+        var a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * speed;
+        particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.6,
+          g: 0.14, life: 0.6 + Math.random() * 0.7, size: 4 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 3, vr: (Math.random() - 0.5) * 0.3,
+          shape: shapes && shapes.length ? shapes[Math.floor(Math.random() * shapes.length)] : "rect" });
+      }
+      if (!fxRunning) { fxRunning = true; requestAnimationFrame(fxLoop); }
+    }
+    function shake(cls){
+      if (REDUCED) return;
+      var st = $("#stage");
+      st.classList.remove("shake-sm", "shake-lg");
+      void st.offsetWidth;
+      st.classList.add(cls);
+      setTimeout(function(){ st.classList.remove(cls); }, 600);
+    }
+    function floatText(x, y, text, color){
+      var el = document.createElement("div");
+      el.className = "float-txt"; el.textContent = text;
+      if (color) el.style.color = color;
+      el.style.left = x + "px"; el.style.top = y + "px";
+      $("#fly-layer").appendChild(el);
+      el.animate([
+        { transform: "translate(-50%,0)", opacity: 1 },
+        { transform: "translate(-50%,-52px)", opacity: 0 }
+      ], { duration: 900, easing: "ease-out" }).onfinish = function(){ el.remove(); };
+    }
+    /* Purely visual: coins fly from the ticket to the chip counter and remove
+       themselves. Each coin carries its own safety timer, so a stalled or
+       paused animation (hidden page, dropped frames) can never strand a coin
+       — and game state must never wait on coin arrival. */
+    function coinFly(fromRect, toRect, n){
+      var layer = $("#fly-layer");
+      var total = REDUCED ? 2 : Math.max(0, n | 0);
+      sndCoin();
+      for (var i = 0; i < total; i++){
+        (function(delay, dur){
+          var c = document.createElement("div");
+          c.className = "fly-coin";
+          var sx = fromRect.left + fromRect.width / 2 + (Math.random() - 0.5) * 60;
+          var sy = fromRect.top + fromRect.height / 2 + (Math.random() - 0.5) * 30;
+          c.style.left = sx + "px"; c.style.top = sy + "px";
+          layer.appendChild(c);
+          var removed = false;
+          function removeCoin(){ if (removed) return; removed = true; if (c.parentNode) c.parentNode.removeChild(c); }
+          setTimeout(removeCoin, delay + dur + 400);
+          try {
+            var dx = toRect.left + toRect.width / 2 - sx, dy = toRect.top + toRect.height / 2 - sy;
+            var anim = c.animate([
+              { transform: "translate(0,0) scale(1)", opacity: 1 },
+              { transform: "translate(" + dx * 0.5 + "px," + (dy - 90) + "px) scale(1.15)", opacity: 1, offset: 0.55 },
+              { transform: "translate(" + dx + "px," + dy + "px) scale(0.55)", opacity: 0.9 }
+            ], { duration: dur, easing: "cubic-bezier(.3,.7,.4,1)", delay: delay });
+            if (anim) anim.onfinish = removeCoin;
+          } catch (e) { removeCoin(); }
+        })(i * 35, 480 + i * 45);
+      }
+    }
+
+    /* ---------------- game state ---------------- */
+    var S = null;
+    var bestFloorSession = 0;
+
+    function priceFor(f){
+      if (f <= 4) return [0, 5, 8, 12, 17][f];
+      return 17 + 5 * (f - 4);
+    }
+    function multFor(count){ return count >= 5 ? 8 : count === 4 ? 4 : count === 3 ? 2 : 0; }
+
+    function newRunState(){
+      return {
+        chips: 20, floor: 1, ticketIndex: 0,
+        runSeed: (Math.random() * 1e9) | 0,
+        layout: [], revealed: {}, waxed: {}, peeked: {},
+        ticketLive: false, doomed: false, dead: false,
+        relics: {}, ignoredCrow: -1, ignoredGoat: -1,
+        ragFree: 0, whistleUsed: false, candleUsed: false,
+        scratchedThisTicket: 0, ticketBestCount: 0,
+        bestMatchRun: 0, floorsClimbed: 0, over: false
+      };
+    }
+    function hasRelic(id){ return !!S.relics[id]; }
+
+    /* ---------------- screens ---------------- */
+    function showScreen(id){
+      ["screen-title", "screen-game", "screen-draft", "screen-over"].forEach(function(s){
+        document.getElementById(s).hidden = (s !== id);
+      });
+    }
+
+    var SKY_STOPS = [
+      ["#ffd97a", "#ff9d76", "#fff3b0"], ["#ffc46b", "#f78a6b", "#ffe97a"],
+      ["#ff9d6f", "#e56b8c", "#ffd166"], ["#e56b8c", "#9b5de5", "#ff9e5e"],
+      ["#9b5de5", "#5a4a9e", "#ff6b4a"], ["#5a4a9e", "#2e2a6e", "#ef476f"],
+      ["#2e2a6e", "#1b1440", "#e63946"], ["#1b1440", "#0d0a24", "#c1121f"]
+    ];
+    function updateSky(){
+      var idx = Math.min(S.floor - 1, SKY_STOPS.length - 1);
+      var st = SKY_STOPS[Math.max(0, idx)];
+      $("#sky").style.background = "linear-gradient(180deg," + st[0] + "," + st[1] + ")";
+      var moon = $("#moon");
+      moon.style.background = st[2];
+      moon.style.boxShadow = "0 0 26px 6px " + st[2] + "aa";
+    }
+
+    /* ---------------- HUD / panels ---------------- */
+    function renderHUD(popChips){
+      $("#chips-num").textContent = S.chips;
+      $("#hud-floor").textContent = S.over ? "—" : S.floor;
+      $("#hud-best").textContent = bestFloorSession > 0 ? bestFloorSession : "—";
+      if (popChips){
+        var hv = $("#hud-chips");
+        hv.classList.remove("pop"); void hv.offsetWidth; hv.classList.add("pop");
+      }
+    }
+    function hurtChips(){
+      var hv = $("#hud-chips");
+      hv.classList.remove("hurt"); void hv.offsetWidth; hv.classList.add("hurt");
+    }
+    function renderRules(){
+      var ul = $("#rules-list"); ul.innerHTML = "";
+      var active = RULES.filter(function(r){ return r.floor <= S.floor; });
+      active.slice().reverse().forEach(function(r, i){
+        var li = document.createElement("li");
+        if (i === 0 && S.floor > 1) li.className = "newest";
+        li.innerHTML = '<span class="rf">FLOOR ' + r.floor + " RULE</span>" + r.text;
+        ul.appendChild(li);
+      });
+    }
+    function renderRelics(){
+      var strip = $("#relic-strip"); strip.innerHTML = "";
+      var ids = Object.keys(S.relics);
+      if (!ids.length){ strip.innerHTML = '<span class="none-note">None yet. The fair provides.</span>'; return; }
+      ids.forEach(function(id){
+        var r = relicById(id);
+        var d = document.createElement("div");
+        d.className = "relic-chip"; d.title = r.name + " — " + r.desc;
+        d.innerHTML = r.svg;
+        strip.appendChild(d);
+      });
+    }
+    function setStatus(html){ $("#status").innerHTML = html; }
+
+    var bannerTimer = null;
+    function showBanner(text, sticky){
+      var b = $("#banner");
+      b.textContent = text; b.hidden = false;
+      b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+      if (bannerTimer) clearTimeout(bannerTimer);
+      if (!sticky) bannerTimer = setTimeout(function(){ b.hidden = true; }, 5200);
+    }
+
+    function showStamp(text){
+      $("#stamp-txt").textContent = text;
+      var st = $("#stamp");
+      st.classList.remove("on"); void st.offsetWidth; st.classList.add("on");
+    }
+    function hideStamp(){ $("#stamp").classList.remove("on"); }
+
+    /* ---------------- ticket layout (seeded per floor/ticket) ---------------- */
+    function genLayout(rng, floor){
+      var cells = [];
+      var i, s;
+      for (i = 0; i < 12; i++) cells.push(SAFE_SYMBOLS[Math.floor(rng() * SAFE_SYMBOLS.length)]);
+      function sprinkle(sym, n){
+        var guard = 0;
+        while (n > 0 && guard++ < 60){
+          var idx = Math.floor(rng() * 12);
+          if (SAFE_SYMBOLS.indexOf(cells[idx]) >= 0){ cells[idx] = sym; n--; }
+        }
+      }
+      if (floor >= 2){ var rc = rng(); sprinkle("crow", rc < 0.30 ? 0 : rc < 0.68 ? 1 : rc < 0.92 ? 2 : 3); }
+      if (floor >= 4){ var rg = rng(); sprinkle("goat", rg < 0.40 ? 0 : rg < 0.78 ? 1 : 2); }
+      function counts(){
+        var c = {}; cells.forEach(function(x){ c[x] = (c[x] || 0) + 1; }); return c;
+      }
+      var c0 = counts(), bestSafe = 0, target = SAFE_SYMBOLS[0];
+      SAFE_SYMBOLS.forEach(function(x){ if ((c0[x] || 0) > bestSafe){ bestSafe = c0[x]; target = x; } });
+      if (bestSafe < 3 && rng() < 0.88){
+        var need = 3 - bestSafe;
+        for (i = 0; i < 12 && need > 0; i++){
+          if (cells[i] !== target && SAFE_SYMBOLS.indexOf(cells[i]) >= 0){ cells[i] = target; need--; }
+        }
+        if (rng() < 0.30){
+          /* greed bait: a 4th copy for those who keep scratching */
+          for (i = 0; i < 12; i++){
+            if (cells[i] !== target && SAFE_SYMBOLS.indexOf(cells[i]) >= 0){ cells[i] = target; break; }
+          }
+        }
+      }
+      return shuffle(cells, rng);
+    }
+
+    /* ---------------- covers ---------------- */
+    function drawFoil(cv, seed, peeked){
+      var ctx = cv.getContext("2d", { willReadFrequently: true });
+      var W = cv.width, H = cv.height, rng = mulberry32(seed);
+      var grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#d7dde6"); grad.addColorStop(0.5, "#aeb9c6"); grad.addColorStop(1, "#ccd4de");
+      ctx.globalAlpha = 1; ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(60,70,90,0.20)"; ctx.lineWidth = 5;
+      for (var d = -H; d < W; d += 20){ ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + H, H); ctx.stroke(); }
+      for (var i = 0; i < 130; i++){
+        ctx.fillStyle = rng() < 0.5 ? "rgba(255,255,255,0.5)" : "rgba(70,80,100,0.28)";
+        ctx.fillRect(rng() * W, rng() * H, 2.4, 2.4);
+      }
+      ctx.fillStyle = "rgba(40,40,60,0.55)";
+      ctx.font = "700 15px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SCRATCH", W / 2, H / 2 - 2);
+      ctx.font = "11px 'IBM Plex Mono', monospace";
+      ctx.fillText("★ ★ ★", W / 2, H / 2 + 15);
+      ctx.strokeStyle = "rgba(40,40,60,0.5)"; ctx.lineWidth = 4; ctx.strokeRect(3, 3, W - 6, H - 6);
+      if (peeked) cv.style.opacity = "0.45";
+    }
+    function erasedFraction(cv){
+      var ctx = cv.getContext("2d", { willReadFrequently: true });
+      var W = cv.width, H = cv.height;
+      var data;
+      try { data = ctx.getImageData(0, 0, W, H).data; } catch (e) { return 0; }
+      var clear = 0, total = 0;
+      for (var i = 3; i < data.length; i += 16){ total++; if (data[i] < 40) clear++; }
+      return total ? clear / total : 0;
+    }
+
+    /* ---------------- build / deal ---------------- */
+    function buildGrid(){
+      var grid = $("#grid"); grid.innerHTML = "";
+      S.layout.forEach(function(sym, i){
+        var cell = document.createElement("div");
+        cell.className = "cell"; cell.dataset.i = i;
+        cell.tabIndex = 0;
+        cell.setAttribute("role", "button");
+        cell.setAttribute("aria-label", "Scratch cell " + (i + 1));
+        cell.addEventListener("keydown", function(e){
+          if (e.key === "Enter" || e.key === " "){ e.preventDefault(); revealCell(i, false); }
+        });
+        cell.innerHTML =
+          '<div class="sym">' + SYMBOLS[sym].svg + "</div>" +
+          '<canvas width="168" height="168"></canvas>' +
+          '<span class="tag peek">PEEK</span><span class="tag wax">WAXED</span><span class="tag ign">IGNORED</span>';
+        grid.appendChild(cell);
+        drawFoil(cell.querySelector("canvas"), S.runSeed + S.floor * 131 + S.ticketIndex * 17 + i * 7, false);
+      });
+    }
+
+    function dealTicket(free){
+      S.price = priceFor(S.floor);
+      if (!free){
+        if (S.chips < S.price){ gameOver("You cannot afford the next ticket. The hayloft ladder folds away."); return false; }
+        S.chips -= S.price;
+      }
+      S.ticketIndex++;
+      var rng = mulberry32((S.runSeed ^ (S.floor * 7919) ^ (S.ticketIndex * 104729)) >>> 0);
+      S.layout = genLayout(rng, S.floor);
+      S.revealed = {}; S.waxed = {}; S.peeked = {};
+      S.ticketLive = true; S.doomed = false; S.dead = false;
+      S.candleUsed = false; S.scratchedThisTicket = 0; S.ticketBestCount = 0;
+      S.stampCount = {};
+      S.ignoredCrow = -1; S.ignoredGoat = -1;
+      $("#ticket").classList.remove("charred");
+      hideStamp();
+      buildGrid();
+      if (hasRelic("nail")){
+        var idxs = shuffle([0,1,2,3,4,5,6,7,8,9,10,11], rng).slice(0, 3);
+        idxs.forEach(function(i){
+          S.peeked[i] = true;
+          var cell = cellEl(i);
+          cell.classList.add("peeked");
+          cell.querySelector("canvas").style.opacity = "0.45";
+        });
+      }
+      $("#th-floor").textContent = S.floor;
+      $("#th-price").textContent = S.price;
+      renderHUD(true); renderCoverCash(); updatePotential();
+      if (S.floor === 1 && S.ticketIndex === 1)
+        setStatus("Drag across the foil to scratch. Match 3 of a symbol — the ticket cost <b>" + S.price + " chips</b> is already paid.");
+      else if (S.doomed) setStatus("DOOMED. Cash out at half — or burn.");
+      else setStatus("New ticket on floor " + S.floor + ". It cost <b>" + S.price + " chips</b>. Scratch carefully.");
+      return true;
+    }
+
+    function cellEl(i){ return $("#grid").children[i]; }
+    function cellRect(i){ return cellEl(i).getBoundingClientRect(); }
+
+    /* ---------------- match / curse evaluation ---------------- */
+    function scoringCounts(){
+      var c = {};
+      Object.keys(S.revealed).forEach(function(k){
+        if (S.waxed[k]) return;
+        var sym = S.layout[+k];
+        c[sym] = (c[sym] || 0) + 1;
+      });
+      return c;
+    }
+    function bestMatch(){
+      var c = scoringCounts(), best = { sym: null, count: 0 };
+      Object.keys(c).forEach(function(sym){
+        if (SYMBOLS[sym].cursed) return;
+        if (c[sym] > best.count) best = { sym: sym, count: c[sym] };
+      });
+      return best;
+    }
+    function curseCount(sym, ignoredIdx){
+      var n = 0;
+      Object.keys(S.revealed).forEach(function(k){
+        if (S.waxed[k]) return;
+        if (S.layout[+k] === sym && +k !== ignoredIdx) n++;
+      });
+      return n;
+    }
+    function currentPayout(){
+      var b = bestMatch();
+      var pay = S.price * multFor(b.count);
+      if (pay > 0 && hasRelic("button")) pay = Math.round(pay * 1.25);
+      if (S.doomed) pay = Math.floor(pay / 2);
+      return pay;
+    }
+    function updatePotential(){
+      var b = bestMatch(), el = $("#potential");
+      if (S.doomed){
+        el.innerHTML = "DOOMED — CASH OUT PAYS <b>" + currentPayout() + "</b>";
+        el.style.background = "var(--red)"; el.style.color = "#fff";
+      } else if (b.count >= 3){
+        el.innerHTML = SYMBOLS[b.sym].name.toUpperCase() + " ×" + b.count + " — PAYS <b>" + currentPayout() + "</b>";
+        el.style.background = "var(--teal)"; el.style.color = "";
+      } else if (b.count === 2){
+        el.innerHTML = SYMBOLS[b.sym].name.toUpperCase() + " ×2 — ONE MORE…";
+        el.style.background = "var(--panel2)"; el.style.color = "";
+      } else {
+        el.textContent = "NO MATCH YET";
+        el.style.background = "var(--panel2)"; el.style.color = "";
+      }
+      renderCoverCash();
+    }
+    function renderCoverCash(){
+      var btn = $("#btn-cash");
+      var can = S.ticketLive && !S.dead && (bestMatch().count >= 3 || S.doomed);
+      btn.hidden = !can;
+      btn.classList.toggle("attn", !!can);
+      if (can) btn.textContent = S.doomed ? "Cash Out (Half) +" + currentPayout() : "Cash Out +" + currentPayout();
+      $("#btn-new").hidden = !(S.dead && S.chips >= S.price);
+      if (S.dead && S.chips >= S.price) $("#btn-new").textContent = "New Ticket — " + S.price + " chips";
+      $("#btn-candle").hidden = !(S.ticketLive && !S.dead && hasRelic("candle") && !S.candleUsed);
+      $("#btn-whistle").hidden = !(S.ticketLive && !S.dead && hasRelic("whistle") && !S.whistleUsed && S.scratchedThisTicket === 0);
+    }
+
+    /* ---------------- reveal / burn / cash out ---------------- */
+    function revealCell(i, viaWax){
+      if (!S.ticketLive || S.dead || S.revealed[i]) return;
+      var wasDoomed = S.doomed;
+      S.revealed[i] = true;
+      var cell = cellEl(i), sym = S.layout[i];
+      cell.classList.add("revealed");
+      cell.setAttribute("aria-label", SYMBOLS[sym].name);
+      var r = cell.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+
+      if (viaWax){
+        S.waxed[i] = true;
+        cell.classList.add("waxed");
+        burst(cx, cy, ["#ffb703", "#fff3d6", "#ff8c42"], 8, 2.6, ["circ"]);
+        setStatus("The wax reveals a <b>" + SYMBOLS[sym].name + "</b>. It cannot score or curse.");
+        return;
+      }
+
+      S.scratchedThisTicket++;
+      burst(cx, cy, ["#ffd23f", "#ff5d8f", "#4cc9f0", "#06d6a0"], 12, 3.4);
+      sndReveal();
+
+      if (S.floor >= 3){
+        if (S.ragFree > 0){
+          S.ragFree--;
+          floatText(cx, cy - 10, "RAG: FREE", "#06d6a0");
+        } else {
+          S.chips = Math.max(0, S.chips - 1);
+          hurtChips(); renderHUD(false);
+          floatText(cx, cy - 10, "-1 BLOOD", "#ef476f");
+        }
+      }
+
+      if (SYMBOLS[sym].cursed) cell.classList.add("cursed-rev");
+
+      if (sym === "crow" && hasRelic("shoe") && S.ignoredCrow === -1){
+        S.ignoredCrow = i; cell.classList.add("ignored");
+        setStatus("The Cold Iron Horseshoe turns the first Crow aside. One more burns.");
+      }
+      if (sym === "goat" && hasRelic("salt") && S.ignoredGoat === -1){
+        S.ignoredGoat = i; cell.classList.add("ignored");
+        setStatus("The Salt Pouch dulls the first Goat. One more brings doom.");
+      }
+
+      if (wasDoomed){ burnTicket("You scratched a DOOMED ticket. It burns."); return; }
+
+      if (curseCount("crow", S.ignoredCrow) >= 2){ burnTicket("Two Crows. The ticket BURNS."); return; }
+
+      if (S.floor >= 4 && curseCount("goat", S.ignoredGoat) >= 2 && !S.doomed){
+        S.doomed = true;
+        showStamp("DOOMED");
+        shake("shake-sm"); sndCurse();
+        setStatus("<b>DOOMED.</b> Cash out now at half payout — or the next scratch burns the ticket.");
+        updatePotential();
+        return;
+      }
+
+      var b = bestMatch();
+      if (b.count > S.ticketBestCount){
+        S.ticketBestCount = b.count;
+        if (b.count >= 3){
+          S.bestMatchRun = Math.max(S.bestMatchRun, b.count);
+          burst(cx, cy, ["#ffd23f", "#ff5d8f", "#06d6a0", "#4cc9f0", "#fff3d6"], b.count >= 4 ? 42 : 26, 5);
+          shake(b.count >= 4 ? "shake-lg" : "shake-sm");
+          sndMatch(b.count >= 4);
+          setStatus("<b>" + SYMBOLS[b.sym].name.toUpperCase() + " ×" + b.count + "!</b> Cash out for <b>" + currentPayout() + "</b> — or keep scratching for more.");
+        }
+      }
+      updatePotential();
+
+      if (Object.keys(S.revealed).length >= 12){
+        if (bestMatch().count < 3 && !S.doomed){
+          S.dead = true; S.ticketLive = false;
+          setStatus("Fully scratched. No match. The ticket is spent.");
+          renderCoverCash();
+          if (S.chips < S.price) setTimeout(function(){ gameOver("A spent ticket, and not enough chips for another."); }, 900);
+        }
+      }
+    }
+
+    function burnTicket(msg){
+      S.ticketLive = false; S.dead = true; S.doomed = false;
+      $("#ticket").classList.add("charred");
+      showStamp("BURNED");
+      shake("shake-lg"); sndBurn();
+      var r = $("#ticket").getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, ["#3a3230", "#ef476f", "#ff8c42", "#1d1406"], 34, 4.4, ["circ"]);
+      setStatus("<b>" + msg + "</b> The " + S.price + " chips are gone.");
+      renderCoverCash();
+      if (S.chips < S.price){
+        setTimeout(function(){ gameOver("The ticket burned, and your pockets are too light for another."); }, 1100);
+      } else {
+        setStatus("<b>" + msg + "</b> Buy another ticket for <b>" + S.price + " chips</b>, or the run ends here.");
+      }
+    }
+
+    function cashOut(){
+      if (!S || !S.ticketLive) return;
+      var pay = currentPayout();
+      S.ticketLive = false; S.dead = true;
+      S.floorsClimbed = Math.max(S.floorsClimbed, S.floor);
+      bestFloorSession = Math.max(bestFloorSession, S.floor);
+      /* Bank the payout synchronously, in the click handler itself: the
+         soul-chip counter updates with the click, not inside an animation
+         callback. The coin flourish below is decorative only — the relic
+         draft opens on a plain timer, never on animation completion, so a
+         paused or dropped animation can no longer stall the run. */
+      S.chips += pay;
+      renderHUD(true);
+      setStatus("Cashed out <b>+" + pay + " chips</b>. The ladder creaks upward…");
+      renderCoverCash();
+      var ticketRect = $("#ticket").getBoundingClientRect();
+      var chipRect = $("#hud-chips").getBoundingClientRect();
+      coinFly(ticketRect, chipRect, Math.min(6 + Math.floor(pay / 4), 16));
+      setTimeout(openDraft, REDUCED ? 80 : 420);
+    }
+
+    /* ---------------- relic draft ---------------- */
+    function openDraft(){
+      var pool = RELICS.filter(function(r){ return !S.relics[r.id]; });
+      if (!pool.length){ nextFloor(); return; }
+      var rng = mulberry32((S.runSeed ^ (S.floor * 31337) ^ (S.ticketIndex * 31)) >>> 0);
+      var picks = shuffle(pool.slice(), rng).slice(0, 3);
+      var row = $("#draft-row"); row.innerHTML = "";
+      picks.forEach(function(r){
+        var b = document.createElement("button");
+        b.className = "draft-card";
+        b.innerHTML = r.svg + '<div class="rc-name">' + r.name + '</div><div class="rc-desc">' + r.desc + "</div>";
+        b.addEventListener("click", function(){
+          sndClick(); audioInit();
+          S.relics[r.id] = true;
+          renderRelics();
+          if (r.id === "doll"){
+            S.chips += 6; renderHUD(true);
+            floatText(window.innerWidth / 2, 130, "+6 CHIPS", "#06d6a0");
+          }
+          nextFloor();
+        });
+        row.appendChild(b);
+      });
+      showScreen("screen-draft");
+    }
+
+    function nextFloor(){
+      S.floor++;
+      S.ragFree = hasRelic("rag") ? 2 : 0;
+      S.whistleUsed = false;
+      bestFloorSession = Math.max(bestFloorSession, S.floor);
+      showScreen("screen-game");
+      updateSky(); renderRules(); renderRelics();
+      var rule = null;
+      RULES.forEach(function(r){ if (r.floor === S.floor) rule = r; });
+      if (rule) showBanner("FLOOR " + S.floor + " — NEW RULE: " + rule.text);
+      else showBanner("FLOOR " + S.floor + " — ticket now costs " + priceFor(S.floor) + " chips. The hayloft darkens.");
+      dealTicket(false);
+    }
+
+    /* ---------------- game over / run start ---------------- */
+    function gameOver(cause){
+      if (S.over) return;
+      S.over = true; S.ticketLive = false;
+      bestFloorSession = Math.max(bestFloorSession, S.floorsClimbed, S.floor > 1 ? S.floor : S.floorsClimbed);
+      $("#over-cause").textContent = cause;
+      $("#ov-floors").textContent = S.floorsClimbed;
+      $("#ov-match").textContent = S.bestMatchRun >= 3 ? S.bestMatchRun + " OF A KIND" : "NONE";
+      $("#ov-best").textContent = bestFloorSession;
+      renderHUD(false);
+      showScreen("screen-over");
+    }
+
+    var introSeen = false;
+    function openIntro(){
+      audioInit(); sndClick();
+      if (introSeen){ startRun(); return; }
+      $("#intro-story").hidden = false;
+      $("#intro-how").hidden = true;
+      var modal = $("#intro-modal");
+      modal.hidden = false;
+      modal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+      setTimeout(function(){ $("#btn-intro-next").focus(); }, 0);
+    }
+    function showHowToPlay(){
+      sndClick();
+      $("#intro-story").hidden = true;
+      $("#intro-how").hidden = false;
+      $("#btn-intro-play").focus();
+    }
+    function finishIntro(){
+      sndClick();
+      introSeen = true;
+      var modal = $("#intro-modal");
+      modal.hidden = true;
+      modal.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("modal-open");
+      startRun();
+    }
+
+    function startRun(){
+      audioInit(); sndClick();
+      S = newRunState();
+      S.ragFree = 0;
+      showScreen("screen-game");
+      updateSky(); renderRules(); renderRelics();
+      $("#banner").hidden = true;
+      showBanner("FLOOR 1 — " + RULES[0].text);
+      dealTicket(false);
+      renderHUD(false);
+    }
+
+    /* ---------------- scratch input (pointer drag over foil) ---------------- */
+    var scratching = false, lastPt = null, lastCheck = 0;
+    function cellCanvases(){
+      var out = [];
+      for (var i = 0; i < 12; i++) out.push(cellEl(i).querySelector("canvas"));
+      return out;
+    }
+    function stampAt(clientX, clientY, canvases){
+      var stamped = [];
+      for (var i = 0; i < 12; i++){
+        if (S.revealed[i]) continue;
+        var rect = canvases[i].getBoundingClientRect();
+        var lx = (clientX - rect.left) / rect.width * canvases[i].width;
+        var ly = (clientY - rect.top) / rect.height * canvases[i].height;
+        var R = canvases[i].width * Math.min(0.30 + 0.07 * (S.stampCount[i] || 0), 0.52);
+        if (lx < -R || ly < -R || lx > canvases[i].width + R || ly > canvases[i].height + R) continue;
+        S.stampCount[i] = (S.stampCount[i] || 0) + 1;
+        var ctx = canvases[i].getContext("2d", { willReadFrequently: true });
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath(); ctx.arc(lx, ly, R, 0, 7); ctx.fill();
+        ctx.restore();
+        stamped.push(i);
+      }
+      var now = performance.now();
+      if (now - lastCheck > 45){
+        lastCheck = now;
+        stamped.forEach(function(i){
+          if (!S.revealed[i] && erasedFraction(canvases[i]) > 0.36) revealCell(i, false);
+        });
+      }
+    }
+    function scratchPoint(e){
+      var grid = $("#grid");
+      if (!S || !S.ticketLive || S.dead) return;
+      var canvases = cellCanvases();
+      if (lastPt){
+        var dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
+        var dist = Math.hypot(dx, dy), steps = Math.max(1, Math.floor(dist / 9));
+        for (var s = 1; s <= steps; s++) stampAt(lastPt.x + dx * s / steps, lastPt.y + dy * s / steps, canvases);
+      } else stampAt(e.clientX, e.clientY, canvases);
+      lastPt = { x: e.clientX, y: e.clientY };
+    }
+    (function wireScratch(){
+      var grid = $("#grid");
+      grid.addEventListener("pointerdown", function(e){
+        audioInit();
+        if (!S || !S.ticketLive || S.dead) return;
+        scratching = true; lastPt = null;
+        try { grid.setPointerCapture(e.pointerId); } catch (err) {}
+        scratchPoint(e);
+        e.preventDefault();
+      });
+      grid.addEventListener("pointermove", function(e){ if (scratching) scratchPoint(e); });
+      function end(){ scratching = false; lastPt = null; }
+      grid.addEventListener("pointerup", end);
+      grid.addEventListener("pointercancel", end);
+    })();
+
+    /* ---------------- wax candle chooser ---------------- */
+    function openCandleChoices(){
+      var box = $("#candle-choices"); box.innerHTML = ""; box.hidden = false;
+      var present = [];
+      S.layout.forEach(function(s){ if (present.indexOf(s) < 0) present.push(s); });
+      present.forEach(function(sym){
+        var b = document.createElement("button");
+        b.className = "choice-btn";
+        b.innerHTML = SYMBOLS[sym].svg + "<span>" + SYMBOLS[sym].name + "</span>";
+        b.addEventListener("click", function(){
+          box.hidden = true; box.innerHTML = "";
+          S.candleUsed = true;
+          S.layout.forEach(function(s2, i){ if (s2 === sym) revealCell(i, true); });
+          setStatus("The Wax Candle melts over every <b>" + SYMBOLS[sym].name + "</b>. Revealed, harmless, worthless.");
+          renderCoverCash();
+        });
+        box.appendChild(b);
+      });
+      var cancel = document.createElement("button");
+      cancel.className = "choice-btn"; cancel.innerHTML = "<span>Not yet</span>";
+      cancel.addEventListener("click", function(){ box.hidden = true; box.innerHTML = ""; });
+      box.appendChild(cancel);
+    }
+
+    /* ---------------- wiring ---------------- */
+    $("#btn-start").addEventListener("click", openIntro);
+    $("#btn-intro-next").addEventListener("click", showHowToPlay);
+    $("#btn-intro-play").addEventListener("click", finishIntro);
+    $("#btn-again").addEventListener("click", startRun);
+    $("#btn-cash").addEventListener("click", function(){ audioInit(); cashOut(); });
+    $("#btn-new").addEventListener("click", function(){
+      audioInit(); sndClick();
+      $("#ticket").classList.remove("charred"); hideStamp();
+      if (dealTicket(false)) renderCoverCash();
+    });
+    $("#btn-candle").addEventListener("click", function(){ audioInit(); openCandleChoices(); });
+    $("#btn-whistle").addEventListener("click", function(){
+      if (!S.ticketLive || S.whistleUsed || S.scratchedThisTicket > 0) return;
+      audioInit(); sndClick();
+      S.whistleUsed = true;
+      S.ticketIndex--;
+      dealTicket(true);
+      setStatus("The Tin Whistle shrills. A fresh ticket flutters down, free.");
+    });
+    document.addEventListener("pointerdown", audioInit, { once: true });
+
+    /* title art strip */
+    (function(){
+      var art = $("#title-art");
+      ["moon", "mask", "crow", "goat"].forEach(function(k){
+        var d = document.createElement("div");
+        d.className = "mini";
+        d.innerHTML = SYMBOLS[k].svg + "<span>" + SYMBOLS[k].name.toUpperCase() + "</span>";
+        art.appendChild(d);
+      });
+    })();
+
+    S = newRunState();
+    renderHUD(false);
+    </script>
+  </body>
+</html>

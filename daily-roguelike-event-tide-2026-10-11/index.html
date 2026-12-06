@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — Event Tide (2026-10-11)</title>
+    <style>
+      :root{
+        --bg:#ffeec2;
+        --panel:#fffdf4;
+        --panel2:#ffe9a8;
+        --ink:#171208;
+        --shadow:#171208;
+        --red:#e03131;
+        --gold:#ffd43b;
+        --orange:#ff922b;
+        --teal:#0ca678;
+        --voidred:#ff2b2b;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#130d21;
+          --panel:#241839;
+          --panel2:#2f2050;
+          --ink:#fdf3d8;
+          --shadow:#000000;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg);
+        background-image:radial-gradient(var(--ink) 1px, transparent 1.4px);
+        background-size:26px 26px;
+        color:var(--ink);
+        font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+        -webkit-tap-highlight-color:transparent;
+        overflow-x:hidden;
+      }
+      button{ font-family:inherit; cursor:pointer; }
+      button:disabled{ cursor:not-allowed; }
+
+      #app{ max-width:1180px; margin:0 auto; padding:10px 10px 22px; }
+      #app.shake{ animation:shake .45s linear; }
+      @keyframes shake{
+        0%{transform:translate(0,0) rotate(0)}
+        15%{transform:translate(-9px,4px) rotate(-.6deg)}
+        30%{transform:translate(8px,-5px) rotate(.6deg)}
+        45%{transform:translate(-7px,-3px) rotate(-.4deg)}
+        60%{transform:translate(7px,4px) rotate(.4deg)}
+        75%{transform:translate(-4px,2px)}
+        100%{transform:translate(0,0)}
+      }
+      @media (prefers-reduced-motion: reduce){
+        #app.shake{ animation:none; }
+        .flare{ animation:none !important; }
+      }
+
+      /* ---------- HUD ---------- */
+      #hud{
+        display:flex; flex-wrap:wrap; gap:8px; align-items:stretch;
+      }
+      .hudbox{
+        background:var(--panel); border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow);
+        padding:6px 10px; font-weight:900; letter-spacing:.04em;
+        font-size:15px; display:flex; align-items:center; gap:6px;
+        text-transform:uppercase;
+      }
+      .hudbox .num{ font-family:ui-monospace,"Courier New",monospace; font-size:19px; }
+      #hudHull .heart{ color:var(--red); font-size:20px; line-height:1; }
+      #hudHull .heart.off{ color:var(--ink); opacity:.22; }
+      #sfxBtn{ margin-left:auto; background:var(--panel2); font-size:13px; }
+      #sfxBtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+
+      /* ---------- Escape bar ---------- */
+      #escapeWrap{
+        margin-top:10px; background:var(--panel); border:3px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow); padding:8px 10px 10px;
+      }
+      #escapeHead{ display:flex; justify-content:space-between; align-items:baseline; font-weight:900; text-transform:uppercase; letter-spacing:.05em; font-size:14px; }
+      #escapeHead .num{ font-family:ui-monospace,"Courier New",monospace; font-size:20px; }
+      #escapeTrack{
+        margin-top:6px; height:30px; border:3px solid var(--ink); background:var(--panel2);
+        position:relative; overflow:hidden;
+      }
+      #escapeFill{
+        height:100%; width:0%; background:var(--teal);
+        background-image:repeating-linear-gradient(-45deg, rgba(0,0,0,.22) 0 10px, transparent 10px 20px);
+        transition:width .45s cubic-bezier(.2,1.4,.4,1);
+      }
+      #escapeFill.flare{ animation:flare .6s ease-out; }
+      @keyframes flare{
+        0%{ filter:brightness(2.2); }
+        40%{ filter:brightness(1.7) saturate(1.6); }
+        100%{ filter:brightness(1); }
+      }
+      #escapeTrack .goalmark{
+        position:absolute; right:6px; top:50%; transform:translateY(-50%);
+        font-weight:900; font-size:12px; background:var(--ink); color:var(--bg); padding:1px 6px;
+      }
+
+      /* ---------- Layout ---------- */
+      #layout{ margin-top:12px; display:grid; grid-template-columns:1fr; gap:14px; }
+      @media (min-width:920px){
+        #layout{ grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); align-items:start; }
+      }
+
+      /* ---------- Wheel ---------- */
+      #wheelWrap{
+        position:relative; width:100%; max-width:470px; margin:0 auto;
+        background:var(--panel); border:3px solid var(--ink); box-shadow:6px 6px 0 var(--shadow);
+        padding:8px;
+      }
+      #wheel{ display:block; width:100%; height:auto; touch-action:manipulation; }
+      #banner{
+        margin-top:10px; border:3px solid var(--ink); background:var(--ink); color:var(--bg);
+        box-shadow:5px 5px 0 var(--shadow); padding:9px 12px; min-height:52px;
+        font-weight:800; font-size:16px; line-height:1.3;
+        display:flex; align-items:center;
+      }
+      #banner.good{ background:var(--teal); color:#08130e; }
+      #banner.bad{ background:var(--red); color:#fff5f5; }
+      #banner.void{ background:#20060a; color:var(--voidred); }
+
+      /* ---------- Controls ---------- */
+      #controls{ margin-top:10px; display:flex; flex-wrap:wrap; gap:9px; }
+      .cbtn{
+        border:3px solid var(--ink); box-shadow:4px 4px 0 var(--shadow);
+        font-weight:900; text-transform:uppercase; letter-spacing:.04em;
+        padding:12px 14px; font-size:16px; background:var(--panel); color:var(--ink);
+        transition:transform .05s, box-shadow .05s;
+      }
+      .cbtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--shadow); }
+      .cbtn:disabled{ opacity:.38; box-shadow:2px 2px 0 var(--shadow); }
+      #spinBtn{ background:var(--gold); font-size:21px; flex:1 1 150px; padding:14px; }
+      #burnBtn{ background:var(--orange); flex:1 1 170px; }
+      #rideBtn{ background:var(--red); color:#fff5f5; font-size:20px; flex:1 1 100%; padding:15px; display:none; }
+      .smallbtn{ font-size:13px; padding:9px 11px; }
+      #chargeMeter{
+        display:flex; align-items:center; gap:7px; font-weight:900; text-transform:uppercase; font-size:14px;
+        border:3px solid var(--ink); background:var(--panel); box-shadow:4px 4px 0 var(--shadow); padding:8px 11px;
+      }
+      .pip{ width:17px; height:17px; border:3px solid var(--ink); background:var(--panel2); display:inline-block; }
+      .pip.on{ background:var(--red); }
+      .keyhint{ font-size:11px; opacity:.65; font-weight:700; }
+
+      /* ---------- Side column ---------- */
+      #horizon{
+        border:3px solid var(--ink); background:#20060a; color:#ffd7d7;
+        box-shadow:5px 5px 0 var(--shadow); padding:9px 12px;
+      }
+      #horizon .h-title{ color:var(--voidred); font-weight:900; letter-spacing:.08em; font-size:13px; text-transform:uppercase; }
+      #horizon .h-name{ font-weight:900; font-size:19px; text-transform:uppercase; margin-top:2px; }
+      #horizon .h-sub{ font-size:13px; font-weight:700; opacity:.85; }
+
+      #chips{ margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+      @media (max-width:380px){ #chips{ grid-template-columns:1fr; } }
+      .chip{
+        position:relative; text-align:left; border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow); padding:7px 8px 8px; color:#171208;
+        display:grid; grid-template-columns:38px 1fr auto; grid-template-rows:auto auto;
+        column-gap:8px; align-items:center; overflow:hidden;
+        transition:transform .05s, box-shadow .05s;
+      }
+      .chip:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+      .chip.pop{ animation:chippop .22s ease-out; }
+      @keyframes chippop{ 0%{ transform:scale(1);} 40%{ transform:scale(1.06) rotate(-1deg);} 100%{ transform:scale(1);} }
+      .chip .cicon{ grid-row:1 / span 2; width:38px; height:38px; }
+      .chip .cicon svg{ width:100%; height:100%; display:block; }
+      .chip .cname{ font-weight:900; font-size:12.5px; text-transform:uppercase; line-height:1.1; letter-spacing:.02em; }
+      .chip .cpct{ font-family:ui-monospace,"Courier New",monospace; font-weight:900; font-size:19px; }
+      .chip .cpips{ display:flex; gap:4px; margin-top:3px; }
+      .chip .cpips .pip{ width:12px; height:12px; border-width:2px; background:rgba(255,255,255,.45); }
+      .chip .cpips .pip.on{ background:#171208; }
+      .chip .ckey{
+        position:absolute; top:0; left:0; background:#171208; color:#fff;
+        font-size:10px; font-weight:900; padding:1px 5px;
+      }
+      .chip .ctag{
+        position:absolute; bottom:0; right:0; background:#171208; color:var(--gold);
+        font-size:10px; font-weight:900; padding:2px 6px; letter-spacing:.05em; display:none;
+      }
+      .chip.next{ outline:3px solid var(--voidred); outline-offset:-3px; animation:nextpulse .8s infinite alternate; }
+      @keyframes nextpulse{ from{ filter:brightness(1);} to{ filter:brightness(.72) saturate(1.4);} }
+      .chip.next .ctag{ display:block; }
+      .chip.dead{ background:#241016 !important; color:#ff6b6b; filter:grayscale(.4); }
+      .chip.dead .cicon{ opacity:.45; }
+      .chip.dead .cpct{ font-size:15px; }
+      .chip:disabled{ opacity:1; }
+
+      #tally{
+        margin-top:14px; font-weight:900; text-transform:uppercase; font-size:13px; letter-spacing:.05em;
+        display:flex; gap:14px; flex-wrap:wrap;
+      }
+      #tally span{ border:3px solid var(--ink); background:var(--panel); box-shadow:3px 3px 0 var(--shadow); padding:5px 9px; }
+
+      /* ---------- Overlays ---------- */
+      #overlay{
+        position:fixed; inset:0; background:rgba(12,4,18,.86);
+        display:none; align-items:center; justify-content:center; padding:16px; z-index:50;
+      }
+      #overlay.show{ display:flex; }
+      .ocard{
+        background:var(--panel); color:var(--ink); border:4px solid var(--ink);
+        box-shadow:9px 9px 0 #000; max-width:540px; width:100%; padding:22px 20px 20px;
+        max-height:92vh; overflow-y:auto;
+      }
+      .ocard h1{ margin:0 0 4px; font-size:34px; font-weight:900; text-transform:uppercase; line-height:1.02; letter-spacing:.01em; }
+      .ocard h2{ margin:0 0 8px; font-size:24px; font-weight:900; text-transform:uppercase; line-height:1.1; }
+      .ocard p{ font-size:16.5px; line-height:1.45; font-weight:600; margin:8px 0; }
+      .ocard .rules{ margin:10px 0; padding:0; list-style:none; }
+      .ocard .rules li{
+        font-size:14.5px; font-weight:700; line-height:1.35; margin:0 0 7px; padding-left:20px; position:relative;
+      }
+      .ocard .rules li::before{ content:"▸"; position:absolute; left:2px; font-weight:900; }
+      .ocard .rules b{ background:var(--gold); padding:0 4px; border:2px solid var(--ink); }
+      .obtn{
+        margin-top:14px; width:100%; border:3px solid var(--ink); box-shadow:5px 5px 0 var(--shadow);
+        background:var(--gold); color:#171208; font-weight:900; font-size:20px; text-transform:uppercase;
+        padding:14px; letter-spacing:.04em;
+      }
+      .obtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--shadow); }
+      .obtn.red{ background:var(--red); color:#fff5f5; }
+      .obtn.teal{ background:var(--teal); color:#08130e; }
+      .ostat{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+      .ostat span{ border:3px solid var(--ink); background:var(--panel2); font-weight:900; padding:5px 9px; font-size:14px; text-transform:uppercase; }
+      .otally{ margin-top:10px; font-weight:900; text-transform:uppercase; font-size:15px; }
+
+      #flash{
+        position:fixed; inset:0; background:#ff1a1a; opacity:0; pointer-events:none; z-index:40;
+      }
+      #flash.on{ animation:flashanim .5s ease-out; }
+      @keyframes flashanim{ 0%{opacity:.55;} 100%{opacity:0;} }
+    </style>
+  </head>
+  <body>
+    <div id="flash"></div>
+    <div id="app">
+      <!-- HUD -->
+      <div id="hud">
+        <div class="hudbox">Orbit <span class="num" id="hudOrbit">–/10</span></div>
+        <div class="hudbox">Sky <span class="num" id="hudSky">8/8</span></div>
+        <div class="hudbox" id="hudHull">Hull</div>
+        <div class="hudbox">Fuel <span class="num" id="hudFuel">0</span></div>
+        <button class="hudbox" id="sfxBtn" type="button">SFX: ON</button>
+      </div>
+
+      <!-- Escape bar -->
+      <div id="escapeWrap">
+        <div id="escapeHead"><span>Escape burn</span><span class="num" id="escapeNum">0 / 60</span></div>
+        <div id="escapeTrack">
+          <div id="escapeFill"></div>
+          <div class="goalmark">60 = FREE</div>
+        </div>
+      </div>
+
+      <div id="layout">
+        <section>
+          <div id="wheelWrap"><canvas id="wheel" width="600" height="600"></canvas></div>
+          <div id="banner">The helm-wheel waits.</div>
+          <div id="controls">
+            <button class="cbtn" id="spinBtn" type="button">⟳ Spin <span class="keyhint">[SPACE]</span></button>
+            <button class="cbtn" id="burnBtn" type="button">Burn <span class="keyhint">[B]</span></button>
+            <button class="cbtn smallbtn" id="undoBtn" type="button">↩ Undo <span class="keyhint">[U]</span></button>
+            <button class="cbtn smallbtn" id="clearBtn" type="button">✕ Clear <span class="keyhint">[C]</span></button>
+            <button class="cbtn" id="rideBtn" type="button">Ride the Tide ▸</button>
+            <div id="chargeMeter">Charges
+              <span class="pip" data-pip="0"></span><span class="pip" data-pip="1"></span><span class="pip" data-pip="2"></span><span class="pip" data-pip="3"></span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div id="horizon">
+            <div class="h-title">☠ Horizon Eyes — next to die</div>
+            <div class="h-name" id="horizonName">—</div>
+            <div class="h-sub">It is swallowed when you ride the tide after this orbit.</div>
+          </div>
+          <div id="chips"></div>
+          <div id="tally">
+            <span id="tallyW">Escapes: 0</span>
+            <span id="tallyL">Lost to Vexhale: 0</span>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Intro / end overlay -->
+    <div id="overlay"><div class="ocard" id="ocard"></div></div>
+
+    <script>
+    "use strict";
+    /* ================================================================
+       EVENT TIDE — a single state object drives everything.
+       ================================================================ */
+    var SECTORS = [
+      { name:"GULLET ENGINE", base:19, side:"dark",   color:"#ff4d6d", icon:"engine"  },
+      { name:"DIRGE ANTENNA", base:16, side:"dark",   color:"#9775fa", icon:"antenna" },
+      { name:"TOMB FUEL POD", base:13, side:"dark",   color:"#ff922b", icon:"pod"     },
+      { name:"WAIL BUOY",     base:12, side:"dark",   color:"#f06595", icon:"buoy"    },
+      { name:"PALE HARPOON",  base:11, side:"bright", color:"#3bc9db", icon:"harpoon" },
+      { name:"ASH BEACON",    base:10, side:"bright", color:"#ffd43b", icon:"beacon"  },
+      { name:"RUST GYRO",     base:10, side:"bright", color:"#38d9a9", icon:"gyro"    },
+      { name:"HUSK CRATE",    base:9,  side:"bright", color:"#74c0fc", icon:"crate"   }
+    ];
+    var SWALLOW_ORDER = [0,1,2,3,4,5,6,7]; /* dark-side-first, richest first */
+    var MAX_CHARGES = 4, PAY_PER_CHARGE = 6, BASELINE = 5;
+    var ESCAPE_GOAL = 60, OVERBURN_MIN = 15, OVERBURN_BONUS = 3, MAX_ORBITS = 10;
+
+    /* Distinct hand-drawn vector icons (100x100 space), shared by SVG chips + canvas wheel. */
+    var ICONS = {
+      engine:  { fill:"M41 6h18v16H41z M33 22h34l7 27 11 35H15L26 49z M40 57a10 10 0 1 0 20 0a10 10 0 1 0-20 0",
+                 stroke:"M29 66h42" },
+      antenna: { fill:"M8 14Q50 84 92 14Q50 42 8 14Z M48 50h5l13 36H55l-5-21-5 21H34z M68 22a6 6 0 1 0 12 0a6 6 0 1 0-12 0",
+                 stroke:"M50 44L71 25 M84 8a17 17 0 0 1 3 15" },
+      pod:     { fill:"M35 86V27a13 13 0 0 1 13-13h4a13 13 0 0 1 13 13v59a7 7 0 0 1-7 7H42a7 7 0 0 1-7-7z",
+                 stroke:"M43 14V5h14v9 M50 33v27 M37 46h26 M35 70h30" },
+      buoy:    { fill:"M45 13h10v19H45z M43 7a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M26 57a24 24 0 1 0 48 0a24 24 0 1 0-48 0 M30 83h40l8 12H22z",
+                 stroke:"M28 51h44 M30 65h40" },
+      harpoon: { fill:"M15 83L63 35l8 8L23 91z M57 7l35 5-7 33L71 38 61 21z M71 38l17 4-11 15-4-13z",
+                 stroke:"M14 78a8 8 0 1 0 8 8" },
+      beacon:  { fill:"M36 27L50 10l14 17z M39 27h22v14H39z M43 41h14l5 43H38z M30 84h40v9H30z M17 55a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M76 62a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M20 76a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0",
+                 stroke:"M31 34H13 M69 34h18" },
+      gyro:    { fill:"M12 50a38 38 0 1 0 76 0a38 38 0 1 0-76 0 M23 50a27 27 0 1 0 54 0a27 27 0 1 0-54 0 M41 50a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
+                 stroke:"M6 50a44 15 0 1 0 88 0a44 15 0 1 0-88 0" },
+      crate:   { fill:"M16 24h68v58H16z",
+                 stroke:"M24 32h52v42H24z M16 24L84 82 M84 24L16 82" }
+    };
+    var iconPathCache = {};
+    function iconPaths(key){
+      if(!iconPathCache[key]){
+        var d = ICONS[key];
+        iconPathCache[key] = { fill:new Path2D(d.fill), stroke:new Path2D(d.stroke) };
+      }
+      return iconPathCache[key];
+    }
+    function iconSVG(key){
+      var d = ICONS[key];
+      return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+        '<path d="'+d.fill+'" fill="#171208" fill-rule="evenodd"/>' +
+        '<path d="'+d.stroke+'" fill="none" stroke="#171208" stroke-width="6" stroke-linecap="square"/></svg>';
+    }
+
+    /* ---------------- THE state object ---------------- */
+    var S = {
+      phase:"intro",            /* intro | place | spin | result | swallow | over */
+      introStep:0,
+      orbit:0, fuel:0, hull:3, escape:0,
+      dead:[false,false,false,false,false,false,false,false],
+      swallowed:0,
+      charges:{},               /* sectorIdx -> count */
+      placedOrder:[],           /* stack for undo */
+      result:null,              /* last spin outcome */
+      winnerEntry:null,         /* layout entry the ball took */
+      dyingIdx:-1,
+      over:null                 /* {win, title, text} */
+    };
+
+    /* view-only state (never gates game logic) */
+    var view = {
+      rot:0, anim:null, particles:[], floaters:[],
+      jiggle:{}, lastTickKey:"", dyingUntil:0, raf:0
+    };
+
+    /* ---------------- tally (localStorage, best-effort) ---------------- */
+    var tally = { w:0, l:0 };
+    try{
+      var raw = window.localStorage.getItem("eventTideTally");
+      if(raw){ var p = JSON.parse(raw); if(p){ tally.w = p.w|0; tally.l = p.l|0; } }
+    }catch(e){}
+    function saveTally(){
+      try{ window.localStorage.setItem("eventTideTally", JSON.stringify(tally)); }catch(e){}
+    }
+
+    /* ---------------- audio (all wrapped) ---------------- */
+    var AC = null, sfxOn = true;
+    function ac(){
+      try{
+        if(!AC){ var Ctor = window.AudioContext || window.webkitAudioContext; if(!Ctor) return null; AC = new Ctor(); }
+        if(AC.state === "suspended"){ AC.resume(); }
+        return AC;
+      }catch(e){ return null; }
+    }
+    function tone(freq, dur, type, vol, delay, slideTo){
+      if(!sfxOn) return;
+      try{
+        var ctx = ac(); if(!ctx) return;
+        var t0 = ctx.currentTime + (delay||0);
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type||"square"; o.frequency.setValueAtTime(freq, t0);
+        if(slideTo){ o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t0+dur); }
+        g.gain.setValueAtTime(vol||0.07, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0); o.stop(t0+dur+0.02);
+      }catch(e){}
+    }
+    function sndTick(){ tone(1700+Math.random()*300, 0.025, "square", 0.028); }
+    function sndPlace(){ tone(520,0.06,"square",0.09); tone(780,0.05,"square",0.06,0.03); }
+    function sndUndo(){ tone(340,0.06,"square",0.07); }
+    function sndPayout(n){ for(var i=0;i<Math.min(2+n,6);i++){ tone(620+i*140,0.1,"square",0.08,i*0.07); } }
+    function sndMiss(){ tone(300,0.16,"triangle",0.09,0,170); }
+    function sndVoid(){ tone(150,0.55,"sawtooth",0.16,0,38); tone(70,0.6,"square",0.12,0.05,30); }
+    function sndBurn(big){ tone(180,0.4,"sawtooth",0.07,0,big?980:620); tone(90,0.35,"square",0.05,0,300); }
+    function sndSwallow(){ tone(64,0.7,"sawtooth",0.17,0,26); tone(120,0.4,"square",0.08,0.05,40); }
+    function sndWin(){ [523,659,784,1046,1318].forEach(function(f,i){ tone(f,0.16,"square",0.09,i*0.1); }); }
+    function sndLose(){ [392,330,262,196,131].forEach(function(f,i){ tone(f,0.2,"sawtooth",0.09,i*0.13); }); }
+
+    /* ---------------- odds ---------------- */
+    function voidPct(){ return 4 * S.swallowed; }
+    function liveIdxs(){ var a=[]; for(var i=0;i<8;i++){ if(!S.dead[i]) a.push(i); } return a; }
+    function weights(){
+      /* returns {sectors: Map idx->renormalized %, void: %} ; live + void == 100 */
+      var live = liveIdxs(), baseSum = 0, i;
+      for(i=0;i<live.length;i++) baseSum += SECTORS[live[i]].base;
+      var v = voidPct(), map = {};
+      for(i=0;i<live.length;i++){ map[live[i]] = SECTORS[live[i]].base * (100 - v) / baseSum; }
+      return { map:map, void:v };
+    }
+    function telegraphIdx(){
+      if(S.swallowed >= SWALLOW_ORDER.length) return -1;
+      var idx = SWALLOW_ORDER[S.swallowed];
+      return S.dead[idx] ? -1 : idx;
+    }
+    /* layout entries in wheel order: live sectors in index order, then VOID */
+    function layoutEntries(){
+      var w = weights(), entries = [], acc = 0, live = liveIdxs(), i;
+      for(i=0;i<live.length;i++){
+        entries.push({ type:"sector", idx:live[i], w:w.map[live[i]], start:acc, sweep:w.map[live[i]]/100*Math.PI*2 });
+        acc += w.map[live[i]]/100*Math.PI*2;
+      }
+      if(w.void > 0){
+        entries.push({ type:"void", idx:-1, w:w.void, start:acc, sweep:w.void/100*Math.PI*2 });
+      }
+      return entries;
+    }
+    function totalCharges(){ return S.placedOrder.length; }
+    function chargesOn(idx){ return S.charges[idx] || 0; }
+
+    /* ---------------- DOM ---------------- */
+    var $ = function(id){ return document.getElementById(id); };
+    var canvas = $("wheel"), ctx = canvas.getContext("2d");
+    var chipEls = [];
+
+    function buildChips(){
+      var wrap = $("chips"); wrap.innerHTML = "";
+      SECTORS.forEach(function(sec, i){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "chip"; b.style.background = sec.color;
+        b.setAttribute("aria-label", "Place charge on " + sec.name);
+        b.innerHTML =
+          '<span class="ckey">'+(i+1)+'</span>' +
+          '<span class="cicon">'+iconSVG(sec.icon)+'</span>' +
+          '<span class="cname">'+sec.name+'</span>' +
+          '<span class="cpct">–</span>' +
+          '<span class="cpips"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></span>' +
+          '<span class="ctag">☠ DIES NEXT</span>';
+        b.addEventListener("pointerdown", function(ev){ ev.preventDefault(); placeCharge(i); });
+        wrap.appendChild(b);
+        chipEls.push(b);
+      });
+    }
+
+    function setBanner(text, cls){
+      var b = $("banner");
+      b.textContent = text;
+      b.className = cls || "";
+      b.id = "banner";
+    }
+
+    function render(){
+      var w = weights();
+      $("hudOrbit").textContent = (S.orbit>0 ? S.orbit : "–") + "/10";
+      $("hudSky").textContent = liveIdxs().length + "/8";
+      var hullHtml = "Hull ";
+      for(var h=0; h<3; h++){ hullHtml += '<span class="heart'+(h<S.hull?"":" off")+'">♥</span>'; }
+      $("hudHull").innerHTML = hullHtml;
+      $("hudFuel").textContent = S.fuel;
+      $("escapeNum").textContent = S.escape + " / 60";
+      $("escapeFill").style.width = Math.min(100, S.escape/ESCAPE_GOAL*100) + "%";
+
+      var burnBtn = $("burnBtn");
+      if(S.fuel > 0){
+        var bonus = S.fuel >= OVERBURN_MIN ? OVERBURN_BONUS : 0;
+        burnBtn.innerHTML = "🔥 Burn " + S.fuel + " → +" + (S.fuel+bonus) + (bonus ? " (OVERBURN +3)" : "") + ' <span class="keyhint">[B]</span>';
+      } else {
+        burnBtn.innerHTML = '🔥 Burn <span class="keyhint">[B]</span>';
+      }
+      var canAct = (S.phase==="place" || S.phase==="result") && !view.anim;
+      burnBtn.disabled = !(canAct && S.fuel>0);
+      $("spinBtn").disabled = !(S.phase==="place" && !view.anim);
+      $("spinBtn").style.display = (S.phase==="result" || S.phase==="swallow") ? "none" : "";
+      $("undoBtn").disabled = !(S.phase==="place" && totalCharges()>0);
+      $("clearBtn").disabled = !(S.phase==="place" && totalCharges()>0);
+      $("undoBtn").style.display = S.phase==="place" ? "" : "none";
+      $("clearBtn").style.display = S.phase==="place" ? "" : "none";
+      var ride = $("rideBtn");
+      ride.style.display = S.phase==="result" ? "block" : "none";
+      ride.disabled = !!view.anim;
+
+      var pips = document.querySelectorAll("#chargeMeter .pip");
+      pips.forEach(function(p, i){ p.classList.toggle("on", i < totalCharges()); });
+
+      var tele = telegraphIdx();
+      $("horizonName").textContent = tele >= 0 ? SECTORS[tele].name + " — " + w.map[tele].toFixed(1) + "%" : "NOTHING LEFT TO EAT";
+
+      chipEls.forEach(function(chip, i){
+        var pct = chip.querySelector(".cpct");
+        var cp = chip.querySelectorAll(".cpips .pip");
+        if(S.dead[i]){
+          chip.classList.add("dead"); chip.classList.remove("next");
+          pct.textContent = "DEAD";
+          chip.disabled = true;
+        } else {
+          chip.classList.remove("dead");
+          pct.textContent = w.map[i].toFixed(1) + "%";
+          chip.classList.toggle("next", i === tele && S.phase !== "over");
+          chip.disabled = !(S.phase==="place" && totalCharges() < MAX_CHARGES);
+        }
+        cp.forEach(function(p, j){ p.classList.toggle("on", j < chargesOn(i)); });
+      });
+
+      $("tallyW").textContent = "Escapes: " + tally.w;
+      $("tallyL").textContent = "Lost to Vexhale: " + tally.l;
+    }
+
+    /* ---------------- juice helpers ---------------- */
+    function shake(){
+      var app = $("app");
+      app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+    }
+    function flashRed(){
+      var f = $("flash");
+      f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
+    }
+    function burst(x, y, color, n, power){
+      for(var i=0;i<n;i++){
+        var a = Math.random()*Math.PI*2, sp = (0.4+Math.random()*0.6)*(power||3);
+        view.particles.push({ x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-1,
+          life:1, decay:0.014+Math.random()*0.02, size:2+Math.random()*4, color:color });
+      }
+    }
+    function floater(x, y, text, color){
+      view.floaters.push({ x:x, y:y, text:text, color:color, t:0 });
+    }
+
+    /* ---------------- game flow ---------------- */
+    function newRun(){
+      S.orbit = 0; S.fuel = 0; S.hull = 3; S.escape = 0;
+      S.dead = [false,false,false,false,false,false,false,false];
+      S.swallowed = 0; S.charges = {}; S.placedOrder = [];
+      S.result = null; S.winnerEntry = null; S.dyingIdx = -1; S.over = null;
+      view.anim = null; view.particles = []; view.floaters = [];
+      startOrbit();
+    }
+    function startOrbit(){
+      S.orbit++;
+      if(S.orbit > MAX_ORBITS){ gameOver(false, "NO SKY LEFT", "Ten orbits gone. The tide took its time — and then it took everything."); return; }
+      S.fuel += BASELINE;
+      S.charges = {}; S.placedOrder = []; S.result = null; S.winnerEntry = null;
+      S.phase = "place";
+      var tele = telegraphIdx();
+      setBanner("ORBIT " + S.orbit + " — +5 salvage fuel. Place up to 4 charges, then SPIN. " +
+        (tele>=0 ? SECTORS[tele].name + " dies after this orbit." : ""), "");
+      render();
+    }
+    function placeCharge(idx){
+      if(S.phase !== "place" || view.anim) return;
+      if(S.dead[idx]) return;
+      if(totalCharges() >= MAX_CHARGES){ tone(140,0.08,"square",0.08); return; }
+      S.charges[idx] = chargesOn(idx) + 1;
+      S.placedOrder.push(idx);
+      view.jiggle[idx] = performance.now();
+      var chip = chipEls[idx];
+      if(chip){ chip.classList.remove("pop"); void chip.offsetWidth; chip.classList.add("pop"); }
+      sndPlace();
+      render();
+    }
+    function undoCharge(){
+      if(S.phase !== "place" || !S.placedOrder.length) return;
+      var idx = S.placedOrder.pop();
+      S.charges[idx] = chargesOn(idx) - 1;
+      if(S.charges[idx] <= 0) delete S.charges[idx];
+      sndUndo(); render();
+    }
+    function clearCharges(){
+      if(S.phase !== "place" || !S.placedOrder.length) return;
+      S.charges = {}; S.placedOrder = [];
+      sndUndo(); render();
+    }
+
+    /* SPIN — outcome resolved SYNCHRONOUSLY here; the wheel animation is cosmetic only. */
+    function doSpin(){
+      if(S.phase !== "place" || view.anim) return;
+      ac();
+      var entries = layoutEntries();
+      var roll = Math.random()*100, acc = 0, winner = entries[entries.length-1];
+      for(var i=0;i<entries.length;i++){ acc += entries[i].w; if(roll < acc){ winner = entries[i]; break; } }
+
+      /* ---- apply ALL state changes immediately ---- */
+      var placedSnapshot = {};
+      for(var k in S.charges) placedSnapshot[k] = S.charges[k];
+      S.charges = {}; S.placedOrder = [];
+      S.winnerEntry = winner;
+
+      if(winner.type === "void"){
+        var vented = Math.floor(S.fuel/2);
+        S.fuel -= vented;
+        S.hull -= 1;
+        S.result = { type:"void", vented:vented };
+        setBanner("VOID BITE — the ball fell out of the sky. −1 HULL, vented " + vented + " loose fuel.", "void");
+        sndVoid(); flashRed(); shake();
+      } else {
+        var n = placedSnapshot[winner.idx] || 0;
+        var gain = n * PAY_PER_CHARGE;
+        S.fuel += gain;
+        S.result = { type: n>0 ? "hit" : "miss", idx:winner.idx, n:n, gain:gain };
+        if(n > 0){
+          setBanner("HIT — " + SECTORS[winner.idx].name + "! " + n + " charge" + (n>1?"s":"") + " × 6 = +" + gain + " FUEL.", "good");
+          sndPayout(n);
+        } else {
+          setBanner("DRIFT — ball took " + SECTORS[winner.idx].name + ". Your charges burn away to nothing.", "bad");
+          sndMiss();
+        }
+      }
+
+      if(S.hull <= 0){
+        S.phase = "over";
+        gameOver(false, "HULL BREACHED", "The void took the last plate of your hull. VEXHALE keeps the skiff, the wheel, and everything still screaming inside it.");
+      } else {
+        S.phase = "result";
+      }
+      render();
+
+      /* ---- cosmetic animation to the precomputed result ---- */
+      startSpinAnimation(winner);
+    }
+
+    function startSpinAnimation(winner){
+      var entries = layoutEntries();
+      var target = null;
+      for(var i=0;i<entries.length;i++){
+        if(entries[i].type === winner.type && entries[i].idx === winner.idx){ target = entries[i]; break; }
+      }
+      if(!target) return;
+      var margin = target.sweep * 0.22;
+      var t = target.start + margin + Math.random() * Math.max(0.001, target.sweep - margin*2);
+      var from = view.rot;
+      var base = -t;
+      var minTurns = Math.PI*2 * (3.6 + Math.random()*0.9);
+      var to = base;
+      while(to <= from + minTurns){ to += Math.PI*2; }
+      view.anim = { from:from, to:to, start:performance.now(), dur:1500, winner:winner };
+      view.lastTickKey = "";
+    }
+
+    function doBurn(){
+      if((S.phase !== "place" && S.phase !== "result") || view.anim) return;
+      if(S.fuel <= 0) return;
+      var amt = S.fuel;
+      var bonus = amt >= OVERBURN_MIN ? OVERBURN_BONUS : 0;
+      S.fuel = 0;
+      S.escape += amt + bonus;
+      var fill = $("escapeFill");
+      fill.classList.remove("flare"); void fill.offsetWidth; fill.classList.add("flare");
+      sndBurn(bonus>0);
+      if(S.escape >= ESCAPE_GOAL){
+        setBanner("ESCAPE BURN FULL — SLINGSHOT!", "good");
+        render();
+        gameOver(true, "SLINGSHOT FREE", "The burn catches. The wheel, the buoy-bells, the eaten sky — all of it shrinks into a red dot astern. You are out of VEXHALE's mouth.");
+        return;
+      }
+      setBanner("BURNED " + amt + " fuel → +" + (amt+bonus) + " escape." + (bonus ? " OVERBURN bonus +3!" : " Banked safe — the void can't vent what's burned."), "good");
+      render();
+    }
+
+    function rideTide(){
+      if(S.phase !== "result" || view.anim) return;
+      var idx = telegraphIdx();
+      if(idx < 0){ startOrbit(); return; }
+      S.phase = "swallow";
+      S.dyingIdx = idx;
+      view.dyingUntil = performance.now() + 550;
+      sndSwallow(); shake();
+      render();
+      window.setTimeout(function(){
+        S.dead[idx] = true;
+        S.swallowed++;
+        S.dyingIdx = -1;
+        if(liveIdxs().length === 0){
+          if(S.escape < ESCAPE_GOAL){
+            gameOver(false, "NO SKY LEFT", "The horizon ate the last sector of sky. There is nowhere left to point the bow. VEXHALE finishes its meal in the dark.");
+            return;
+          }
+        }
+        startOrbit();
+      }, 560);
+    }
+
+    function gameOver(win, title, text){
+      S.phase = "over";
+      S.over = { win:win, title:title, text:text };
+      if(win){ tally.w++; sndWin(); } else { tally.l++; sndLose(); }
+      saveTally();
+      render();
+      showEnd();
+    }
+
+    /* ---------------- overlays ---------------- */
+    var overlay = $("overlay"), ocard = $("ocard");
+    function showIntro(){
+      S.phase = "intro"; S.introStep = 0;
+      ocard.innerHTML =
+        "<h1>Event Tide</h1>" +
+        "<p>Corpse-star <b>VEXHALE</b> has your salvage skiff by the keel. You drifted too close hunting dead ships, and now the dead star is pulling you in, orbit by orbit.</p>" +
+        "<p>It does not hurry. It has eaten fleets.</p>" +
+        '<button class="obtn" id="introNext" type="button">Tap ▸</button>';
+      overlay.classList.add("show");
+      $("introNext").addEventListener("pointerdown", function(ev){ ev.preventDefault(); introStep2(); });
+    }
+    function introStep2(){
+      S.introStep = 1;
+      ocard.innerHTML =
+        "<h2>The helm-wheel still turns</h2>" +
+        "<p>The horizon is eating your orbit sector by sector — but the old helm-wheel still spins true.</p>" +
+        "<p>Bet your burn-charges on its glowing sectors, feed the escape burn, and slingshot free before there is no sky left.</p>" +
+        '<button class="obtn" id="introNext2" type="button">Tap ▸</button>';
+      $("introNext2").addEventListener("pointerdown", function(ev){ ev.preventDefault(); introStep3(); });
+    }
+    function introStep3(){
+      S.introStep = 2;
+      ocard.innerHTML =
+        "<h2>How to fly</h2>" +
+        '<ul class="rules">' +
+        "<li>Place up to <b>4 charges</b> per orbit — tap a sector chip or wheel wedge (keys 1–8, U undo, C clear).</li>" +
+        "<li><b>SPIN</b> [SPACE]. Charges on the landed sector pay <b>6 fuel</b> each. The rest are lost.</li>" +
+        "<li><b>BURN</b> [B] converts fuel to escape 1:1. Fill <b>60</b> to win. Burning <b>15+</b> at once OVERBURNS: +3 bonus.</li>" +
+        "<li>The red <b>VOID</b> wedge grows as sectors die. Void hit: <b>−1 hull</b> and half your loose fuel vents. Bank often.</li>" +
+        "<li>The sector named by <b>HORIZON EYES</b> dies after this orbit — dark, rich sectors go first. Use them before you lose them.</li>" +
+        "<li><b>3 hull.</b> At 0, the run ends. +5 salvage fuel arrives every orbit — not enough to win on alone.</li>" +
+        "</ul>" +
+        '<button class="obtn teal" id="beginBtn" type="button">Begin Orbit 1 ▸</button>';
+      $("beginBtn").addEventListener("pointerdown", function(ev){
+        ev.preventDefault();
+        overlay.classList.remove("show");
+        newRun();
+      });
+    }
+    function showEnd(){
+      var o = S.over; if(!o) return;
+      ocard.innerHTML =
+        "<h1>" + o.title + "</h1>" +
+        "<p>" + o.text + "</p>" +
+        '<div class="ostat">' +
+          "<span>Orbits: " + S.orbit + "</span>" +
+          "<span>Escape: " + S.escape + " / 60</span>" +
+          "<span>Hull: " + Math.max(0,S.hull) + " / 3</span>" +
+          "<span>Sky eaten: " + S.swallowed + " / 8</span>" +
+        "</div>" +
+        '<div class="otally">All-time — Escapes: ' + tally.w + " · Lost: " + tally.l + "</div>" +
+        '<button class="obtn ' + (o.win ? "teal" : "red") + '" id="retryBtn" type="button">↻ Retry — new run</button>';
+      overlay.classList.add("show");
+      $("retryBtn").addEventListener("pointerdown", function(ev){
+        ev.preventDefault();
+        overlay.classList.remove("show");
+        newRun();
+      });
+    }
+
+    /* ---------------- wheel rendering ---------------- */
+    function fitCanvas(){
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.clientWidth || 600;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(w * dpr);
+    }
+    function drawIconAt(key, x, y, size, color, alpha){
+      var p = iconPaths(key);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size/100, size/100);
+      ctx.translate(-50, -50);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fill(p.fill, "evenodd");
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6; ctx.lineCap = "square";
+      ctx.stroke(p.stroke);
+      ctx.restore();
+    }
+    function wedgePath(cx, cy, R, a0, a1){
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, a0, a1);
+      ctx.closePath();
+    }
+    function drawWheel(now){
+      var W = canvas.width, H = canvas.height;
+      if(!W) return;
+      var cx = W/2, cy = H/2, R = W*0.485;
+      ctx.clearRect(0, 0, W, H);
+
+      /* spin animation (cosmetic) */
+      if(view.anim){
+        var t = (now - view.anim.start) / view.anim.dur;
+        if(t >= 1){ view.rot = view.anim.to; view.anim = null; render(); settleFx(); }
+        else{
+          var e = 1 - Math.pow(1 - t, 3);
+          view.rot = view.anim.from + (view.anim.to - view.anim.from) * e;
+        }
+      }
+      var rot = view.rot;
+      var entries = layoutEntries();
+      var ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#171208";
+
+      /* outer rim */
+      ctx.beginPath(); ctx.arc(cx, cy, R + W*0.012, 0, Math.PI*2);
+      ctx.fillStyle = ink; ctx.fill();
+
+      var tele = telegraphIdx();
+      var i, en, a0, a1, mid;
+      for(i=0;i<entries.length;i++){
+        en = entries[i];
+        a0 = en.start + rot - Math.PI/2;
+        a1 = a0 + en.sweep;
+        mid = (a0 + a1)/2;
+        var isDying = (S.phase === "swallow" && en.type === "sector" && en.idx === S.dyingIdx);
+        var isWinner = S.winnerEntry && en.type === S.winnerEntry.type && en.idx === S.winnerEntry.idx && (S.phase === "result" || S.phase === "over");
+
+        wedgePath(cx, cy, R, a0, a1);
+        if(en.type === "void"){
+          ctx.fillStyle = "#12040a"; ctx.fill();
+          /* crackling red fissures, redrawn per frame */
+          ctx.save(); ctx.clip();
+          ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = Math.max(1.5, W*0.004);
+          for(var c=0;c<4;c++){
+            var ca = a0 + Math.random()*en.sweep;
+            ctx.beginPath();
+            var rr = R*0.25;
+            ctx.moveTo(cx + Math.cos(ca)*rr, cy + Math.sin(ca)*rr);
+            while(rr < R*0.98){
+              rr += R*0.14;
+              ca += (Math.random()-0.5)*0.16;
+              ctx.lineTo(cx + Math.cos(ca)*rr, cy + Math.sin(ca)*rr);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if(isDying){
+          ctx.fillStyle = "#3d0a12"; ctx.fill();
+          ctx.save(); ctx.clip();
+          ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = Math.max(1.5, W*0.005);
+          for(var d=0;d<5;d++){
+            var da = a0 + Math.random()*en.sweep;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(da)*R*0.2, cy + Math.sin(da)*R*0.2);
+            ctx.lineTo(cx + Math.cos(da+(Math.random()-0.5)*0.3)*R, cy + Math.sin(da+(Math.random()-0.5)*0.3)*R);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          ctx.fillStyle = SECTORS[en.idx].color; ctx.fill();
+        }
+        ctx.lineWidth = Math.max(2, W*0.006); ctx.strokeStyle = ink; ctx.stroke();
+
+        /* telegraph: the horizon has its eye on this one */
+        if(en.type === "sector" && en.idx === tele && !S.dead[en.idx] && S.phase !== "over"){
+          wedgePath(cx, cy, R, a0, a1);
+          ctx.fillStyle = "rgba(10,0,0," + (0.18 + 0.13*Math.sin(now/130)) + ")";
+          ctx.fill();
+          ctx.save(); ctx.clip();
+          ctx.strokeStyle = "rgba(255,30,30,.85)"; ctx.lineWidth = Math.max(1.2, W*0.0035);
+          for(var j=0;j<2;j++){
+            var ja = a0 + Math.random()*en.sweep;
+            ctx.beginPath();
+            var jr = R*0.3;
+            ctx.moveTo(cx + Math.cos(ja)*jr, cy + Math.sin(ja)*jr);
+            while(jr < R*0.95){ jr += R*0.16; ja += (Math.random()-0.5)*0.2; ctx.lineTo(cx + Math.cos(ja)*jr, cy + Math.sin(ja)*jr); }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        if(isWinner){
+          wedgePath(cx, cy, R, a0, a1);
+          ctx.lineWidth = Math.max(3, W*0.012);
+          ctx.strokeStyle = (en.type === "void") ? "#ff2b2b" : "#ffffff";
+          ctx.stroke();
+        }
+
+        /* icon + % + charge pips */
+        var jig = 0;
+        if(en.type === "sector" && view.jiggle[en.idx]){
+          var jt = (now - view.jiggle[en.idx]) / 260;
+          if(jt < 1) jig = Math.sin(jt*Math.PI) * W*0.012; else delete view.jiggle[en.idx];
+        }
+        var ir = R*0.60 + jig;
+        var ix = cx + Math.cos(mid)*ir, iy = cy + Math.sin(mid)*ir;
+        ctx.save();
+        ctx.translate(ix, iy); ctx.rotate(mid + Math.PI/2);
+        ctx.translate(-ix, -iy);
+        if(en.type === "void"){
+          ctx.fillStyle = "#ff2b2b";
+          ctx.font = "900 " + Math.round(W*0.052) + "px 'Trebuchet MS', sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("VOID", ix, iy - W*0.028);
+          ctx.font = "900 " + Math.round(W*0.045) + "px ui-monospace, monospace";
+          ctx.fillText(en.w.toFixed(0) + "%", ix, iy + W*0.032);
+        } else {
+          var dead = isDying;
+          drawIconAt(SECTORS[en.idx].icon, ix, iy, W*0.155, dead ? "#ff5b5b" : "#171208", dead ? 0.75 : 0.92);
+          ctx.fillStyle = dead ? "#ff5b5b" : "#171208";
+          ctx.font = "900 " + Math.round(W*0.042) + "px ui-monospace, monospace";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(en.w.toFixed(1) + "%", ix, iy + W*0.105);
+          var n = chargesOn(en.idx);
+          if(n > 0){
+            for(var p=0;p<n;p++){
+              var px = ix + (p - (n-1)/2) * W*0.045;
+              var py = iy - W*0.105;
+              ctx.beginPath(); ctx.arc(px, py, W*0.016, 0, Math.PI*2);
+              ctx.fillStyle = "#171208"; ctx.fill();
+              ctx.lineWidth = Math.max(1.5, W*0.004); ctx.strokeStyle = "#fff"; ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      /* tick sound as wedges pass the pointer */
+      if(view.anim){
+        var local = ((-view.rot) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+        var key = "";
+        for(i=0;i<entries.length;i++){
+          if(local >= entries[i].start && local < entries[i].start + entries[i].sweep){ key = entries[i].type + ":" + entries[i].idx; break; }
+        }
+        if(key && key !== view.lastTickKey){ view.lastTickKey = key; sndTick(); }
+      }
+
+      /* hub — the corpse-star's eye */
+      ctx.beginPath(); ctx.arc(cx, cy, R*0.235, 0, Math.PI*2);
+      ctx.fillStyle = "#12040a"; ctx.fill();
+      ctx.lineWidth = Math.max(2, W*0.007); ctx.strokeStyle = ink; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R*0.115 + Math.sin(now/300)*W*0.004, 0, Math.PI*2);
+      ctx.fillStyle = "#ff2b2b"; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, R*0.045, 0, Math.PI*2);
+      ctx.fillStyle = "#0a0208"; ctx.fill();
+
+      /* pointer at top */
+      ctx.beginPath();
+      ctx.moveTo(cx - W*0.035, W*0.004);
+      ctx.lineTo(cx + W*0.035, W*0.004);
+      ctx.lineTo(cx, W*0.075);
+      ctx.closePath();
+      ctx.fillStyle = "#e03131"; ctx.fill();
+      ctx.lineWidth = Math.max(2, W*0.005); ctx.strokeStyle = ink; ctx.stroke();
+
+      /* particles */
+      view.particles = view.particles.filter(function(p){ return p.life > 0; });
+      view.particles.forEach(function(p){
+        p.x += p.vx * (W/600); p.y += p.vy * (W/600); p.vy += 0.05; p.life -= p.decay;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+
+      /* floaters */
+      view.floaters = view.floaters.filter(function(f){ return f.t < 55; });
+      view.floaters.forEach(function(f){
+        f.t++;
+        ctx.globalAlpha = Math.max(0, 1 - f.t/55);
+        ctx.fillStyle = f.color;
+        ctx.font = "900 " + Math.round(W*0.055) + "px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(f.text, f.x, f.y - f.t * W*0.0016);
+      });
+      ctx.globalAlpha = 1;
+    }
+    function settleFx(){
+      /* purely cosmetic celebration on the precomputed winner */
+      if(!S.result) return;
+      var W = canvas.width, cx = W/2, cy = W/2;
+      var entries = layoutEntries(), en = null;
+      for(var i=0;i<entries.length;i++){
+        if(S.winnerEntry && entries[i].type === S.winnerEntry.type && entries[i].idx === S.winnerEntry.idx) en = entries[i];
+      }
+      if(!en) return;
+      var mid = en.start + en.sweep/2 + view.rot - Math.PI/2;
+      var x = cx + Math.cos(mid)*W*0.30, y = cy + Math.sin(mid)*W*0.30;
+      if(S.result.type === "hit"){
+        burst(x, y, "#ffd43b", 26, 4); burst(x, y, "#0ca678", 16, 3);
+        floater(x, y - 10, "+" + S.result.gain + " FUEL", "#0ca678");
+      } else if(S.result.type === "void"){
+        burst(x, y, "#ff2b2b", 22, 3.4);
+        floater(x, y - 10, "−1 HULL", "#ff2b2b");
+      }
+    }
+    function loop(now){
+      drawWheel(now || 0);
+      view.raf = requestAnimationFrame(loop);
+    }
+
+    /* ---------------- input ---------------- */
+    $("spinBtn").addEventListener("pointerdown", function(ev){ ev.preventDefault(); doSpin(); });
+    $("burnBtn").addEventListener("pointerdown", function(ev){ ev.preventDefault(); doBurn(); });
+    $("undoBtn").addEventListener("click", function(){ undoCharge(); });
+    $("clearBtn").addEventListener("click", function(){ clearCharges(); });
+    $("rideBtn").addEventListener("pointerdown", function(ev){ ev.preventDefault(); rideTide(); });
+    $("sfxBtn").addEventListener("click", function(){
+      sfxOn = !sfxOn;
+      $("sfxBtn").textContent = sfxOn ? "SFX: ON" : "SFX: OFF";
+      if(sfxOn) sndPlace();
+    });
+    canvas.addEventListener("pointerdown", function(ev){
+      if(S.phase !== "place" || view.anim) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = (ev.clientX - rect.left) / rect.width * canvas.width;
+      var y = (ev.clientY - rect.top) / rect.height * canvas.height;
+      var cx = canvas.width/2, cy = canvas.height/2;
+      var dx = x - cx, dy = y - cy, dist = Math.sqrt(dx*dx + dy*dy);
+      if(dist > canvas.width*0.5 || dist < canvas.width*0.11) return;
+      var phi = Math.atan2(dy, dx);
+      var local = ((phi + Math.PI/2 - view.rot) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+      var entries = layoutEntries();
+      for(var i=0;i<entries.length;i++){
+        var en = entries[i];
+        if(local >= en.start && local < en.start + en.sweep){
+          if(en.type === "sector") placeCharge(en.idx);
+          else tone(120, 0.09, "sawtooth", 0.08);
+          break;
+        }
+      }
+    });
+    document.addEventListener("keydown", function(ev){
+      if(overlay.classList.contains("show")){
+        if(ev.code === "Enter" || ev.code === "Space"){
+          var b = ocard.querySelector("button");
+          if(b){ ev.preventDefault(); b.dispatchEvent(new PointerEvent("pointerdown")); }
+        }
+        return;
+      }
+      if(ev.repeat) return;
+      var k = ev.key.toLowerCase();
+      if(ev.code === "Space"){ ev.preventDefault(); if(S.phase === "place") doSpin(); else if(S.phase === "result") rideTide(); }
+      else if(k === "b"){ doBurn(); }
+      else if(k === "u"){ undoCharge(); }
+      else if(k === "c"){ clearCharges(); }
+      else if(k >= "1" && k <= "8"){ placeCharge(parseInt(k, 10) - 1); }
+      else if(k === "r" && S.phase === "over"){ newRun(); }
+    });
+    window.addEventListener("resize", fitCanvas);
+
+    /* ---------------- boot ---------------- */
+    buildChips();
+    fitCanvas();
+    render();
+    showIntro();
+    requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

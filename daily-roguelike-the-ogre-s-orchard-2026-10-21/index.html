@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>The Ogre's Orchard — Daily Roguelike 2026-10-21</title>
+<style>
+:root{
+  --ink:#0E0B26; --sky:#141031; --cream:#FFF6DC; --panel:#FFF3D6; --panelink:#241A3F;
+  --gold:#FFC93C; --btnink:#1A1033; --tileback:#3A2E6E;
+  --snbg:#FFB020; --snmid:#FF7A1A; --snfg:#E23B3B;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--sky); color:var(--cream);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100vh; overflow-x:hidden;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(255,201,60,.10), transparent 34%),
+    radial-gradient(circle at 88% 16%, rgba(123,92,240,.14), transparent 30%);
+}
+#app{max-width:640px;margin:0 auto;padding:10px 12px 0;position:relative;min-height:100vh;}
+#app.shake{animation:shk .38s linear;}
+@keyframes shk{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,-4px)}80%{transform:translate(5px,3px)}}
+.hidden{display:none !important;}
+/* ---------- HUD ---------- */
+#hud{display:flex;gap:8px;align-items:stretch;margin-bottom:8px;flex-wrap:wrap;}
+.hudcard{
+  background:var(--panel); color:var(--panelink);
+  border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+  padding:6px 10px; display:flex; align-items:center; gap:8px;
+  font-weight:800; font-size:15px; line-height:1.1;
+}
+.hudcard svg{width:26px;height:26px;flex:none;}
+.hudcard small{display:block;font-weight:700;font-size:10px;letter-spacing:.08em;opacity:.75;}
+.iconbtn{
+  background:var(--gold); color:var(--btnink); border:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--ink); font-weight:800; font-size:14px;
+  padding:6px 10px; cursor:pointer;
+}
+.iconbtn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink);}
+.iconbtn:disabled{opacity:.45;cursor:default;transform:none;}
+#mutebtn{margin-left:auto;}
+/* ---------- snore meter : layered fill ---------- */
+#snorewrap{
+  background:var(--panel); color:var(--panelink);
+  border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+  padding:8px 10px; margin-bottom:10px; display:flex; align-items:center; gap:10px;
+}
+#snorewrap svg{width:28px;height:28px;flex:none;}
+#snorewrap .lbl{font-weight:800;font-size:13px;letter-spacing:.06em;flex:none;}
+#snoretrack{
+  position:relative; flex:1; height:26px; background:#241A3F;
+  border:3px solid var(--ink); overflow:hidden;
+}
+#snoretrack .layer{position:absolute;top:0;bottom:0;left:0;width:0%;}
+#slbg{background:var(--snbg);} #slmid{background:var(--snmid);} #slfg{background:var(--snfg);}
+#clock{font-weight:800;font-size:13px;flex:none;min-width:44px;text-align:right;}
+/* ---------- tile grid ---------- */
+#tilegrid{display:grid;gap:8px;margin-bottom:10px;}
+.tile{
+  background:var(--tileback); border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+  aspect-ratio:1; cursor:pointer; position:relative; padding:0; overflow:hidden;
+  transition:transform .08s;
+}
+.tile:active{transform:scale(.94);}
+.tile .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.tile .face svg{width:78%;height:78%;}
+.tile.faceup{background:var(--panel);}
+.tile .back{display:flex;} .tile.faceup .back{display:none;}
+.tile .front{display:none;} .tile.faceup .front{display:flex;}
+.tile.locked{cursor:default;}
+.tile.cursor{outline:4px solid var(--gold);outline-offset:2px;}
+.tile.pop{animation:pop .32s ease-out;}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.18) rotate(4deg)}100%{transform:scale(1)}}
+.tile .moth{position:absolute;inset:0;background:rgba(20,16,49,.88);display:flex;align-items:center;justify-content:center;animation:flutter .3s infinite alternate;}
+.tile .moth svg{width:70%;height:70%;}
+@keyframes flutter{from{transform:rotate(-7deg) scale(1)}to{transform:rotate(7deg) scale(1.06)}}
+/* ---------- laws ---------- */
+#lawspanel{
+  background:#241A3F; color:var(--cream); border:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--ink); padding:8px 10px; margin-bottom:8px; font-size:13px;
+}
+#lawspanel b{letter-spacing:.08em;font-size:11px;color:var(--gold);}
+#lawspanel ul{margin:6px 0 0;padding:0;list-style:none;}
+#lawspanel li{margin:3px 0;font-weight:600;}
+#lawspanel li .tag{display:inline-block;background:var(--gold);color:var(--btnink);font-weight:800;font-size:10px;padding:1px 6px;margin-right:6px;border:2px solid var(--ink);}
+/* ---------- ogre ---------- */
+#ogrewrap{position:relative;height:120px;margin-top:2px;pointer-events:none;}
+#ogrewrap.shakeogre{animation:oshk .4s linear infinite;}
+@keyframes oshk{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-4px,2px) rotate(-1deg)}75%{transform:translate(4px,-2px) rotate(1deg)}}
+.zzz{
+  position:absolute;color:var(--gold);font-weight:900;font-size:22px;
+  animation:rise 3.2s linear forwards; text-shadow:2px 2px 0 var(--ink);
+}
+@keyframes rise{from{transform:translateY(0);opacity:0}15%{opacity:1}to{transform:translateY(-90px) translateX(24px);opacity:0}}
+/* ---------- overlay ---------- */
+#ov{position:fixed;inset:0;z-index:65;display:flex;align-items:center;justify-content:center;padding:16px;}
+#veil{position:absolute;inset:0;background:rgba(10,8,30,.62);}
+#ovpanel{
+  position:relative;z-index:70;background:var(--panel);color:var(--panelink);
+  border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);
+  max-width:520px;width:100%;padding:22px 20px;max-height:88vh;overflow-y:auto;
+}
+#ovpanel h1{margin:0 0 6px;font-size:34px;letter-spacing:.02em;}
+#ovpanel h2{margin:0 0 8px;font-size:26px;}
+#ovpanel p{font-size:16px;line-height:1.45;margin:8px 0;}
+#ovpanel .sub{font-weight:700;color:#5A4A8A;}
+#ovbtnrow{display:flex;gap:10px;margin-top:14px;}
+.bigbtn{
+  background:var(--gold);color:var(--btnink);border:3px solid var(--ink);
+  box-shadow:5px 5px 0 var(--ink);font-weight:900;font-size:18px;
+  padding:12px 22px;cursor:pointer;letter-spacing:.04em;flex:1;
+}
+.bigbtn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink);}
+.spot{position:relative;z-index:60 !important;outline:5px solid var(--gold);box-shadow:0 0 26px var(--gold),4px 4px 0 var(--ink) !important;}
+#tourhint{font-size:13px;font-weight:700;color:#5A4A8A;margin-top:10px;}
+/* ---------- relic cards ---------- */
+.relics{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;}
+.relic{
+  flex:1;min-width:140px;background:#fff;color:var(--panelink);
+  border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);
+  padding:10px;cursor:pointer;text-align:left;font-family:inherit;
+}
+.relic:hover{background:#FFFBEF;}
+.relic:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink);}
+.relic b{font-size:15px;display:block;margin-bottom:4px;}
+.relic span{font-size:13px;line-height:1.35;display:block;}
+.relic .ric{font-size:30px;display:block;margin-bottom:4px;}
+/* ---------- stats ---------- */
+.stats{background:#241A3F;color:var(--cream);border:3px solid var(--ink);padding:10px 14px;margin:10px 0;font-size:15px;font-weight:600;}
+.stats b{color:var(--gold);}
+/* ---------- toast / flash / fx ---------- */
+#toast{
+  position:fixed;left:50%;top:38%;transform:translateX(-50%) translateY(20px);
+  background:var(--panel);color:var(--panelink);border:3px solid var(--ink);
+  box-shadow:4px 4px 0 var(--ink);padding:8px 16px;font-weight:800;font-size:14px;
+  opacity:0;transition:all .25s;z-index:90;pointer-events:none;white-space:nowrap;max-width:92vw;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#flash{position:fixed;inset:0;background:#E23B3B;opacity:0;pointer-events:none;z-index:70;transition:opacity .3s;}
+.burst{position:fixed;width:14px;height:14px;z-index:95;pointer-events:none;border:2px solid var(--ink);}
+.flyapple{position:fixed;z-index:95;pointer-events:none;width:34px;height:34px;transition:transform .55s ease-in;}
+.confetti{position:fixed;top:-20px;z-index:96;pointer-events:none;width:12px;height:16px;border:2px solid var(--ink);}
+.leafswirl{position:fixed;z-index:95;pointer-events:none;font-size:26px;font-weight:900;color:#7BC47F;text-shadow:2px 2px 0 var(--ink);}
+#relicbadges{display:flex;gap:6px;align-items:center;}
+.relicbadge{background:#241A3F;color:var(--gold);border:2px solid var(--ink);font-size:11px;font-weight:800;padding:2px 8px;}
+@media (max-width:430px){
+  #ovpanel h1{font-size:28px;}
+  .hudcard{font-size:13px;padding:5px 8px;}
+  #app{padding:8px 8px 0;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud" class="hidden">
+    <div id="baskethud" class="hudcard"><span id="basketicon"></span><span><small>BASKET</small><span id="basketn">0/12</span></span></div>
+    <div class="hudcard"><span><small>NIGHT</small><span id="nightn">1/3</span></span></div>
+    <div id="relicbadges"></div>
+    <button id="hushbtn" class="iconbtn hidden" aria-label="Hush: reduce snore by 30, once per night">🔇 HUSH</button>
+    <button id="revealbtn" class="iconbtn hidden" aria-label="Reveal: show all tiles for 3 seconds, once per night">👁 REVEAL</button>
+    <button id="mutebtn" class="iconbtn" aria-label="Toggle sound">🔊</button>
+  </div>
+  <div id="snorewrap" class="hidden">
+    <span id="moonicon" aria-hidden="true"></span>
+    <span class="lbl">SNORE</span>
+    <div id="snoretrack" role="img" aria-label="Ogre snore meter"><div class="layer" id="slbg"></div><div class="layer" id="slmid"></div><div class="layer" id="slfg"></div></div>
+    <span id="clock">90s</span>
+  </div>
+  <div id="tilegrid" class="hidden" role="group" aria-label="Tile grid"></div>
+  <div id="lawspanel" class="hidden"><b>NIGHT LAWS</b><ul id="lawlist"></ul></div>
+  <div id="ogrewrap" class="hidden" aria-hidden="true"></div>
+</div>
+
+<div id="ov"><div id="veil"></div><div id="ovpanel" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<div id="flash"></div>
+
+<script>
+'use strict';
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ================= audio (try/catch, mute) ================= */
+let AC=null, muted=false;
+function beep(freq,dur,type,vol){
+  if(muted) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.06,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);
+    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
+  }catch(e){/* audio must never break input */}
+}
+const sfx={
+  flip:()=>beep(520,.07,'square',.05),
+  match:()=>{beep(660,.09,'square',.06);setTimeout(()=>beep(880,.12,'square',.06),70);},
+  bad:()=>beep(140,.25,'sawtooth',.07),
+  gust:()=>beep(300,.4,'sine',.05),
+  relic:()=>{beep(440,.1,'triangle',.07);setTimeout(()=>beep(660,.14,'triangle',.07),90);},
+  win:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.16,'square',.07),i*110));},
+  lose:()=>{[330,262,196].forEach((f,i)=>setTimeout(()=>beep(f,.22,'sawtooth',.06),i*150));},
+  tick:()=>beep(980,.04,'square',.03)
+};
+$('mutebtn').addEventListener('click',()=>{muted=!muted;$('mutebtn').textContent=muted?'🔇':'🔊';});
+
+/* ================= fruit art: 10 hand-drawn inline SVGs ================= */
+const INK='#0E0B26';
+const F={
+apple:`<svg viewBox="0 0 64 64"><circle cx="32" cy="37" r="21" fill="#F5B301" stroke="${INK}" stroke-width="3"/><path d="M32 16 q1 -8 8 -10" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M40 8 q10 -2 12 8 q-10 2 -12 -8z" fill="#46B25F" stroke="${INK}" stroke-width="2.5"/><ellipse cx="24" cy="30" rx="6" ry="9" fill="#fff" opacity=".45" transform="rotate(-18 24 30)"/></svg>`,
+pear:`<svg viewBox="0 0 64 64"><path d="M32 10 q4 10 -2 16 q-12 6 -14 20 q-1 10 12 10 q14 0 13 -10 q-2 -14 -13 -20 q-5 -6 -4 -16z" fill="#C9D4E3" stroke="${INK}" stroke-width="3"/><path d="M32 10 q0 -6 5 -8" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="24" cy="38" rx="4" ry="8" fill="#fff" opacity=".6" transform="rotate(-14 24 38)"/></svg>`,
+plum:`<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#8B6CF0" stroke="${INK}" stroke-width="3"/><path d="M32 14 L32 54 M14 34 L50 34 M20 22 L44 46 M44 22 L20 46" stroke="#fff" stroke-width="2" opacity=".55"/><path d="M32 14 q0 -7 6 -9" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M16 16 l3 6 M48 14 l-3 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`,
+cherry:`<svg viewBox="0 0 64 64"><path d="M24 26 Q30 10 44 8 M40 28 Q38 14 44 8" stroke="#2E7D32" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M44 8 q10 -3 12 6 q-9 3 -12 -6z" fill="#46B25F" stroke="${INK}" stroke-width="2.5"/><circle cx="22" cy="40" r="13" fill="#E23B3B" stroke="${INK}" stroke-width="3"/><circle cx="42" cy="42" r="13" fill="#E23B3B" stroke="${INK}" stroke-width="3"/><ellipse cx="18" cy="36" rx="3" ry="5" fill="#fff" opacity=".55"/></svg>`,
+melon:`<svg viewBox="0 0 64 64"><path d="M40 8 A24 24 0 1 0 40 56 A17 17 0 1 1 40 8z" fill="#46B25F" stroke="${INK}" stroke-width="3"/><path d="M40 16 A17 17 0 1 0 40 48" fill="none" stroke="#2E7D32" stroke-width="3"/><circle cx="26" cy="32" r="2.4" fill="${INK}"/><circle cx="22" cy="40" r="2.4" fill="${INK}"/><circle cx="28" cy="24" r="2.4" fill="${INK}"/></svg>`,
+fig:`<svg viewBox="0 0 64 64"><path d="M32 8 L38 24 L55 24 L42 34 L47 51 L32 41 L17 51 L22 34 L9 24 L26 24z" fill="#2EC4B6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="30" r="4" fill="#FFF6DC" stroke="${INK}" stroke-width="2"/></svg>`,
+peach:`<svg viewBox="0 0 64 64"><circle cx="32" cy="35" r="20" fill="#F4842B" stroke="${INK}" stroke-width="3"/><path d="M32 15 q-3 10 0 20 q2 8 0 18" stroke="#B85A12" stroke-width="3" fill="none"/><path d="M32 15 q0 -8 6 -10" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M38 6 q10 -2 12 7 q-10 3 -12 -7z" fill="#46B25F" stroke="${INK}" stroke-width="2.5"/><ellipse cx="24" cy="29" rx="5" ry="8" fill="#fff" opacity=".4" transform="rotate(-16 24 29)"/></svg>`,
+grape:`<svg viewBox="0 0 64 64"><g fill="#7BC4F2" stroke="${INK}" stroke-width="2.5"><circle cx="24" cy="24" r="8"/><circle cx="40" cy="24" r="8"/><circle cx="32" cy="34" r="8"/><circle cx="24" cy="44" r="8"/><circle cx="40" cy="44" r="8"/><circle cx="32" cy="52" r="7"/></g><path d="M32 14 q0 -6 6 -8" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M20 20 l2 4 M44 20 l-2 4" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+nut:`<svg viewBox="0 0 64 64"><ellipse cx="32" cy="34" rx="17" ry="22" fill="#8A5A2B" stroke="${INK}" stroke-width="3" transform="rotate(12 32 34)"/><path d="M26 18 L34 28 L26 36 L36 44 L28 54" stroke="#F5D76E" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="26" cy="26" rx="4" ry="7" fill="#fff" opacity=".3" transform="rotate(12 26 26)"/></svg>`,
+rosehip:`<svg viewBox="0 0 64 64"><path d="M32 56 q-16 -8 -16 -24 q0 -14 16 -22 q16 8 16 22 q0 16 -16 24z" fill="#E5487A" stroke="${INK}" stroke-width="3"/><path d="M24 12 l3 -7 3 6 3 -6 3 7" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="26" cy="36" r="3" fill="#fff" opacity=".5"/></svg>`
+};
+const FRUIT_KEYS=Object.keys(F);
+const FRUIT_NAME={apple:'golden apple',pear:'silver pear',plum:'crystal plum',cherry:'ember cherry',melon:'moon melon',fig:'star fig',peach:'honey peach',grape:'frost grape',nut:'thunder nut',rosehip:'rose hip'};
+const TILE_BACK=`<svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#3A2E6E"/><g fill="#4E3FA0"><ellipse cx="16" cy="16" rx="9" ry="5" transform="rotate(-30 16 16)"/><ellipse cx="48" cy="16" rx="9" ry="5" transform="rotate(30 48 16)"/><ellipse cx="16" cy="48" rx="9" ry="5" transform="rotate(30 16 48)"/><ellipse cx="48" cy="48" rx="9" ry="5" transform="rotate(-30 48 48)"/></g><circle cx="32" cy="32" r="7" fill="none" stroke="#FFC93C" stroke-width="3"/></svg>`;
+const MOTH_SVG=`<svg viewBox="0 0 64 64"><ellipse cx="22" cy="30" rx="14" ry="18" fill="#8D7B68" stroke="${INK}" stroke-width="3" transform="rotate(-18 22 30)"/><ellipse cx="42" cy="30" rx="14" ry="18" fill="#8D7B68" stroke="${INK}" stroke-width="3" transform="rotate(18 42 30)"/><rect x="29" y="16" width="6" height="30" rx="3" fill="#5A4A3A" stroke="${INK}" stroke-width="2"/><circle cx="29" cy="22" r="3" fill="#FFC93C"/><circle cx="35" cy="22" r="3" fill="#FFC93C"/></svg>`;
+const MOON_SVG=`<svg viewBox="0 0 64 64"><path d="M40 6 A26 26 0 1 0 40 58 A20 20 0 1 1 40 6z" fill="#FFC93C" stroke="${INK}" stroke-width="3"/></svg>`;
+$('moonicon').innerHTML=MOON_SVG;
+$('basketicon').innerHTML=F.apple;
+
+/* ================= state ================= */
+const G={
+  screen:'title', night:1, tiles:[], cols:4,
+  apples:0, snore:0, clock:0, nightSecs:90,
+  firstPick:-1, lock:false, tourMode:false,
+  relics:[], hushUsed:false, revealUsed:false,
+  gust:false, moth:false, gustT:0, mothT:0,
+  timerId:null, zzzId:null,
+  pairsMatched:0, mismatches:0, nightsUsed:0,
+  cursor:0, kbUsed:false
+};
+const NIGHTS=[null,
+  {pairs:6,secs:90,laws:[]},
+  {pairs:8,secs:75,laws:['gust']},
+  {pairs:10,secs:60,laws:['moth','gust']}
+];
+const LAW_LABEL={gust:['GUST','Every 20s the wind swaps two hidden tiles.'],moth:['MOON MOTH','Every 15s a moth covers a tile for 5s — unflippable.']};
+const RELICS=[
+  {id:'key',icon:'🗝',name:'BRASS KEY',desc:'Start each night with 2 apples in the basket — and one fewer pair to find.'},
+  {id:'cloak',icon:'🪶',name:'FEATHER CLOAK',desc:'HUSH button (once per night): quiet the snore by 30.'},
+  {id:'reed',icon:'🎋',name:'SINGING REED',desc:'REVEAL button (once per night): show every tile for 3 seconds.'}
+];
+
+/* ================= overlay screens ================= */
+function showOv(html){$('ov').classList.remove('hidden');$('ovpanel').innerHTML=html;}
+function hideOv(){$('ov').classList.add('hidden');$('ovpanel').innerHTML='';}
+function clearSpot(){document.querySelectorAll('.spot').forEach(e=>e.classList.remove('spot'));}
+
+function showTitle(){
+  G.screen='title';
+  showOv(`<h1>THE OGRE'S ORCHARD</h1>
+  <p class="sub">Daily Roguelike — a three-night fairy-tale heist</p>
+  <p>You are the third son of a poor farm family, and the ogre's golden apples would buy your farm back. Three nights. Don't wake him.</p>
+  <div id="ovbtnrow"><button class="bigbtn" id="ovbegin">TAP TO BEGIN</button></div>`);
+  $('ovbegin').addEventListener('click',()=>{sfx.relic();showStory(1);});
+}
+function showStory(n){
+  G.screen='story'+n;
+  if(n===1) showOv(`<h2>NIGHTFALL</h2>
+    <p>Gristleback the ogre snores beneath his orchard, and his <b>golden apples</b> would buy your family's farm back.</p>
+    <p>You get <b>three nights</b>. Don't wake him.</p>
+    <div id="ovbtnrow"><button class="bigbtn" id="ovnext">CONTINUE</button></div>`);
+  else showOv(`<h2>THE PLAN</h2>
+    <p>Each night is a <b>fresh attempt</b>. At dawn — caught or not — you keep <b>ONE relic</b> for the next night.</p>
+    <p>Fill the basket with <b>12 apples in any single night</b> to win.</p>
+    <div id="ovbtnrow"><button class="bigbtn" id="ovnext">CONTINUE</button></div>`);
+  $('ovnext').addEventListener('click',()=>{sfx.flip(); n===1?showStory(2):startTour();});
+}
+
+/* ================= spotlight tour ================= */
+const TOUR=[
+  {el:'tilegrid',txt:'Tap two tiles. Matching fruit pairs go straight into your basket.'},
+  {el:'snorewrap',txt:"Gristleback's SNORE rises while you dawdle — and jumps on every mismatch. A full meter ends the night."},
+  {el:'baskethud',txt:'12 apples in one night wins the farm.'}
+];
+let tourStep=0;
+function startTour(){
+  G.screen='tour'; G.tourMode=true; tourStep=0;
+  hideOv();
+  ['hud','snorewrap','tilegrid','lawspanel','ogrewrap'].forEach(id=>$(id).classList.remove('hidden'));
+  buildDemoGrid();
+  renderLaws([]); renderOgre(); updateHUD();
+  $('clock').textContent='90s'; setSnoreBar(0);
+  showTourStep();
+}
+function buildDemoGrid(){
+  const grid=$('tilegrid'); grid.innerHTML='';
+  const fruits=shuffle(FRUIT_KEYS.slice(0,6).concat(FRUIT_KEYS.slice(0,6)));
+  G.cols=4; grid.style.gridTemplateColumns='repeat(4,1fr)';
+  fruits.forEach((fk,i)=>{
+    const b=document.createElement('button');
+    b.className='tile'; b.dataset.i=i;
+    b.setAttribute('aria-label','face-down tile');
+    b.innerHTML=`<span class="face back">${TILE_BACK}</span><span class="face front">${F[fk]}</span>`;
+    b.addEventListener('click',()=>{if(G.tourMode)toast('Not yet — finish the tour!');});
+    grid.appendChild(b);
+  });
+}
+function showTourStep(){
+  clearSpot();
+  const t=TOUR[tourStep];
+  $(t.el).classList.add('spot');
+  G.screen='tour';
+  showOv(`<h2>HOW TO STEAL</h2><p>${t.txt}</p>
+    <div id="ovbtnrow"><button class="bigbtn" id="ovnext">${tourStep<2?'NEXT':'STEAL IN'}</button></div>
+    <div id="tourhint">Step ${tourStep+1} of 3</div>`);
+  $('ovnext').addEventListener('click',()=>{
+    sfx.flip(); tourStep++;
+    if(tourStep>=TOUR.length){clearSpot();G.tourMode=false;startNight(1);}
+    else showTourStep();
+  });
+}
+
+/* ================= night play ================= */
+function startNight(n){
+  G.night=n; G.nightsUsed++; G.screen='play';
+  const cfg=NIGHTS[n];
+  let pairs=cfg.pairs;
+  const hasKey=G.relics.includes('key');
+  if(hasKey)pairs--;
+  const fruitPool=shuffle(FRUIT_KEYS.slice()).slice(0,pairs);
+  const deck=shuffle(fruitPool.concat(fruitPool));
+  G.tiles=deck.map((fk,i)=>({fruit:fk,up:false,removed:false,moth:false}));
+  G.cols = G.tiles.length>16?5:4;
+  G.apples=hasKey?2:0; G.snore=0; G.clock=cfg.secs; G.nightSecs=cfg.secs;
+  G.firstPick=-1; G.lock=false; G.hushUsed=false; G.revealUsed=false;
+  G.gust=cfg.laws.includes('gust'); G.moth=cfg.laws.includes('moth');
+  G.gustT=0; G.mothT=0; G.cursor=0; G.kbUsed=false;
+  hideOv(); clearSpot();
+  ['hud','snorewrap','tilegrid','lawspanel','ogrewrap'].forEach(id=>$(id).classList.remove('hidden'));
+  renderGrid(); renderLaws(cfg.laws); renderOgre(); updateHUD(); setSnoreBar(0);
+  renderRelicUI();
+  toast(`NIGHT ${n} — steal 12 apples.`);
+  startTimer();
+}
+function renderGrid(){
+  const grid=$('tilegrid'); grid.innerHTML='';
+  grid.style.gridTemplateColumns=`repeat(${G.cols},1fr)`;
+  G.tiles.forEach((t,i)=>{
+    if(t.removed)return;
+    const b=document.createElement('button');
+    b.className='tile'+(t.up?' faceup':'')+(i===G.cursor&&G.screen==='play'&&G.kbUsed?' cursor':'');
+    b.dataset.i=i;
+    b.setAttribute('aria-label',t.up?FRUIT_NAME[t.fruit]:'face-down tile');
+    b.innerHTML=`<span class="face back">${TILE_BACK}</span><span class="face front">${F[t.fruit]}</span>`+
+      (t.moth?`<span class="moth">${MOTH_SVG}</span>`:'');
+    b.addEventListener('click',()=>flipTile(i));
+    grid.appendChild(b);
+  });
+}
+function tileEl(i){return document.querySelector(`.tile[data-i="${i}"]`);}
+function renderLaws(laws){
+  const ul=$('lawlist'); ul.innerHTML='';
+  if(!laws.length){ul.innerHTML='<li>No laws yet — the night is quiet.</li>';return;}
+  laws.forEach(id=>{
+    const li=document.createElement('li');
+    li.innerHTML=`<span class="tag">${LAW_LABEL[id][0]}</span>${LAW_LABEL[id][1]}`;
+    ul.appendChild(li);
+  });
+}
+function renderRelicUI(){
+  const badges=$('relicbadges'); badges.innerHTML='';
+  G.relics.forEach(r=>{
+    if(r==='key'){const s=document.createElement('span');s.className='relicbadge';s.textContent='🗝 KEY';badges.appendChild(s);}
+  });
+  $('hushbtn').classList.toggle('hidden',!G.relics.includes('cloak'));
+  $('revealbtn').classList.toggle('hidden',!G.relics.includes('reed'));
+  $('hushbtn').disabled=G.hushUsed; $('revealbtn').disabled=G.revealUsed;
+  $('hushbtn').textContent='🔇 HUSH'+(G.hushUsed?' ✓':'');
+  $('revealbtn').textContent='👁 REVEAL'+(G.revealUsed?' ✓':'');
+}
+function updateHUD(){
+  $('basketn').textContent=`${G.apples}/12`;
+  $('nightn').textContent=`${G.night}/3`;
+  $('clock').textContent=`${Math.ceil(G.clock)}s`;
+}
+function setSnoreBar(v){
+  const third=100/3;
+  $('slbg').style.width=clamp(v/third*100,0,100)+'%';
+  $('slmid').style.width=clamp((v-third)/third*100,0,100)+'%';
+  $('slfg').style.width=clamp((v-2*third)/third*100,0,100)+'%';
+  $('ogrewrap').classList.toggle('shakeogre',v>75);
+}
+function renderOgre(){
+  $('ogrewrap').innerHTML=`
+  <svg viewBox="0 0 640 120" style="width:100%;height:120px;display:block">
+    <ellipse cx="320" cy="150" rx="330" ry="60" fill="#0E0B26"/>
+    <ellipse cx="320" cy="96" rx="150" ry="52" fill="#241A3F" stroke="#0E0B26" stroke-width="5"/>
+    <path d="M196 66 L178 30 L214 48z" fill="#241A3F" stroke="#0E0B26" stroke-width="4"/>
+    <path d="M444 66 L462 30 L426 48z" fill="#241A3F" stroke="#0E0B26" stroke-width="4"/>
+    <path d="M262 92 q18 12 36 0" stroke="#0E0B26" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M342 92 q18 12 36 0" stroke="#0E0B26" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="320" cy="104" rx="20" ry="12" fill="#3A2E6E" stroke="#0E0B26" stroke-width="3"/>
+    <path d="M120 100 q60 -18 120 -6 M400 94 q60 -12 120 6" stroke="#0E0B26" stroke-width="6" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* ---- flip: ALL outcomes resolve synchronously here ---- */
+function flipTile(i){
+  if(G.screen!=='play'||G.tourMode||G.lock)return;
+  const t=G.tiles[i];
+  if(!t||t.removed||t.up||t.moth)return;
+  sfx.flip();
+  t.up=true; renderGrid();
+  if(G.firstPick<0){G.firstPick=i;return;}
+  const a=G.firstPick,b=i; G.firstPick=-1; G.lock=true;
+  const ta=G.tiles[a],tb=G.tiles[b];
+  if(ta.fruit===tb.fruit){
+    /* MATCH — resolve now */
+    ta.removed=tb.removed=true;
+    G.apples+=2; G.pairsMatched++;
+    matchJuice(a,b,ta.fruit);
+    sfx.match();
+    G.lock=false;
+    updateHUD(); renderGrid();
+    if(G.apples>=12){victory();return;}
+  }else{
+    /* MISMATCH — resolve now; flip-back is visual only */
+    G.snore=clamp(G.snore+8,0,100); G.mismatches++;
+    setSnoreBar(G.snore);
+    mismatchJuice(a,b);
+    sfx.bad();
+    setTimeout(()=>{ta.up=tb.up=false;G.lock=false;renderGrid();},700);
+    if(G.snore>=100){endNight('snore');return;}
+  }
+  updateHUD();
+}
+function matchJuice(a,b,fruit){
+  const ea=tileEl(a),eb=tileEl(b);
+  [ea,eb].forEach(e=>{
+    if(!e)return;
+    const r=e.getBoundingClientRect();
+    for(let k=0;k<10;k++){
+      const p=document.createElement('div');p.className='burst';
+      p.style.background=['#FFC93C','#2EC4B6','#E5487A','#7BC4F2'][k%4];
+      p.style.left=(r.left+r.width/2)+'px';p.style.top=(r.top+r.height/2)+'px';
+      document.body.appendChild(p);
+      const ang=Math.random()*Math.PI*2,d=50+Math.random()*70;
+      requestAnimationFrame(()=>{p.style.transition='transform .5s ease-out,opacity .5s';p.style.transform=`translate(${Math.cos(ang)*d}px,${Math.sin(ang)*d}px)`;p.style.opacity='0';});
+      setTimeout(()=>p.remove(),560);
+    }
+    /* apple arcs into the basket */
+    const ap=document.createElement('div');ap.className='flyapple';ap.innerHTML=F.apple;
+    const br=$('baskethud').getBoundingClientRect();
+    ap.style.left=r.left+'px';ap.style.top=r.top+'px';
+    document.body.appendChild(ap);
+    requestAnimationFrame(()=>{ap.style.transform=`translate(${br.left+br.width/2-r.left}px,${br.top+br.height/2-r.top}px) scale(.5)`;ap.style.opacity='.4';});
+    setTimeout(()=>ap.remove(),600);
+  });
+  setTimeout(()=>{const b=$('baskethud');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');},480);
+}
+function mismatchJuice(a,b){
+  const app=$('app');app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');
+  const fl=$('flash');fl.style.opacity='1';setTimeout(()=>fl.style.opacity='0',180);
+  const ea=tileEl(a),eb=tileEl(b);
+  [ea,eb].forEach(e=>{if(e){e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop');}});
+  toast('Mismatch! +8 snore');
+}
+function toast(msg){
+  const t=$('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1900);
+}
+
+/* ---- timer: snore drip, clock, laws ---- */
+function startTimer(){
+  stopTimer();
+  G.timerId=setInterval(()=>{
+    if(G.screen!=='play')return;
+    G.snore=clamp(G.snore+(100/G.nightSecs)*0.1,0,100);
+    G.clock-=0.1;
+    if(G.gust){G.gustT+=0.1;if(G.gustT>=20){G.gustT=0;doGust();}}
+    if(G.moth){G.mothT+=0.1;if(G.mothT>=15){G.mothT=0;doMoth();}}
+    setSnoreBar(G.snore); updateHUD();
+    if(G.snore>=100){endNight('snore');return;}
+    if(G.clock<=0){endNight('dawn');return;}
+  },100);
+}
+function stopTimer(){if(G.timerId){clearInterval(G.timerId);G.timerId=null;}}
+function doGust(){
+  const cands=G.tiles.map((t,i)=>t.removed||t.up?null:i).filter(x=>x!==null);
+  if(cands.length<2)return;
+  shuffle(cands);
+  const [x,y]=cands;
+  [G.tiles[x].fruit,G.tiles[y].fruit]=[G.tiles[y].fruit,G.tiles[x].fruit];
+  sfx.gust();
+  [x,y].forEach(i=>{
+    const e=tileEl(i);if(!e)return;
+    const r=e.getBoundingClientRect();
+    for(let k=0;k<6;k++){
+      const l=document.createElement('div');l.className='leafswirl';l.textContent='🍃';
+      l.style.left=(r.left+Math.random()*r.width)+'px';l.style.top=(r.top+Math.random()*r.height)+'px';
+      document.body.appendChild(l);
+      requestAnimationFrame(()=>{l.style.transition='transform 1.1s ease-out,opacity 1.1s';l.style.transform=`translate(${(Math.random()-0.5)*160}px,${-60-Math.random()*60}px) rotate(${Math.random()*360}deg)`;l.style.opacity='0';});
+      setTimeout(()=>l.remove(),1200);
+    }
+  });
+  renderGrid();
+  toast('THE WIND SHIFTS THE LEAVES');
+}
+function doMoth(){
+  const cands=G.tiles.map((t,i)=>(t.removed||t.up||t.moth)?null:i).filter(x=>x!==null);
+  if(!cands.length)return;
+  const i=cands[(Math.random()*cands.length)|0];
+  G.tiles[i].moth=true; renderGrid();
+  toast('A moon moth settles…');
+  setTimeout(()=>{if(G.tiles[i]){G.tiles[i].moth=false;if(G.screen==='play')renderGrid();}},5000);
+}
+
+/* ---- relic buttons ---- */
+$('hushbtn').addEventListener('click',()=>{
+  if(G.screen!=='play'||G.hushUsed||!G.relics.includes('cloak'))return;
+  G.hushUsed=true; G.snore=clamp(G.snore-30,0,100);
+  setSnoreBar(G.snore); renderRelicUI(); sfx.relic(); toast('HUSH — snore −30');
+});
+$('revealbtn').addEventListener('click',()=>{
+  if(G.screen!=='play'||G.revealUsed||!G.relics.includes('reed'))return;
+  G.revealUsed=true; G.lock=true; renderRelicUI(); sfx.relic();
+  document.querySelectorAll('.tile').forEach(e=>e.classList.add('faceup'));
+  toast('The reed sings — all tiles revealed!');
+  setTimeout(()=>{G.lock=false;if(G.screen==='play')renderGrid();},3000);
+});
+
+/* ---- night end / dawn / victory / defeat ---- */
+function endNight(why){
+  if(G.screen!=='play')return;
+  stopTimer();
+  if(G.night>=3){defeat();return;}
+  showDawn();
+}
+function showDawn(){
+  G.screen='dawn';
+  showOv(`<h2>DAWN BREAKS</h2>
+  <p>The ogre stirs, but doesn't wake.</p>
+  <div class="stats">Apples stolen that night: <b>${G.apples}</b> / 12<br>Snore peaked at: <b>${Math.round(G.snore)}</b></div>
+  <p><b>Choose ONE relic to carry into the next night:</b></p>
+  <div class="relics">${RELIC_ALTS.map((r,i)=>`
+    <button class="relic" data-r="${i}"><span class="ric">${r.icon}</span><b>${r.name}</b><span>${r.desc}</span></button>`).join('')}
+  </div>`);
+  document.querySelectorAll('.relic').forEach(b=>b.addEventListener('click',()=>{
+    const r=RELIC_ALTS[+b.dataset.r];
+    if(!G.relics.includes(r.id))G.relics.push(r.id);
+    sfx.relic(); startNight(G.night+1);
+  }));
+}
+function victory(){
+  stopTimer(); G.screen='victory'; sfx.win();
+  confetti();
+  showOv(`<h1>THE FARM IS YOURS</h1>
+  <p class="sub">Twelve golden apples. The deed is signed by dawn.</p>
+  <div class="stats">Nights used: <b>${G.night}/3</b><br>Pairs matched: <b>${G.pairsMatched}</b><br>Mismatches: <b>${G.mismatches}</b><br>Relics held: <b>${G.relics.length?G.relics.map(r=>RELICS.find(x=>x.id===r).name).join(', '):'none'}</b></div>
+  <div id="ovbtnrow"><button class="bigbtn" id="ovretry">RETRY</button></div>`);
+  $('ovretry').addEventListener('click',()=>{resetAll();showTitle();});
+}
+function defeat(){
+  stopTimer(); G.screen='defeat'; sfx.lose();
+  showOv(`<h1>GRISTLEBACK WAKES</h1>
+  <p>One eye opens. He eats the ladder, the basket, and your favorite hat.</p>
+  <p>The farm will have to wait another year.</p>
+  <div id="ovbtnrow"><button class="bigbtn" id="ovretry">RETRY</button></div>`);
+  $('ovretry').addEventListener('click',()=>{resetAll();showTitle();});
+}
+function resetAll(){
+  stopTimer(); clearSpot();
+  document.querySelectorAll('.confetti,.burst,.flyapple,.leafswirl').forEach(e=>e.remove());
+  Object.assign(G,{screen:'title',night:1,tiles:[],cols:4,apples:0,snore:0,clock:0,firstPick:-1,lock:false,tourMode:false,
+    relics:[],hushUsed:false,revealUsed:false,gust:false,moth:false,gustT:0,mothT:0,
+    pairsMatched:0,mismatches:0,nightsUsed:0,cursor:0,kbUsed:false});
+  ['hud','snorewrap','tilegrid','lawspanel','ogrewrap'].forEach(id=>$(id).classList.add('hidden'));
+  $('ogrewrap').classList.remove('shakeogre');
+  setSnoreBar(0);
+}
+function confetti(){
+  const colors=['#FFC93C','#2EC4B6','#E5487A','#7BC4F2','#8B6CF0','#F4842B'];
+  for(let i=0;i<80;i++){
+    const c=document.createElement('div');c.className='confetti';
+    c.style.background=colors[i%colors.length];
+    c.style.left=Math.random()*100+'vw';
+    document.body.appendChild(c);
+    requestAnimationFrame(()=>{c.style.transition=`transform ${1.6+Math.random()*1.6}s ease-in`;c.style.transform=`translateY(${110+Math.random()*20}vh) rotate(${Math.random()*720}deg)`;});
+    setTimeout(()=>c.remove(),3400);
+  }
+}
+
+/* ---- zzz particles ---- */
+function startZzz(){
+  stopZzz();
+  G.zzzId=setInterval(()=>{
+    if(G.screen!=='play')return;
+    const w=$('ogrewrap');if(w.classList.contains('hidden'))return;
+    const z=document.createElement('div');z.className='zzz';z.textContent='z'.repeat(1+((Math.random()*2)|0));
+    z.style.left=(40+Math.random()*20)+'%';z.style.bottom='70px';
+    w.appendChild(z);setTimeout(()=>z.remove(),3300);
+  },1200);
+}
+function stopZzz(){if(G.zzzId){clearInterval(G.zzzId);G.zzzId=null;}}
+
+/* ---- keyboard ---- */
+document.addEventListener('keydown',e=>{
+  if(G.screen!=='play'||G.tourMode)return;
+  const cols=G.cols,n=G.tiles.length;
+  if(e.key==='ArrowRight'){G.cursor=(G.cursor+1)%n;G.kbUsed=true;sfx.tick();}
+  else if(e.key==='ArrowLeft'){G.cursor=(G.cursor-1+n)%n;sfx.tick();}
+  else if(e.key==='ArrowDown'){G.cursor=(G.cursor+cols)%n;sfx.tick();}
+  else if(e.key==='ArrowUp'){G.cursor=(G.cursor-cols+n)%n;sfx.tick();}
+  else if(e.key===' '||e.key==='Enter'){e.preventDefault();flipTile(G.cursor);return;}
+  else return;
+  e.preventDefault(); renderGrid();
+});
+
+/* ---- relic list (dawn offers only unowned ones) ---- */
+Object.defineProperty(window,'RELIC_ALTS',{get:()=>RELICS.filter(r=>!G.relics.includes(r.id))});
+
+/* ---- debug hook (headless verification only) ---- */
+window.__ogre={
+  state:()=>({screen:G.screen,night:G.night,apples:G.apples,snore:Math.round(G.snore*10)/10,
+    tiles:G.tiles.length,up:G.tiles.filter(t=>t.up&&!t.removed).length,
+    relics:[...G.relics],pairsMatched:G.pairsMatched,mismatches:G.mismatches}),
+  reveal:()=>G.tiles.map((t,i)=>({i,fruit:t.fruit,up:t.up,removed:t.removed,moth:t.moth})),
+  flip:i=>flipTile(i),
+  setSnore:n=>{G.snore=n;setSnoreBar(n);},
+  setApples:n=>{G.apples=n;updateHUD();},
+  pickRelic:i=>{const b=document.querySelectorAll('.relic')[i];if(b)b.click();},
+  night:()=>G.night,
+  debugNight:n=>{stopTimer();startNight(n);},
+  forceDawn:()=>endNight('dawn'),
+  lawOrder:()=>Array.from(document.querySelectorAll('#lawlist .tag')).map(e=>e.textContent),
+  toast:()=>$('toast').textContent
+};
+
+/* ---- boot ---- */
+startZzz();
+showTitle();
+</script>
+</body>
+</html>

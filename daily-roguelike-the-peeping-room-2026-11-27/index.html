@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Daily Roguelike — The Peeping Room (2026-11-27)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:#E8D9B8;font-family:'Trebuchet MS','Segoe UI',Verdana,sans-serif;color:#141414}
+#app{position:relative;max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#FFF3D6;border-left:4px solid #141414;border-right:4px solid #141414;overflow:hidden}
+#hudWrap{flex:0 0 auto}
+#hudRow1{height:48px;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:3px solid #141414;background:#FFFDF5}
+#hearts{display:flex;gap:4px;align-items:center}
+.heart{width:26px;height:26px;display:block}
+.heart.lost path{fill:#FFFDF5}
+#shiftLbl{margin-left:auto;font-weight:700;font-size:15px;background:#FFD23F;border:2px solid #141414;padding:3px 8px;white-space:nowrap}
+#muteBtn{width:38px;height:38px;background:#141414;color:#FFF3D6;border:3px solid #141414;font-size:18px;cursor:pointer;box-shadow:3px 3px 0 #7B61FF;flex:0 0 auto}
+#hudRow2{height:38px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:3px solid #141414;background:#FFF3D6}
+#rentLbl{font-weight:700;font-size:14px}
+#pips{display:flex;gap:4px;align-items:center}
+.pip{width:19px;height:19px;border-radius:50%;border:2px solid #141414;background:#FFFDF5;flex:0 0 auto}
+.pip.on{background:#FFD23F}
+#lawsStrip{height:32px;display:flex;align-items:center;gap:5px;padding:0 10px;border-bottom:3px solid #141414;background:#FFE9A8;font-weight:700;font-size:14px;overflow:hidden;white-space:nowrap}
+#lawsStrip .chip{background:#FFD23F;border:2px solid #141414;padding:1px 6px;font-size:13px}
+#doorScene{flex:1 1 auto;min-height:200px;position:relative;overflow:hidden;background:linear-gradient(#FFE9A8,#FFD9EC)}
+#door{position:absolute;left:50%;top:8px;bottom:8px;width:230px;margin-left:-115px;background:#2B2D5C;border:4px solid #141414;box-shadow:6px 6px 0 #141414}
+#door .panel{position:absolute;left:18px;right:18px;height:32%;border:3px solid #45478A;pointer-events:none}
+#door .panel.p1{top:16px}
+#door .panel.p2{bottom:16px}
+#knockLbl{position:absolute;left:0;right:0;top:14px;text-align:center;color:#FFD23F;font-weight:700;font-size:15px;letter-spacing:1px;display:none}
+#knockLbl.show{display:block}
+#keyhole{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:#FFD23F;border:4px solid #141414;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:3}
+#keyhole .hole{width:18px;height:18px;border-radius:50%;background:#141414}
+#keyhole.knocking{animation:wig .45s infinite}
+@keyframes wig{0%,100%{transform:translate(-50%,-50%) rotate(-5deg)}50%{transform:translate(-50%,-50%) rotate(5deg)}}
+#peekView{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:196px;height:196px;border-radius:50%;background:#1A1B3A;border:5px solid #FFD23F;box-shadow:0 0 0 4px #141414;overflow:hidden;display:none;z-index:4}
+#peekView.show{display:block}
+#peekView svg{width:100%;height:100%;display:block}
+#roomBadge{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:#FFD23F;border:3px solid #141414;padding:2px 10px;font-weight:700;font-size:15px;display:none;z-index:5;white-space:nowrap}
+#roomBadge.show{display:block}
+#stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-4deg);background:#141414;color:#FFD23F;border:3px solid #FFD23F;padding:8px 16px;font-weight:700;font-size:22px;display:none;z-index:6;box-shadow:4px 4px 0 rgba(20,20,20,.4);white-space:nowrap}
+#stamp.show{display:block}
+#infoRow{flex:0 0 34px;display:flex;align-items:center;gap:8px;padding:0 10px;border-top:3px solid #141414;background:#FFFDF5}
+#guestLbl{font-weight:700;font-size:14px;white-space:nowrap}
+#timeLbl{font-weight:700;font-size:14px}
+#timerBar{flex:1;height:14px;border:2px solid #141414;background:#E8E0CC;overflow:hidden}
+#timerFill{height:100%;width:100%;background:#2EC4B6}
+#timerFill.low{background:#E63946}
+#controlsRow{flex:0 0 68px;display:flex;gap:10px;padding:10px;border-top:3px solid #141414;background:#FFF3D6}
+.ctl{flex:1;font-family:inherit;font-weight:700;font-size:21px;border:3px solid #141414;cursor:pointer;box-shadow:4px 4px 0 #141414}
+#openBtn{background:#2EC4B6;color:#141414}
+#ignoreBtn{background:#FF6B9D;color:#141414}
+.ctl:disabled{background:#C9C2B4;color:#141414;cursor:default}
+.ctl:active:not(:disabled){transform:translate(2px,2px);box-shadow:2px 2px 0 #141414}
+#sheetWrap{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,20,.55);z-index:20}
+#sheetWrap.open{display:flex}
+#sheetBox{width:min(340px,88%);background:#FFFDF5;border:4px solid #141414;box-shadow:8px 8px 0 #141414;padding:20px 18px;text-align:center}
+#sheetBox h2{font-size:24px;margin-bottom:12px;letter-spacing:1px}
+.story-txt,.line-txt{font-size:17px;line-height:1.45}
+.big-btn{margin-top:18px;font-family:inherit;font-weight:700;font-size:17px;background:#FFD23F;color:#141414;border:3px solid #141414;padding:12px 24px;cursor:pointer;box-shadow:4px 4px 0 #141414}
+.big-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #141414}
+#tourWrap{position:absolute;inset:0;display:none;z-index:20}
+#tourWrap.open{display:block}
+#spotFrame{position:absolute;border:4px solid #FFD23F;box-shadow:0 0 0 4000px rgba(20,20,20,.55),0 0 0 4px #141414;pointer-events:none;z-index:21}
+#tourBox{position:absolute;left:12px;right:12px;background:#FFFDF5;border:4px solid #141414;box-shadow:6px 6px 0 #141414;padding:14px;text-align:center;z-index:22}
+#tourBox.top{top:12px}
+#tourBox.bottom{bottom:12px}
+#tourTxt{font-size:16px;line-height:1.4}
+#flash{position:absolute;inset:0;background:rgba(230,57,70,.45);opacity:0;pointer-events:none;z-index:15}
+#flash.go{animation:flashA .5s}
+@keyframes flashA{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:16}
+.particle{position:absolute;width:12px;height:12px;border-radius:50%;background:#FFD23F;border:2px solid #141414;animation:pop .7s forwards}
+.particle.red{background:#E63946;border-radius:0}
+@keyframes pop{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
+.shaking{animation:shake .5s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hudWrap">
+    <div id="hudRow1">
+      <div id="hearts"></div>
+      <div id="shiftLbl">SHIFT 1/4</div>
+      <button id="muteBtn" aria-label="Mute">&#128266;</button>
+    </div>
+    <div id="hudRow2"><span id="rentLbl">RENT</span><div id="pips"></div></div>
+  </div>
+  <div id="lawsStrip"></div>
+  <div id="doorScene">
+    <div id="door">
+      <div class="panel p1"></div>
+      <div class="panel p2"></div>
+      <div id="knockLbl">KNOCK KNOCK</div>
+      <div id="keyhole"><div class="hole"></div></div>
+      <div id="peekView"></div>
+      <div id="roomBadge">ROOM 1</div>
+      <div id="stamp"></div>
+    </div>
+  </div>
+  <div id="infoRow"><span id="guestLbl">GUEST 1/5</span><span id="timeLbl">TIME</span><div id="timerBar"><div id="timerFill"></div></div></div>
+  <div id="controlsRow"><button class="ctl" id="openBtn">OPEN</button><button class="ctl" id="ignoreBtn">IGNORE</button></div>
+  <div id="flash"></div>
+  <div id="fx"></div>
+  <div id="sheetWrap"><div id="sheetBox"></div></div>
+  <div id="tourWrap"><div id="spotFrame"></div><div id="tourBox" class="bottom"><div id="tourTxt"></div><button class="big-btn" id="tourBtn">NEXT</button></div></div>
+</div>
+<script>
+(function(){
+'use strict';
+/* ---------- verbatim copy ---------- */
+var STORY=[
+"The Starlight Motel died years ago. You're the night clerk. The guests still knock.",
+"Some pay rent. Some want to eat you. Peek through the keyhole — then choose."
+];
+var HOWTO="Tap the keyhole to peek, then OPEN for paying guests and IGNORE the hungry things to collect 10 rent before dawn.";
+var TOUR=[
+{target:'#keyhole',text:"Tap here to peek at who's knocking."},
+{target:'#controlsRow',text:"OPEN for payers. IGNORE the hungry things."},
+{target:'#hudWrap',text:"Rent pips and hearts. 10 rent by dawn wins."}
+];
+var LAWS={
+2:"Room 3 is DO NOT DISTURB now. Never open for it.",
+3:"Knocks come faster. Room 5 is DO NOT DISTURB now.",
+4:"Something wears a payer's hat. Check the teeth. Room 7 is DO NOT DISTURB now."
+};
+var DND_BY_SHIFT={1:[],2:[3],3:[3,5],4:[3,5,7]};
+var TIMER_BY_SHIFT={1:8000,2:8000,3:6000,4:5000};
+var ROOMS=[1,2,3,4,5,6,7,8,9];
+/* ---------- state ---------- */
+var S={screen:'story',storyIdx:0,tourIdx:0,shift:1,guestInShift:0,hearts:3,rent:0,
+dnd:[],laws:[],shifts:[],guest:null,peeked:false,decided:false,muted:false,over:false,
+endKind:null,timerLeft:0,timerMax:8000,totalNonDnd:0,tickId:null,peekId:null,nextId:null};
+var $=function(id){return document.getElementById(id);};
+/* ---------- audio (try/catch, mute toggle) ---------- */
+var AC=null;
+function ac(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}catch(e){return null;}}
+function tone(f,d,type,v,when){if(S.muted)return;var c=ac();if(!c)return;try{var o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;var t=c.currentTime+(when||0);g.gain.setValueAtTime(v||0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02);}catch(e){}}
+function sfx(n){try{
+if(n==='knock'){tone(140,0.12,'square',0.15);tone(110,0.15,'square',0.12,0.14);}
+else if(n==='coin'){tone(880,0.1,'sine',0.15);tone(1320,0.18,'sine',0.15,0.09);}
+else if(n==='hurt'){tone(220,0.25,'sawtooth',0.15);tone(180,0.3,'sawtooth',0.15,0.05);}
+else if(n==='safe'){tone(520,0.12,'sine',0.1);}
+else if(n==='peek'){tone(660,0.07,'sine',0.08);}
+else if(n==='win'){[523,659,784,1046].forEach(function(f,i){tone(f,0.2,'sine',0.14,i*0.12);});}
+else if(n==='lose'){[392,330,262,196].forEach(function(f,i){tone(f,0.25,'sawtooth',0.1,i*0.14);});}
+}catch(e){}}
+/* ---------- guest generation ---------- */
+function shuffled(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function nonDndPayers(gs,dnd){return gs.filter(function(g){return g.kind==='payer'&&dnd.indexOf(g.room)<0;}).length;}
+function genShift(shift){
+var dnd=DND_BY_SHIFT[shift];
+var rooms=shuffled(ROOMS).slice(0,5);
+var roles=shuffled(['payer','payer','payer','hungry','hungry']);
+return rooms.map(function(r,i){return {room:r,kind:roles[i],mimic:false};});
+}
+function genRun(){
+var shifts=[1,2,3,4].map(genShift);
+/* per shift: at least 1 payer from a non-DND room */
+for(var s=0;s<4;s++){
+var dnd=DND_BY_SHIFT[s+1];
+if(nonDndPayers(shifts[s],dnd)===0){
+var p=shifts[s].find(function(g){return g.kind==='payer';});
+var h=shifts[s].find(function(g){return g.kind==='hungry'&&dnd.indexOf(g.room)<0;});
+if(p&&h){p.kind='hungry';h.kind='payer';}
+}
+}
+/* whole run: at least 10 non-DND payers, so a perfect reader can always win */
+function total(){var t=0;for(var s=0;s<4;s++)t+=nonDndPayers(shifts[s],DND_BY_SHIFT[s+1]);return t;}
+var guard=0;
+while(total()<10&&guard++<50){
+var done=false;
+for(var s=0;s<4&&!done;s++){
+var dnd=DND_BY_SHIFT[s+1];
+var p=shifts[s].find(function(g){return g.kind==='payer'&&dnd.indexOf(g.room)>=0;});
+var h=shifts[s].find(function(g){return g.kind==='hungry'&&dnd.indexOf(g.room)<0;});
+if(p&&h){p.kind='hungry';h.kind='payer';done=true;}
+}
+if(!done)break;
+}
+/* mimic: exactly one hungry thing in shift 4 wears a payer's hat */
+shifts[3].filter(function(g){return g.kind==='hungry';})[0].mimic=true;
+return shifts;
+}
+/* ---------- guest art (item-specific vector silhouettes) ---------- */
+function payerSVG(){
+return '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
++'<rect x="58" y="98" width="84" height="82" rx="8" fill="#2EC4B6" stroke="#141414" stroke-width="4"/>'
++'<rect x="58" y="98" width="84" height="14" fill="#FFD23F" stroke="#141414" stroke-width="3"/>'
++'<circle cx="100" cy="68" r="34" fill="#FFD9B3" stroke="#141414" stroke-width="4"/>'
++'<g class="hat"><rect x="64" y="32" width="72" height="11" rx="2" fill="#141414"/><rect x="79" y="6" width="42" height="30" rx="3" fill="#141414"/><rect x="79" y="28" width="42" height="6" fill="#FF6B9D"/></g>'
++'<circle class="eye" cx="87" cy="64" r="5" fill="#141414"/>'
++'<circle class="eye" cx="113" cy="64" r="5" fill="#141414"/>'
++'<path class="smile" d="M88 80 Q100 90 112 80" stroke="#141414" stroke-width="4" fill="none" stroke-linecap="round"/>'
++'<rect x="66" y="120" width="10" height="34" rx="4" fill="#FFD9B3" stroke="#141414" stroke-width="3"/>'
++'<g class="suitcase"><rect x="146" y="132" width="36" height="28" rx="3" fill="#B5651D" stroke="#141414" stroke-width="3"/><path d="M157 132 v-9 h14 v9" stroke="#141414" stroke-width="3" fill="none"/><rect x="146" y="143" width="36" height="4" fill="#FFD23F"/></g>'
++'<circle cx="100" cy="118" r="6" fill="#FF6B9D" stroke="#141414" stroke-width="3"/>'
++'</svg>';
+}
+function hungrySVG(){
+return '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
++'<polygon points="100,8 128,58 164,52 142,98 172,138 128,134 118,192 82,192 72,134 28,138 58,98 36,52 72,58" fill="#7B61FF" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>'
++'<circle class="eye" cx="78" cy="78" r="9" fill="#FFFDF5" stroke="#141414" stroke-width="3"/><circle cx="78" cy="78" r="4" fill="#E63946"/>'
++'<circle class="eye" cx="104" cy="70" r="9" fill="#FFFDF5" stroke="#141414" stroke-width="3"/><circle cx="104" cy="70" r="4" fill="#E63946"/>'
++'<circle class="eye" cx="128" cy="82" r="8" fill="#FFFDF5" stroke="#141414" stroke-width="3"/><circle cx="128" cy="82" r="3.5" fill="#E63946"/>'
++'<circle class="eye" cx="92" cy="96" r="7" fill="#FFFDF5" stroke="#141414" stroke-width="3"/><circle cx="92" cy="96" r="3" fill="#E63946"/>'
++'<g class="teeth"><path d="M68 118 Q100 146 132 118 L132 138 Q100 168 68 138 Z" fill="#141414" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>'
++'<polygon points="74,120 80,131 86,120 92,131 98,120 104,131 110,120 116,131 122,120 128,131" fill="#FFFDF5"/>'
++'<polygon points="76,144 82,135 88,144 94,135 100,144 106,135 112,144 118,135 124,144" fill="#FFFDF5"/></g>'
++'<g class="claw"><path d="M60 140 l-16 14 M140 140 l16 14" stroke="#141414" stroke-width="4" stroke-linecap="round"/></g>'
++'</svg>';
+}
+function mimicSVG(){
+return '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
++'<rect x="58" y="98" width="84" height="82" rx="8" fill="#2EC4B6" stroke="#141414" stroke-width="4"/>'
++'<rect x="58" y="98" width="84" height="14" fill="#FFD23F" stroke="#141414" stroke-width="3"/>'
++'<circle cx="100" cy="68" r="34" fill="#FFD9B3" stroke="#141414" stroke-width="4"/>'
++'<g class="hat"><rect x="64" y="32" width="72" height="11" rx="2" fill="#141414"/><rect x="79" y="6" width="42" height="30" rx="3" fill="#141414"/><rect x="79" y="28" width="42" height="6" fill="#FF6B9D"/></g>'
++'<circle class="eye" cx="87" cy="64" r="5" fill="#141414"/>'
++'<circle class="eye" cx="113" cy="64" r="5" fill="#141414"/>'
++'<circle class="eye" cx="100" cy="50" r="4" fill="#141414"/>'
++'<g class="teeth"><path d="M84 78 Q100 96 116 78 L116 88 Q100 102 84 88 Z" fill="#141414" stroke="#141414" stroke-width="2"/>'
++'<polygon points="88,80 92,87 96,80 100,87 104,80 108,87 112,80" fill="#FFFDF5"/></g>'
++'<rect x="66" y="120" width="10" height="34" rx="4" fill="#FFD9B3" stroke="#141414" stroke-width="3"/>'
++'<g class="suitcase"><rect x="146" y="132" width="36" height="28" rx="3" fill="#B5651D" stroke="#141414" stroke-width="3"/><path d="M157 132 v-9 h14 v9" stroke="#141414" stroke-width="3" fill="none"/><rect x="146" y="143" width="36" height="4" fill="#FFD23F"/></g>'
++'<circle cx="100" cy="118" r="6" fill="#FF6B9D" stroke="#141414" stroke-width="3"/>'
++'</svg>';
+}
+function guestSVG(g){return g.mimic?mimicSVG():(g.kind==='payer'?payerSVG():hungrySVG());}
+/* ---------- juice ---------- */
+function coins(){
+var fx=$('fx');var r=$('door').getBoundingClientRect();var a=$('app').getBoundingClientRect();
+var cx=r.left-a.left+r.width/2,cy=r.top-a.top+r.height/2;
+for(var i=0;i<12;i++){var p=document.createElement('div');p.className='particle';
+p.style.left=cx+'px';p.style.top=cy+'px';
+p.style.setProperty('--dx',(Math.random()*160-80)+'px');p.style.setProperty('--dy',(Math.random()*-120-20)+'px');
+fx.appendChild(p);(function(el){setTimeout(function(){el.remove();},750);})(p);}
+}
+function hurtFx(){
+var fx=$('fx');var r=$('door').getBoundingClientRect();var a=$('app').getBoundingClientRect();
+var cx=r.left-a.left+r.width/2,cy=r.top-a.top+r.height/2;
+for(var i=0;i<10;i++){var p=document.createElement('div');p.className='particle red';
+p.style.left=cx+'px';p.style.top=cy+'px';
+p.style.setProperty('--dx',(Math.random()*180-90)+'px');p.style.setProperty('--dy',(Math.random()*120-60)+'px');
+fx.appendChild(p);(function(el){setTimeout(function(){el.remove();},750);})(p);}
+var f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+var d=$('door');d.classList.remove('shaking');void d.offsetWidth;d.classList.add('shaking');
+}
+/* ---------- render ---------- */
+var HEART_SVG='<svg class="heart" viewBox="0 0 24 24"><path d="M12 21 C5 15 2 11 2 7.5 C2 4.5 4.5 2.5 7 2.5 C9 2.5 11 4 12 5.5 C13 4 15 2.5 17 2.5 C19.5 2.5 22 4.5 22 7.5 C22 11 19 15 12 21 Z" fill="#E63946" stroke="#141414" stroke-width="1.6"/></svg>';
+function buildStatic(){
+var h='';for(var i=0;i<3;i++)h+=HEART_SVG;$('hearts').innerHTML=h;
+var p='';for(var j=0;j<10;j++)p+='<span class="pip"></span>';$('pips').innerHTML=p;
+}
+function renderHUD(){
+var hs=document.querySelectorAll('#hearts .heart');
+for(var i=0;i<hs.length;i++)hs[i].classList.toggle('lost',i>=S.hearts);
+var ps=document.querySelectorAll('#pips .pip');
+for(var j=0;j<ps.length;j++)ps[j].classList.toggle('on',j<S.rent);
+$('shiftLbl').textContent='SHIFT '+S.shift+'/4';
+$('guestLbl').textContent='GUEST '+(S.guestInShift+1)+'/5';
+$('muteBtn').innerHTML=S.muted?'&#128263;':'&#128266;';
+}
+function renderLaws(){
+var el=$('lawsStrip');el.innerHTML='';
+var lab=document.createElement('span');lab.textContent='DND:';el.appendChild(lab);
+if(S.dnd.length===0){var none=document.createElement('span');none.textContent='\u2014';el.appendChild(none);}
+else{S.dnd.forEach(function(r,i){if(i>0){var sep=document.createElement('span');sep.textContent='\u00B7';el.appendChild(sep);}var s=document.createElement('span');s.textContent=String(r);el.appendChild(s);});}
+if(S.shift>=4){var chip=document.createElement('span');chip.className='chip';chip.textContent='MIMIC!';el.appendChild(chip);}
+}
+function renderDoor(){
+var active=S.screen==='play'&&!!S.guest&&!S.decided;
+$('knockLbl').classList.toggle('show',active&&!S.peeked);
+$('keyhole').classList.toggle('knocking',active);
+var pv=$('peekView');
+if(S.peeked&&S.guest){pv.innerHTML=guestSVG(S.guest);pv.classList.add('show');}
+else{pv.classList.remove('show');pv.innerHTML='';}
+var rb=$('roomBadge');
+if(S.peeked&&S.guest){rb.textContent='ROOM '+S.guest.room;rb.classList.add('show');}
+else rb.classList.remove('show');
+}
+function renderControls(){
+var ok=S.screen==='play'&&!!S.guest&&!S.decided;
+$('openBtn').disabled=!ok;$('ignoreBtn').disabled=!ok;
+}
+function renderTimer(){
+var f=$('timerFill');
+f.style.width=Math.max(0,S.timerLeft/S.timerMax*100)+'%';
+f.classList.toggle('low',S.timerLeft<=3000);
+}
+function renderAll(){renderHUD();renderLaws();renderDoor();renderControls();renderTimer();}
+/* ---------- sheets / tour ---------- */
+function sheet(html){$('sheetBox').innerHTML=html;$('sheetWrap').classList.add('open');}
+function hideSheet(){$('sheetWrap').classList.remove('open');}
+function showStory(i){S.screen='story';S.storyIdx=i;
+sheet('<h2>THE PEEPING ROOM</h2><div class="story-txt">'+STORY[i]+'</div><button class="big-btn" data-act="story">'+(i===0?'NEXT':'START')+'</button>');}
+function showHowto(){S.screen='howto';
+sheet('<h2>HOW TO PLAY</h2><div class="line-txt">'+HOWTO+'</div><button class="big-btn" data-act="howto">BEGIN</button>');}
+function startTour(){S.screen='tour';S.tourIdx=0;hideSheet();tourStep(0);}
+function tourStep(i){
+S.tourIdx=i;var t=TOUR[i];
+$('tourTxt').textContent=t.text;
+$('tourBtn').textContent=(i===TOUR.length-1?'PLAY':'NEXT');
+var app=$('app').getBoundingClientRect();
+var r=document.querySelector(t.target).getBoundingClientRect();
+var f=$('spotFrame');
+f.style.left=(r.left-app.left-6)+'px';f.style.top=(r.top-app.top-6)+'px';
+f.style.width=(r.width+12)+'px';f.style.height=(r.height+12)+'px';
+var box=$('tourBox');
+if(r.top-app.top>app.height*0.45){box.classList.add('top');box.classList.remove('bottom');}
+else{box.classList.add('bottom');box.classList.remove('top');}
+$('tourWrap').classList.add('open');
+}
+function endTour(){$('tourWrap').classList.remove('open');beginShift();}
+function showLaw(){S.screen='law';
+sheet('<h2>NEW LAW</h2><div class="line-txt">'+LAWS[S.shift]+'</div><button class="big-btn" data-act="law">CONTINUE</button>');}
+function endScreen(kind){
+S.over=true;S.endKind=kind;S.screen='end';clearInterval(S.tickId);
+var title,line;
+if(kind==='dawn'){title='DAWN BREAKS';line='RENT '+S.rent+'/10';sfx('win');}
+else if(kind==='taken'){title='THE DOOR OPENS BOTH WAYS';line='HEARTS 0/3';sfx('lose');}
+else{title='SHORT ON RENT';line='RENT '+S.rent+'/10';sfx('lose');}
+sheet('<h2>'+title+'</h2><div class="line-txt">'+line+'</div><button class="big-btn" data-act="retry">RETRY</button>');
+renderAll();
+}
+/* ---------- flow ---------- */
+function clearTimers(){clearInterval(S.tickId);clearTimeout(S.peekId);clearTimeout(S.nextId);}
+function reset(){
+clearTimers();
+S.shifts=genRun();
+S.totalNonDnd=0;for(var s=0;s<4;s++)S.totalNonDnd+=nonDndPayers(S.shifts[s],DND_BY_SHIFT[s+1]);
+S.shift=1;S.guestInShift=0;S.hearts=3;S.rent=0;
+S.dnd=DND_BY_SHIFT[1].slice().reverse();S.laws=[];
+S.screen='story';S.storyIdx=0;S.tourIdx=0;S.guest=null;S.peeked=false;S.decided=false;
+S.over=false;S.endKind=null;S.timerLeft=0;S.timerMax=8000;
+hideStamp();hidePeek();renderAll();showStory(0);
+}
+function beginShift(){
+S.guestInShift=0;
+S.dnd=DND_BY_SHIFT[S.shift].slice().reverse();
+S.laws=S.dnd.map(function(r){return 'DND '+r;});
+if(S.shift===4)S.laws.push('MIMIC');
+renderAll();startGuest();
+}
+function startGuest(){
+S.guest=S.shifts[S.shift-1][S.guestInShift];
+S.peeked=false;S.decided=false;
+S.timerMax=TIMER_BY_SHIFT[S.shift];S.timerLeft=S.timerMax;
+S.screen='play';
+hideSheet();renderAll();
+var d=$('door');d.classList.remove('shaking');void d.offsetWidth;d.classList.add('shaking');
+sfx('knock');
+clearInterval(S.tickId);
+S.tickId=setInterval(tick,100);
+}
+function tick(){
+S.timerLeft-=100;renderTimer();
+if(S.timerLeft<=0)resolve('ignore',true);
+}
+function peek(){
+if(S.screen!=='play'||!S.guest||S.decided)return;
+S.peeked=true;renderDoor();sfx('peek');
+clearTimeout(S.peekId);
+S.peekId=setTimeout(function(){S.peeked=false;renderDoor();},2500);
+}
+function hidePeek(){S.peeked=false;renderDoor();}
+function showStamp(t){var s=$('stamp');s.textContent=t;s.classList.add('show');}
+function hideStamp(){$('stamp').classList.remove('show');}
+function resolve(act,timeout){
+if(!S.guest||S.decided||S.screen!=='play')return;
+S.decided=true;clearInterval(S.tickId);clearTimeout(S.peekId);hidePeek();
+var g=S.guest,stamp='';
+if(act==='open'){
+if(g.kind==='payer'&&S.dnd.indexOf(g.room)<0){S.rent++;stamp='+1 RENT';sfx('coin');coins();}
+else if(g.kind==='payer'){S.hearts--;stamp='CURSED!';sfx('hurt');hurtFx();}
+else{S.hearts--;stamp='\u22121 HEART';sfx('hurt');hurtFx();}
+}else{
+if(g.kind==='payer'){stamp=timeout?'TOO SLOW':'RENT LOST';sfx('safe');}
+else{stamp='SAFE';sfx('safe');}
+}
+showStamp(stamp);renderAll();
+clearTimeout(S.nextId);
+S.nextId=setTimeout(nextGuest,950);
+}
+function nextGuest(){
+hideStamp();
+if(S.hearts<=0){endScreen('taken');return;}
+if(S.guestInShift>=4){
+if(S.shift>=4){endScreen(S.rent>=10?'dawn':'short');return;}
+S.shift++;showLaw();return;
+}
+S.guestInShift++;startGuest();
+}
+/* ---------- input ---------- */
+$('keyhole').addEventListener('click',peek);
+$('openBtn').addEventListener('click',function(){resolve('open',false);});
+$('ignoreBtn').addEventListener('click',function(){resolve('ignore',false);});
+$('muteBtn').addEventListener('click',function(){S.muted=!S.muted;renderHUD();});
+$('sheetBox').addEventListener('click',function(e){
+var b=e.target.closest('[data-act]');if(!b)return;
+var act=b.getAttribute('data-act');
+if(act==='story'){if(S.storyIdx===0)showStory(1);else showHowto();}
+else if(act==='howto'){startTour();}
+else if(act==='law'){beginShift();}
+else if(act==='retry'){reset();}
+});
+$('tourBtn').addEventListener('click',function(){
+if(S.tourIdx>=TOUR.length-1)endTour();else tourStep(S.tourIdx+1);
+});
+document.addEventListener('keydown',function(e){
+var k=e.key.toLowerCase();
+if(k==='m'){S.muted=!S.muted;renderHUD();return;}
+if($('sheetWrap').classList.contains('open')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();var b=$('sheetBox').querySelector('[data-act]');if(b)b.click();return;}
+if($('tourWrap').classList.contains('open')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('tourBtn').click();return;}
+if(k==='k')peek();
+else if(k==='o')resolve('open',false);
+else if(k==='i')resolve('ignore',false);
+});
+document.addEventListener('pointerdown',function(){ac();},{once:true});
+/* ---------- debug hook for verification ---------- */
+window.__PR={state:function(){return {
+screen:S.screen,storyIdx:S.storyIdx,tourIdx:S.tourIdx,shift:S.shift,guestInShift:S.guestInShift,
+guestNum:(S.shift-1)*5+S.guestInShift+1,hearts:S.hearts,rent:S.rent,
+dnd:S.dnd.slice(),laws:S.laws.slice(),
+guest:S.guest?{kind:S.guest.kind,room:S.guest.room,mimic:S.guest.mimic}:null,
+peeked:S.peeked,timerLeft:S.timerLeft,timerMax:S.timerMax,decided:S.decided,
+over:S.over,endKind:S.endKind,totalNonDnd:S.totalNonDnd,storyCount:STORY.length};}};
+/* ---------- init ---------- */
+buildStatic();
+reset();
+})();
+
+</script>
+</body>
+</html>

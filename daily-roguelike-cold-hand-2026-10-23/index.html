@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Daily Roguelike — Cold Hand (2026-10-23)</title>
+<style>
+  :root{
+    --ink:#191423; --cream:#fff6dd; --gold:#ffd166; --paper:#ffe9a8;
+    --bg:#171226; --pink:#ff9ecb; --teal:#7bf1d3; --red:#9a0e26;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg); color:var(--paper);
+    font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;}
+  #app{max-width:980px;margin:0 auto;padding:10px 12px 40px;}
+  #topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    margin:2px 0 10px;}
+  #topbar h1{font-size:20px;margin:0;letter-spacing:1px;color:var(--paper);}
+  #topbar h1 .sub{font-size:12px;color:var(--pink);display:block;letter-spacing:2px;}
+  .iconbtn{background:var(--gold);color:var(--ink);border:3px solid #000;
+    box-shadow:3px 3px 0 #000;border-radius:8px;font-size:18px;line-height:1;
+    padding:6px 10px;cursor:pointer;}
+  .iconbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000;}
+  #hud{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .hudbox{background:var(--cream);color:var(--ink);border:3px solid #000;
+    box-shadow:4px 4px 0 #000;border-radius:8px;padding:7px 12px;
+    font-size:14px;font-weight:700;}
+  .hudbox .big{font-size:18px;}
+  #goodsRow .g{display:inline-block;margin:0 3px;font-size:20px;position:relative;}
+  #goodsRow .g.lost{filter:grayscale(1);opacity:.45;}
+  #goodsRow .g.lost::after{content:"✖";position:absolute;left:2px;top:-4px;
+    color:var(--red);font-size:16px;font-weight:900;}
+  #wordbar{flex:1 1 100%;text-align:center;}
+  #wordbar .want{font-size:13px;letter-spacing:2px;color:#4a3f63;}
+  #wordbar .word{font-size:20px;letter-spacing:3px;font-weight:900;color:var(--ink);}
+  #tiles{margin-top:4px;}
+  #tiles .tile{display:inline-block;min-width:30px;padding:3px 6px;margin:2px;
+    background:var(--ink);color:var(--gold);border:2px solid #000;border-radius:6px;
+    font-size:18px;font-weight:900;}
+  #tiles .tile.hit{background:var(--teal);color:var(--ink);}
+  #corrRow{margin-top:4px;font-size:13px;color:#4a3f63;}
+  #corrRow .pip{color:var(--red);font-size:15px;}
+  #stage{display:flex;flex-direction:column;gap:12px;}
+  #boardwrap{position:relative;}
+  canvas#board{width:100%;height:auto;display:block;background:#241610;
+    border:4px solid #000;box-shadow:6px 6px 0 #000;border-radius:10px;
+    touch-action:none;cursor:grab;}
+  canvas#board:active{cursor:grabbing;}
+  #hint{font-size:13px;color:var(--pink);text-align:center;margin-top:6px;min-height:18px;}
+  #laws{background:var(--cream);color:var(--ink);border:3px solid #000;
+    box-shadow:4px 4px 0 #000;border-radius:8px;padding:8px 12px;}
+  #laws h3{margin:0 0 6px;font-size:14px;letter-spacing:2px;}
+  #laws .law{font-size:13px;margin:3px 0;padding:4px 8px;background:#f3e3b3;
+    border:2px solid #000;border-radius:6px;}
+  #laws .law b{letter-spacing:1px;}
+  #laws .none{font-size:13px;color:#4a3f63;}
+  #laws .newtag{background:#9a0e26;color:#fff;font-size:10px;padding:1px 6px;
+    border-radius:4px;margin-left:6px;letter-spacing:1px;}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,6,20,.8);z-index:20;padding:14px;}
+  .overlay[hidden]{display:none;}
+  .card{background:var(--cream);color:var(--ink);border:4px solid #000;
+    box-shadow:8px 8px 0 #000;border-radius:10px;max-width:600px;width:100%;
+    padding:20px 22px;max-height:92vh;overflow-y:auto;}
+  .card h2{margin:0 0 10px;font-size:22px;letter-spacing:1px;}
+  .card p{font-size:15px;line-height:1.45;margin:8px 0;}
+  .card .lbl{display:inline-block;background:var(--ink);color:var(--gold);
+    font-size:12px;font-weight:900;letter-spacing:2px;padding:2px 8px;
+    border-radius:5px;margin-right:6px;}
+  .btn{display:inline-block;background:var(--gold);color:var(--ink);
+    border:3px solid #000;box-shadow:4px 4px 0 #000;border-radius:8px;
+    font-size:17px;font-weight:900;letter-spacing:1px;padding:10px 22px;
+    cursor:pointer;margin-top:12px;font-family:inherit;}
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000;}
+  .btn:disabled{filter:grayscale(.8);opacity:.5;cursor:not-allowed;transform:none;}
+  .btnrow{text-align:center;}
+  #stallGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  @media (max-width:520px){#stallGrid{grid-template-columns:1fr;}}
+  .relic{background:#fbf0cd;border:3px solid #000;border-radius:8px;padding:10px;}
+  .relic .ric{font-size:26px;}
+  .relic h4{margin:4px 0;font-size:15px;letter-spacing:1px;}
+  .relic p{font-size:13px;margin:4px 0 8px;}
+  .relic .buy{background:var(--teal);color:var(--ink);border:3px solid #000;
+    box-shadow:3px 3px 0 #000;border-radius:6px;font-weight:900;font-size:14px;
+    padding:6px 12px;cursor:pointer;font-family:inherit;}
+  .relic .buy:disabled{filter:grayscale(.8);opacity:.5;cursor:not-allowed;}
+  .relic.sold{opacity:.65;}
+  .relic.sold .buy{background:#9a917f;}
+  #stallTickets{font-size:16px;font-weight:900;}
+  .stat{font-size:15px;margin:5px 0;}
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+    background:var(--ink);color:var(--gold);border:3px solid #000;
+    box-shadow:4px 4px 0 #000;border-radius:8px;padding:8px 18px;font-size:15px;
+    font-weight:900;letter-spacing:1px;opacity:0;pointer-events:none;
+    transition:opacity .25s;max-width:92vw;text-align:center;}
+  #toast.show{opacity:1;}
+  .ring{font-size:54px;text-align:center;}
+  .kbd-hint{font-size:12px;color:#4a3f63;margin-top:8px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <h1>COLD HAND<span class="sub">DAILY ROGUELIKE · 2026-10-23</span></h1>
+    <button class="iconbtn" id="muteBtn" title="Sound on/off" aria-label="Toggle sound">🔊</button>
+  </div>
+
+  <div id="hud" hidden>
+    <div class="hudbox" id="goodsBox">PAWNED GOODS <span id="goodsRow"></span></div>
+    <div class="hudbox" id="ticketBox">🎟 <span class="big" id="ticketCount">0</span></div>
+    <div class="hudbox" id="wordbar">
+      <div class="want">THE GHOST WANTS</div>
+      <div class="word" id="wantWord">SIGNET</div>
+      <div id="tiles"></div>
+      <div id="corrRow"></div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="boardwrap">
+      <canvas id="board" width="940" height="640"></canvas>
+      <div id="hint">DRAG the planchette from letter to letter.</div>
+    </div>
+    <div id="laws" hidden>
+      <h3>📜 SPIRIT LAWS <span style="font-weight:400;font-size:11px">(newest on top — they never lift)</span></h3>
+      <div id="lawList"><div class="none">No laws yet. The dead are still polite.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="story1">
+  <div class="card">
+    <h2>🕯️ COLD HAND</h2>
+    <p>The pawnshop's dead owner takes dictation from beyond the grave. His last will is trapped on the ouija board — spell out his six answers and the signet ring is yours.</p>
+    <div class="btnrow"><button class="btn" id="toStory2">CONTINUE →</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="story2" hidden>
+  <div class="card">
+    <h2>📋 HOW THE SÉANCE WORKS</h2>
+    <p><span class="lbl">WHAT</span>Spell all 6 ghost words to win back the signet ring.</p>
+    <p><span class="lbl">HOW</span><b>DRAG</b> the planchette from letter to letter on the board. A drift force pulls it toward wrong letters — fight it. Touch the glowing letter to seal it. You hold <b>3 pawned goods</b>; 3 corrupted letters on one word costs 1 good and the word restarts. Lose all 3 and the shop takes YOU. Spend pawn-tickets at the counter-stall between words.</p>
+    <p><span class="lbl">WHY</span>The dead don't wait. Dawdle and the drift drags you into wrong letters; clean words earn pawn-tickets for the counter-stall.</p>
+    <div class="btnrow"><button class="btn" id="beginBtn">🔮 BEGIN THE SÉANCE</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="stall" hidden>
+  <div class="card">
+    <h2>🏪 THE COUNTER-STALL</h2>
+    <p>The dead shopkeeper slides relics across the counter. Each relic works <b>once, on the NEXT word only</b>.</p>
+    <p id="stallTickets">🎟 <span id="stallTicketCount">0</span> pawn-tickets</p>
+    <div id="stallGrid"></div>
+    <div class="btnrow"><button class="btn" id="nextWordBtn">TO THE BOARD →</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="card" style="text-align:center">
+    <div class="ring" id="endIcon">💍</div>
+    <h2 id="endTitle">THE RING IS YOURS</h2>
+    <div id="endStats" style="text-align:left"></div>
+    <div class="btnrow"><button class="btn" id="retryBtn">↻ RETRY THE SÉANCE</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   COLD HAND — Daily Roguelike 2026-10-23
+   planchette spelling + haunted pawn shop + shopkeeper meta-economy
+   Single state object S. All state transitions resolve synchronously
+   inside resolveTransitions(), which is invoked directly from pointer
+   handlers (and the frame loop for linger physics). Nothing is ever
+   banked in an animation callback. No localStorage. No external URLs.
+   ============================================================ */
+const W = 940, H = 640;
+const WORDS = ['SIGNET','DEBT','OATH','LEDGER','PAWN','KEYS'];
+const LAWS = [null,
+  {id:'fast',   name:'FASTER DRIFT',          desc:'The drift pulls 60% harder.'},
+  {id:'silent', name:'SILENT BOARD',          desc:'Warning arrows vanish. The pull does not.'},
+  {id:'double', name:'DOUBLED DRIFT',        desc:'Letters repeated in a word pull twice as hard.'},
+  {id:'ghosts', name:'WANDERING GHOSTS',      desc:'Restless spirits drift across the board, shoving your planchette.'},
+  {id:'all',    name:'THE DEAD ARE IMPATIENT',desc:'Every law holds. The drift runs wilder still.'}
+];
+const RELICS = [
+  {id:'chalk',  icon:'\u{1F58D}\uFE0F', name:'BLESSED CHALK',  price:2, desc:'Drift 50% weaker next word.'},
+  {id:'hand',   icon:'\u{1F9E4}',       name:'STEADY HAND',    price:2, desc:'Drift zones 40% smaller next word.'},
+  {id:'lens',   icon:'\u{1F50D}',       name:'TRUE-NAME LENS', price:1, desc:'Skull-marks the 3 strongest drift-traps next word.'},
+  {id:'candle', icon:'\u{1F56F}\uFE0F', name:'WARM CANDLE',    price:1, desc:'Restore 1 pawned good (max 3).'}
+];
+const GOODS = [
+  {icon:'\u231A', name:'pocket watch'},
+  {icon:'\u{1F5DD}\uFE0F', name:'brass key'},
+  {icon:'\u{1F4FB}', name:'spirit radio'}
+];
+const TILE_COLORS = ['#ffd166','#7bf1d3','#ff9ecb','#a8c8ff','#ffb27b','#d3a8ff'];
+const DWELL_TIME = 0.35; // seconds of continuous overlap on a wrong letter before corruption
+
+/* ---------- letter layout (canvas units) ---------- */
+const LETTERS = [];
+(function(){
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(let i=0;i<26;i++){
+    const ch = A[i];
+    if(i<13){ const k=i/12;
+      LETTERS.push({ch, x:90+k*760, y:200-85*Math.sin(Math.PI*k), r:30, zone:90});
+    } else { const k=(i-13)/12;
+      LETTERS.push({ch, x:90+k*760, y:430+75*Math.sin(Math.PI*k), r:30, zone:90});
+    }
+  }
+})();
+const letterByCh = ch => LETTERS.find(l=>l.ch===ch);
+
+/* ---------- state ---------- */
+function freshState(){
+  return {
+    screen:'story1',
+    wordIdx:0, letterIdx:0, corruptions:0,
+    goods:3, tickets:0,
+    stats:{corruptions:0, ticketsEarned:0, ticketsSpent:0, relics:0},
+    laws:[],            // newest first
+    arm:{chalk:false, hand:false, lens:false}, // armed for the upcoming word
+    bought:{},          // relic ids bought at current stall
+    lensMarks:[],
+    pointer:{x:W/2, y:H/2, down:false, speed:0, lx:W/2, ly:H/2, lt:0},
+    plan:{x:W/2, y:H/2},
+    drift:{x:0, y:0},
+    linger:{},          // letter ch -> seconds inside its drift zone
+    dwell:{letter:null, t:0},   // wrong-letter dwell before corruption
+    immuneUntil:0, letterImmune:{},
+    ghosts:[],
+    particles:[], floaters:[], confetti:[],
+    shake:0, flash:0, t:0,
+    muted:false, audioCtx:null
+  };
+}
+let S = freshState();
+
+/* ---------- audio (WebAudio, try/catch, mute toggle) ---------- */
+function ac(){
+  if(S.muted) return null;
+  try{
+    if(!S.audioCtx) S.audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(S.audioCtx.state==='suspended') S.audioCtx.resume();
+    return S.audioCtx;
+  }catch(e){ return null; }
+}
+function beep(freq, dur, type, vol, when){
+  const ctx = ac(); if(!ctx) return;
+  try{
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type||'square'; o.frequency.value = freq;
+    const t0 = ctx.currentTime + (when||0);
+    g.gain.setValueAtTime(vol||0.08, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+const sfx = {
+  tick(){ beep(660,.07,'square',.07); beep(990,.06,'square',.05,.05); },
+  corrupt(){ beep(110,.28,'sawtooth',.12); beep(82,.3,'sawtooth',.1,.05); },
+  chime(){ [523,659,784,1046].forEach((f,i)=>beep(f,.12,'triangle',.09,i*.09)); },
+  buy(){ beep(880,.08,'triangle',.08); beep(1174,.1,'triangle',.07,.07); },
+  law(){ beep(220,.2,'sawtooth',.07); beep(165,.25,'sawtooth',.07,.12); },
+  win(){ [523,659,784,1046,1318,1568].forEach((f,i)=>beep(f,.16,'triangle',.1,i*.11)); },
+  lose(){ beep(196,.5,'sawtooth',.1); beep(147,.7,'sawtooth',.1,.2); beep(98,1,'sawtooth',.1,.4); }
+};
+document.getElementById('muteBtn').addEventListener('click', ()=>{
+  S.muted = !S.muted;
+  document.getElementById('muteBtn').textContent = S.muted ? '🔇' : '🔊';
+});
+
+/* ---------- helpers ---------- */
+const dist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+function lawActive(id){ return S.laws.some(l=>l.id===id); }
+function driftLawMult(){
+  let m = 1;
+  if(lawActive('fast')) m *= 1.6;
+  if(S.wordIdx>=5) m *= 1.6;      // W6: ALL LAWS + faster drift
+  return m;
+}
+function trapMult(ch){ // W4: doubled drift near repeated letters
+  if(!lawActive('double')) return 1;
+  const word = WORDS[S.wordIdx];
+  let n=0; for(const c of word) if(c===ch) n++;
+  return n>=2 ? 2 : 1;
+}
+function zoneRadius(){ return S.arm.hand ? 90*0.6 : 90; }
+function toast(msg, ms){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove('show'), ms||1800);
+}
+
+/* ---------- ghosts (W5+) ---------- */
+function initGhosts(t0){
+  const g=[];
+  for(let i=0;i<3;i++){
+    g.push({cx:200+i*270, cy:320, ax:150+i*20, ay:120,
+      w1:.5+i*.17, w2:.42+i*.13, p1:i*2.1, p2:i*1.3,
+      x:0, y:0, t:t0+i*1.7, pushing:false});
+  }
+  return g;
+}
+
+/* ---------- physics + transitions ----------
+   stepPhysics(dt): linger timers, drift accumulation, planchette motion.
+   resolveTransitions(): captures & corruptions — called synchronously from
+   pointer handlers AND the frame loop. All state transitions happen here;
+   nothing is deferred to an animation callback. */
+function stepPhysics(dt){
+  if(dt>0.05) dt=0.05;
+  S.t += dt;
+  const p = S.pointer;
+  if(S.screen==='board' && p.down){
+    // pointer speed (canvas units / second)
+    const now = performance.now();
+    const edt = Math.max(1, now - p.lt)/1000;
+    p.speed = Math.hypot(p.x-p.lx, p.y-p.ly)/edt;
+    p.lx=p.x; p.ly=p.y; p.lt=now;
+
+    const need = WORDS[S.wordIdx][S.letterIdx];
+    const needL = letterByCh(need);
+    const zr = zoneRadius();
+    // SAFE HARBOR: with the pointer on the glowing letter, trap drift cannot
+    // accumulate (otherwise high-law drift could exceed the capture radius and
+    // make a letter unsealable). The journey between letters stays dangerous.
+    const safeD = Math.hypot(p.x-needL.x, p.y-needL.y);
+    const harbored = safeD < 60;
+    if(harbored){
+      const dk = Math.pow(0.0001, dt);
+      S.drift.x *= dk; S.drift.y *= dk;
+      for(const k in S.linger) S.linger[k] = 0;
+    }
+    // letter traps
+    for(const lt of LETTERS){
+      if(harbored) break;
+      if(lt.ch===need) continue; // the needed letter is never a trap
+      const d = Math.hypot(p.x-lt.x, p.y-lt.y);
+      if(d < zr){
+        S.linger[lt.ch] = (S.linger[lt.ch]||0) + dt;
+        const str = 62 * driftLawMult() * (S.arm.chalk?0.5:1) * trapMult(lt.ch)
+                  * (1 + Math.min(S.linger[lt.ch],2.5)*1.1);
+        const ux=(lt.x-p.x)/(d||1), uy=(lt.y-p.y)/(d||1);
+        S.drift.x += ux*str*dt; S.drift.y += uy*str*dt;
+      } else S.linger[lt.ch] = 0;
+    }
+    // wandering ghosts shove the planchette away
+    for(const g of S.ghosts){
+      g.t += dt;
+      g.x = g.cx + g.ax*Math.sin(g.t*g.w1+g.p1);
+      g.y = g.cy + g.ay*Math.cos(g.t*g.w2+g.p2);
+      const dx=p.x-g.x, dy=p.y-g.y, d=Math.hypot(dx,dy);
+      if(d<85 && d>1){
+        const s=150*(1-d/85);
+        S.drift.x += dx/d*s*dt; S.drift.y += dy/d*s*dt;
+        g.pushing = true;
+      } else g.pushing = false;
+    }
+    // clamp drift: the tug is always visible but can never pin the planchette
+    // out of reach of the letter being pointed at (capture radius 50)
+    const m = Math.hypot(S.drift.x, S.drift.y);
+    if(m>40){ S.drift.x*=40/m; S.drift.y*=40/m; }
+    // drift decays fast when the pointer moves fast, slowly otherwise
+    const decay = p.speed>650 ? Math.pow(0.00005,dt) : Math.pow(0.35,dt);
+    S.drift.x*=decay; S.drift.y*=decay;
+
+    // planchette chases pointer+drift
+    const tx = p.x+S.drift.x, ty = p.y+S.drift.y;
+    const k = Math.min(1, dt*14);
+    S.plan.x += (tx-S.plan.x)*k; S.plan.y += (ty-S.plan.y)*k;
+
+    // wrong-letter dwell -> corruption after DWELL_TIME
+    const nowMs = performance.now();
+    if(nowMs >= S.immuneUntil){
+      let worst=null, wd=1e9;
+      for(const lt of LETTERS){
+        if(lt.ch===need) continue;
+        if((S.letterImmune[lt.ch]||0) > nowMs) continue;
+        const d = Math.hypot(S.plan.x-lt.x, S.plan.y-lt.y);
+        if(d<42 && d<wd){ wd=d; worst=lt; }
+      }
+      if(worst){
+        if(S.dwell.letter!==worst.ch) S.dwell={letter:worst.ch, t:0};
+        S.dwell.t += dt;
+      } else S.dwell={letter:null, t:0};
+    } else S.dwell={letter:null, t:0};
+  }
+  // decay juice
+  S.shake = Math.max(0, S.shake - dt*30);
+  S.flash = Math.max(0, S.flash - dt*2.2);
+  // particles
+  for(const pt of S.particles){ pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=320*dt; pt.life-=dt; }
+  S.particles = S.particles.filter(pt=>pt.life>0);
+  for(const f of S.floaters){ f.y-=46*dt; f.life-=dt; }
+  S.floaters = S.floaters.filter(f=>f.life>0);
+  for(const c of S.confetti){ c.x+=c.vx*dt; c.y+=c.vy*dt; c.vy+=380*dt; c.rot+=c.vr*dt; c.life-=dt; }
+  S.confetti = S.confetti.filter(c=>c.life>0 && c.y<H+40);
+}
+
+function resolveTransitions(){
+  if(S.screen!=='board') return;
+  const word = WORDS[S.wordIdx];
+  const need = word[S.letterIdx];
+  const L = letterByCh(need);
+  // correct letter: advance on overlap
+  if(Math.hypot(S.plan.x-L.x, S.plan.y-L.y) < 50){ advanceLetter(); return; }
+  // wrong letter: corruption after DWELL_TIME dwell
+  if(S.dwell.letter && S.dwell.t>=DWELL_TIME){
+    const lt = letterByCh(S.dwell.letter);
+    if(lt) corrupt(lt);
+  }
+}
+
+/* ---------- juice ---------- */
+function burst(x,y,color,n,spd){
+  for(let i=0;i<(n||14);i++){
+    const a=Math.random()*Math.PI*2, s=(spd||160)*(0.4+Math.random());
+    S.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,
+      life:.5+Math.random()*.5,color,r:2+Math.random()*3});
+  }
+}
+function floater(x,y,text,color){
+  S.floaters.push({x,y,text,color:color||'#ffd166',life:1.1});
+}
+function confettiBurst(big){
+  const n = big?220:90;
+  const cols=['#ffd166','#ff9ecb','#7bf1d3','#a8c8ff','#ffb27b','#d3a8ff','#ff5d5d'];
+  for(let i=0;i<n;i++){
+    S.confetti.push({x:W/2+(Math.random()-.5)*300, y:big?120:260,
+      vx:(Math.random()-.5)*420, vy:-Math.random()*380-60,
+      rot:Math.random()*6.28, vr:(Math.random()-.5)*12,
+      w:5+Math.random()*6, h:3+Math.random()*4,
+      color:cols[i%cols.length], life:2.2+Math.random()*1.4});
+  }
+}
+
+/* ---------- game flow ---------- */
+function advanceLetter(){
+  const word = WORDS[S.wordIdx];
+  const L = letterByCh(word[S.letterIdx]);
+  burst(L.x, L.y, '#ffd166', 16, 200);
+  floater(L.x, L.y-44, 'SEALED', '#7bf1d3');
+  sfx.tick();
+  S.letterIdx++;
+  S.dwell = {letter:null, t:0};
+  if(S.letterIdx >= word.length) completeWord();
+  else updateWordUI();
+}
+
+function corrupt(lt){
+  const now = performance.now();
+  S.corruptions++;
+  S.stats.corruptions++;
+  S.flash = 1; S.shake = 11;
+  sfx.corrupt();
+  burst(S.plan.x, S.plan.y, '#ff3b5c', 18, 240);
+  floater(S.plan.x, S.plan.y-46, 'CORRUPTED', '#ff8fa0');
+  S.immuneUntil = now+600;
+  S.letterImmune[lt.ch] = now+1500;
+  S.dwell = {letter:null, t:0};
+  if(S.corruptions>=3) loseGood();
+  else { toast('CORRUPTION '+S.corruptions+' / 3'); updateWordUI(); }
+}
+
+function loseGood(){
+  S.goods--;
+  updateHud();
+  if(S.goods<=0){ gameOver(false); return; }
+  // word restarts from its first letter, corruptions reset
+  S.letterIdx=0; S.corruptions=0;
+  S.drift={x:0,y:0}; S.linger={}; S.dwell={letter:null,t:0};
+  sfx.law();
+  toast('A PAWNED GOOD IS TAKEN — THE WORD BEGINS AGAIN', 2200);
+  updateWordUI();
+}
+
+function completeWord(){
+  const c = S.corruptions;
+  const reward = c===0 ? 2 : 1;   // 3 corruptions restarts the word, never completes
+  S.tickets += reward;
+  S.stats.ticketsEarned += reward;
+  sfx.chime();
+  confettiBurst(false);
+  toast(c===0 ? 'A PERFECT WORD — +2 TICKETS' : 'WORD SEALED — +1 TICKET');
+  S.arm = {chalk:false, hand:false, lens:false}; // one-use relics consumed
+  S.lensMarks = [];
+  updateHud();
+  if(S.wordIdx>=5){ gameOver(true); return; }
+  S.screen='stall';
+  showStall();
+}
+
+function topTraps(n){
+  // strongest drift traps for the current word (for TRUE-NAME LENS)
+  const scored = LETTERS.map(lt=>({ch:lt.ch, s:trapMult(lt.ch)*driftLawMult()}));
+  scored.sort((a,b)=>b.s-a.s || (a.ch<b.ch?-1:1));
+  return scored.slice(0,n).map(o=>o.ch);
+}
+
+function startWord(i){
+  S.wordIdx=i; S.letterIdx=0; S.corruptions=0;
+  S.drift={x:0,y:0}; S.linger={}; S.dwell={letter:null,t:0};
+  S.plan={x:W/2,y:H/2};
+  S.pointer.down=false; S.pointer.x=W/2; S.pointer.y=H/2;
+  if(i>=1){
+    const law = LAWS[i];
+    S.laws.unshift(law);           // newest on top, never reversed
+    renderLaws();
+    sfx.law();
+    toast('NEW SPIRIT LAW: '+law.name, 2200);
+  }
+  S.lensMarks = S.arm.lens ? topTraps(3) : [];
+  S.ghosts = lawActive('ghosts') ? initGhosts(S.t) : [];
+  S.screen='board';
+  showScreen('board');
+  document.getElementById('laws').hidden = false;
+  document.getElementById('hud').hidden = false;
+  document.getElementById('hint').textContent =
+    'DRAG the planchette to the glowing letter: '+WORDS[i][0];
+  updateHud(); updateWordUI();
+}
+
+function buyRelic(id){
+  const r = RELICS.find(r=>r.id===id);
+  if(!r || S.bought[id] || S.tickets<r.price) return;
+  if(id==='candle' && S.goods>=3) return;
+  S.tickets -= r.price;
+  S.stats.ticketsSpent += r.price;
+  S.stats.relics++;
+  S.bought[id] = true;
+  if(id==='candle'){ S.goods = Math.min(3, S.goods+1); toast('A PAWNED GOOD RETURNS'); }
+  else { S.arm[id]=true; toast(r.name+' — armed for the next word'); }
+  sfx.buy();
+  updateHud(); renderStall();
+}
+
+function gameOver(win){
+  S.screen = win?'win':'lose';
+  const el = document.getElementById('end');
+  document.getElementById('endIcon').textContent = win?'\u{1F48D}':'\u{1F3DA}\uFE0F';
+  document.getElementById('endTitle').textContent = win?'THE RING IS YOURS':'THE SHOP TAKES YOU';
+  document.getElementById('endStats').innerHTML =
+    stat('Words spelled', (win?6:S.wordIdx)+' / 6') +
+    stat('Pawned goods left', S.goods+' / 3') +
+    stat('Corruptions suffered', S.stats.corruptions) +
+    stat('Tickets earned / spent', S.stats.ticketsEarned+' / '+S.stats.ticketsSpent) +
+    stat('Relics bought', S.stats.relics) +
+    (win ? '<p>The signet ring slides onto your finger. It is still warm.</p>'
+         : '<p>The shelves close in. Your name is written in the ledger now — in pencil, like all the others.</p>');
+  if(win){ sfx.win(); confettiBurst(true); } else sfx.lose();
+  el.hidden = false;
+}
+function stat(k,v){ return '<div class="stat"><b>'+k+':</b> '+v+'</div>'; }
+
+function retry(){
+  const muted=S.muted, actx=S.audioCtx;
+  S = freshState();
+  S.muted=muted; S.audioCtx=actx;
+  document.getElementById('end').hidden = true;
+  document.getElementById('stall').hidden = true;
+  document.getElementById('hud').hidden = true;
+  document.getElementById('laws').hidden = true;
+  showScreen('story1');
+}
+document.getElementById('retryBtn').addEventListener('click', retry);
+
+/* ---------- DOM: screens & HUD ---------- */
+const screens = ['story1','story2','stall','end'];
+function showScreen(name){
+  for(const s of screens) document.getElementById(s).hidden = (s!==name);
+  if(name==='board') for(const s of screens) document.getElementById(s).hidden = true;
+}
+document.getElementById('toStory2').addEventListener('click', ()=>{
+  showScreen('story2'); S.screen='story2';
+});
+document.getElementById('beginBtn').addEventListener('click', ()=>{
+  try{ ac(); }catch(e){}
+  startWord(0);
+});
+document.getElementById('nextWordBtn').addEventListener('click', ()=>{
+  document.getElementById('stall').hidden = true;
+  startWord(S.wordIdx+1);
+});
+
+function updateHud(){
+  const gr = document.getElementById('goodsRow');
+  gr.innerHTML='';
+  for(let i=0;i<3;i++){
+    const sp=document.createElement('span');
+    sp.className='g'+(i<S.goods?'':' lost');
+    sp.textContent=GOODS[i].icon;
+    sp.title=GOODS[i].name+(i<S.goods?'':' (taken)');
+    gr.appendChild(sp);
+  }
+  document.getElementById('ticketCount').textContent = S.tickets;
+}
+function updateWordUI(){
+  const word = WORDS[S.wordIdx];
+  document.getElementById('wantWord').textContent = word;
+  const tiles = document.getElementById('tiles');
+  tiles.innerHTML='';
+  for(let i=0;i<word.length;i++){
+    const sp=document.createElement('span');
+    sp.className='tile'+(i<S.letterIdx?' hit':'');
+    sp.textContent = i<S.letterIdx ? word[i] : '_';
+    tiles.appendChild(sp);
+  }
+  const cr = document.getElementById('corrRow');
+  cr.innerHTML = 'CORRUPTION ' +
+    [0,1,2].map(i=>'<span class="pip">'+(i<S.corruptions?'◆':'◇')+'</span>').join(' ');
+  if(S.letterIdx<word.length)
+    document.getElementById('hint').textContent =
+      'DRAG the planchette to the glowing letter: '+word[S.letterIdx];
+}
+function renderLaws(){
+  const list = document.getElementById('lawList');
+  list.innerHTML='';
+  if(!S.laws.length){ list.innerHTML='<div class="none">No laws yet. The dead are still polite.</div>'; return; }
+  S.laws.forEach((l,i)=>{
+    const d=document.createElement('div');
+    d.className='law';
+    d.innerHTML='<b>'+l.name+'</b> — '+l.desc+(i===0?'<span class="newtag">NEW</span>':'');
+    list.appendChild(d);
+  });
+}
+function showStall(){
+  S.bought = {};
+  document.getElementById('stallTicketCount').textContent = S.tickets;
+  renderStall();
+  document.getElementById('stall').hidden = false;
+}
+function renderStall(){
+  document.getElementById('stallTicketCount').textContent = S.tickets;
+  const grid = document.getElementById('stallGrid');
+  grid.innerHTML='';
+  for(const r of RELICS){
+    const sold = !!S.bought[r.id];
+    const afford = S.tickets>=r.price && !(r.id==='candle'&&S.goods>=3);
+    const d=document.createElement('div');
+    d.className='relic'+(sold?' sold':'');
+    d.innerHTML='<div class="ric">'+r.icon+'</div><h4>'+r.name+'</h4><p>'+r.desc+'</p>';
+    const b=document.createElement('button');
+    b.className='buy'; b.textContent = sold?'SOLD':'BUY — '+r.price+'🎟';
+    b.disabled = sold||!afford;
+    b.addEventListener('click', ()=>buyRelic(r.id));
+    d.appendChild(b);
+    grid.appendChild(d);
+  }
+}
+
+/* ---------- rendering ---------- */
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+
+function drawLetterTile(lt, need){
+  const isNeed = lt.ch===need;
+  const idx = lt.ch.charCodeAt(0)-65;
+  const fill = TILE_COLORS[idx % TILE_COLORS.length];
+  const pulse = isNeed ? 1+Math.sin(S.t*6)*0.08 : 1;
+  const r = lt.r*pulse;
+  ctx.save();
+  ctx.translate(lt.x, lt.y);
+  if(isNeed){
+    ctx.shadowColor='#ffd166'; ctx.shadowBlur=26+14*Math.sin(S.t*6);
+  }
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#0d0a08'; ctx.lineWidth = 5;
+  ctx.beginPath();
+  const rr=10;
+  ctx.roundRect(-r,-r,r*2,r*2,rr);
+  ctx.fill(); ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.fillStyle = '#14101f';
+  ctx.font = '900 30px "Trebuchet MS",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(lt.ch, 0, 2);
+  // lens skull marks
+  if(S.lensMarks.includes(lt.ch) && !isNeed){
+    ctx.font='20px sans-serif';
+    ctx.fillText('💀', 0, -r-16);
+  }
+  // dwell threat ring (telegraphs an imminent corruption)
+  if(S.dwell.letter===lt.ch && S.dwell.t>0){
+    const frac = Math.min(1, S.dwell.t/DWELL_TIME);
+    ctx.strokeStyle='#ff3b5c'; ctx.lineWidth=6;
+    ctx.beginPath();
+    ctx.arc(0,0,r+10,-Math.PI/2,-Math.PI/2+frac*Math.PI*2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawArrow(x1,y1,x2,y2,color){
+  const a=Math.atan2(y2-y1,x2-x1);
+  const len=Math.hypot(x2-x1,y2-y1);
+  if(len<8) return;
+  const al=0.35+0.3*Math.sin(S.t*10);
+  ctx.save();
+  ctx.globalAlpha=al;
+  ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.translate(x2,y2); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-12,-6); ctx.lineTo(-12,6); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawGhost(g){
+  ctx.save();
+  ctx.translate(g.x,g.y);
+  // telegraph ring (always visible — moving hazards must stay readable)
+  ctx.globalAlpha = g.pushing ? 0.85 : 0.4+0.15*Math.sin(S.t*5);
+  ctx.strokeStyle = g.pushing ? '#ff3b5c' : '#7bf1d3';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8,6]);
+  ctx.beginPath(); ctx.arc(0,0,85,0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  // ghost body
+  ctx.fillStyle='rgba(190,245,255,.92)';
+  ctx.strokeStyle='#0d0a08'; ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.arc(0,-6,20,Math.PI,0);
+  ctx.lineTo(20,14);
+  for(let i=0;i<3;i++){ ctx.lineTo(13-i*13, i%2? 22:14); }
+  ctx.lineTo(-20,14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#0d0a08';
+  ctx.beginPath(); ctx.arc(-7,-8,4,0,7); ctx.arc(7,-8,4,0,7); ctx.fill();
+  ctx.restore();
+}
+
+function drawPlanchette(){
+  const p=S.plan, need=WORDS[S.wordIdx][S.letterIdx];
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  if(S.pointer.down){ ctx.shadowColor='rgba(255,209,102,.7)'; ctx.shadowBlur=18; }
+  // wooden ring
+  ctx.fillStyle='#6b4226'; ctx.strokeStyle='#0d0a08'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.arc(0,0,30,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur=0;
+  // glass eye showing the needed letter
+  const gr=ctx.createRadialGradient(-4,-4,2,0,0,16);
+  gr.addColorStop(0,'rgba(220,250,255,.95)'); gr.addColorStop(1,'rgba(140,200,230,.85)');
+  ctx.fillStyle=gr; ctx.strokeStyle='#0d0a08'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#14101f'; ctx.font='900 15px "Trebuchet MS",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(need) ctx.fillText(need,0,1);
+  // pointer nub
+  ctx.fillStyle='#ffd166'; ctx.strokeStyle='#0d0a08'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(-8,28); ctx.lineTo(8,28); ctx.lineTo(0,42); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function render(){
+  ctx.save();
+  ctx.clearRect(0,0,W,H);
+  if(S.shake>0) ctx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);
+
+  // board: dark wood
+  ctx.fillStyle='#2b1a10'; ctx.strokeStyle='#0d0a08'; ctx.lineWidth=10;
+  ctx.beginPath(); ctx.roundRect(14,86,912,512,14); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle='rgba(255,209,102,.25)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.roundRect(30,102,880,480,10); ctx.stroke();
+
+  // decor: YES / NO / GOODBYE
+  ctx.fillStyle='rgba(255,233,168,.85)';
+  ctx.font='900 22px "Trebuchet MS",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('YES', 150, 130);
+  ctx.fillText('NO', 790, 130);
+  ctx.font='900 26px "Trebuchet MS",sans-serif';
+  ctx.fillText('GOODBYE', W/2, 562);
+
+  const need = S.screen==='board' ? WORDS[S.wordIdx][S.letterIdx] : null;
+
+  // drift-zone tint under active traps (subtle)
+  if(S.screen==='board'){
+    const zr=zoneRadius();
+    ctx.fillStyle='rgba(255,80,110,.05)';
+    for(const lt of LETTERS){
+      if(lt.ch===need) continue;
+      if((S.linger[lt.ch]||0)>0.03){
+        ctx.beginPath(); ctx.arc(lt.x,lt.y,zr,0,Math.PI*2); ctx.fill();
+      }
+    }
+  }
+
+  for(const lt of LETTERS) drawLetterTile(lt, need);
+
+  // telegraph arrows toward trapping letters (not on SILENT BOARD)
+  if(S.screen==='board' && !lawActive('silent') && S.pointer.down){
+    for(const lt of LETTERS){
+      if(lt.ch===need) continue;
+      if((S.linger[lt.ch]||0)>0.03){
+        drawArrow(S.plan.x, S.plan.y,
+          lt.x+(S.plan.x-lt.x)*0.28, lt.y+(S.plan.y-lt.y)*0.28, '#ff5d5d');
+      }
+    }
+  }
+
+  for(const g of S.ghosts) drawGhost(g);
+  if(S.screen==='board' || S.screen==='stall') drawPlanchette();
+
+  // particles
+  for(const pt of S.particles){
+    ctx.globalAlpha=Math.max(0,Math.min(1,pt.life*2));
+    ctx.fillStyle=pt.color;
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // floaters
+  ctx.textAlign='center';
+  for(const f of S.floaters){
+    ctx.globalAlpha=Math.max(0,Math.min(1,f.life));
+    ctx.font='900 18px "Trebuchet MS",sans-serif';
+    ctx.fillStyle=f.color;
+    ctx.strokeStyle='#0d0a08'; ctx.lineWidth=4;
+    ctx.strokeText(f.text,f.x,f.y); ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;
+  // confetti
+  for(const c of S.confetti){
+    ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rot);
+    ctx.globalAlpha=Math.max(0,Math.min(1,c.life));
+    ctx.fillStyle=c.color; ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h);
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+  // corruption flash (red vignette)
+  if(S.flash>0){
+    const vg=ctx.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,H*0.75);
+    vg.addColorStop(0,'rgba(255,30,60,0)');
+    vg.addColorStop(1,'rgba(255,30,60,'+(0.55*S.flash).toFixed(3)+')');
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+}
+
+/* ---------- pointer input ---------- */
+function toCanvas(e){
+  const r=canvas.getBoundingClientRect();
+  return { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H };
+}
+function setPointer(e){
+  const c=toCanvas(e);
+  S.pointer.x=clamp(c.x,0,W); S.pointer.y=clamp(c.y,0,H);
+}
+canvas.addEventListener('pointerdown', e=>{
+  if(S.screen!=='board') return;
+  e.preventDefault();
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+  setPointer(e);
+  const now=performance.now();
+  S.pointer.lx=S.pointer.x; S.pointer.ly=S.pointer.y; S.pointer.lt=now; S.pointer.speed=0;
+  S.pointer.down=true;
+  try{ ac(); }catch(err){}
+  stepPhysics(1/60);
+  resolveTransitions();
+});
+canvas.addEventListener('pointermove', e=>{
+  if(S.screen!=='board' || !S.pointer.down) return;
+  e.preventDefault();
+  setPointer(e);
+  stepPhysics(1/60);
+  resolveTransitions();
+});
+function releasePointer(){
+  S.pointer.down=false;
+  S.dwell={letter:null,t:0};
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* ---------- frame loop ---------- */
+let lastT=0;
+function frame(ts){
+  const dt=Math.min(0.05,(ts-lastT)/1000||0.016);
+  lastT=ts;
+  stepPhysics(dt);
+  resolveTransitions();
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- debug hooks for headless verification ---------- */
+window.__cold = {
+  get S(){ return S; },
+  LETTERS, WORDS, LAWS, RELICS,
+  lawActive, driftLawMult, trapMult, zoneRadius, topTraps,
+  buyRelic, startWord, corrupt, advanceLetter, completeWord, gameOver, retry,
+  showStall, renderLaws,
+  letterXY(ch){ const l=letterByCh(ch); return {x:l.x,y:l.y}; },
+  canvasXY(ch){
+    const r=canvas.getBoundingClientRect();
+    const l=letterByCh(ch);
+    return {x:r.left+l.x/W*r.width, y:r.top+l.y/H*r.height};
+  }
+};
+</script>
+</body>
+</html>

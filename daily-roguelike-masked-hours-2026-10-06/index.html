@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Daily Roguelike — Masked Hours (2026-10-06)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@500;700&display=swap');
+    :root {
+      color-scheme: light dark;
+      --paper:#f2efda; --ink:#121313; --panel:#ffdd55; --panel2:#76e5c0;
+      --pink:#ff6f91; --red:#d82e4d; --muted:#5d5f58; --shadow:#121313;
+      --game:#191d22; --line:#31383c;
+    }
+    @media (prefers-color-scheme:dark){
+      :root{--paper:#17191b;--ink:#f3efd6;--panel:#d8b82f;--panel2:#3fb693;--pink:#ff759a;--red:#ff4d68;--muted:#b7b7aa;--shadow:#050606;--game:#111417;--line:#30383b}
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);font-family:'IBM Plex Mono',monospace}
+    body{min-height:100vh;overflow-x:hidden;background-image:linear-gradient(90deg,transparent 49px,color-mix(in srgb,var(--ink) 6%,transparent) 50px),linear-gradient(transparent 49px,color-mix(in srgb,var(--ink) 6%,transparent) 50px);background-size:50px 50px}
+    button{font:700 15px 'IBM Plex Mono',monospace;color:#101212;background:#fff06a;border:3px solid #101212;border-radius:0;padding:13px 18px;box-shadow:6px 6px 0 #101212;cursor:pointer;text-transform:uppercase;transition:transform .08s,box-shadow .08s}
+    button:hover{background:#76e5c0} button:active{transform:translate(4px,4px);box-shadow:2px 2px 0 #101212}
+    #app{width:min(1240px,100%);margin:0 auto;padding:12px clamp(10px,2vw,26px) 24px}
+    .hud{display:grid;grid-template-columns:1.15fr 1fr 1fr 1.8fr .85fr;gap:8px;margin-bottom:10px}
+    .stat{position:relative;background:var(--panel);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--shadow);padding:7px 10px;min-height:58px;overflow:hidden}
+    .stat:nth-child(2){background:var(--pink)} .stat:nth-child(3){background:var(--panel2)} .stat:nth-child(4){background:#f4f0d9}.stat:nth-child(5){background:#9c8cff}
+    @media (prefers-color-scheme:dark){.stat:nth-child(4){background:#d7d2bc;color:#111}}
+    .label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:5px;color:#111}
+    .value{font:400 21px 'Archivo Black',sans-serif;color:#101212;line-height:1}
+    .pips{display:flex;gap:6px}.pip{width:18px;height:18px;border:3px solid #111;background:#e7efd8;transform:rotate(45deg)}.pip.sick{background:#b80935;box-shadow:0 0 0 2px #ff8ba4 inset}
+    .timer-track{height:15px;border:3px solid #111;background:#e6e0c6;position:relative}.timer-fill{height:100%;width:100%;background:#111;transform-origin:left}
+    .dash-mark{width:30px;height:20px;border:3px solid #111;position:relative;overflow:hidden}.dash-fill{position:absolute;inset:0;background:#f6f0d5;transform-origin:bottom}
+    .dash-mark:after{content:'»';position:absolute;left:5px;top:-7px;font:24px 'Archivo Black',sans-serif;color:#111}
+    .layout{display:grid;grid-template-columns:minmax(0,960px) 220px;gap:14px;align-items:start}
+    .stage-shell{position:relative;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--shadow);background:#111;overflow:hidden;isolation:isolate}
+    canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;background:var(--game);image-rendering:auto}
+    .crt{pointer-events:none;position:absolute;inset:0;z-index:5;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0,rgba(255,255,255,.018) 1px,transparent 1px,transparent 4px);mix-blend-mode:screen}
+    .vignette{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 35%,rgba(170,0,30,.92) 110%)}
+    .vignette.flash{animation:ouch .48s ease-out}@keyframes ouch{0%{opacity:.95}100%{opacity:0}}
+    .white-flash{position:absolute;inset:0;background:#fff;mix-blend-mode:screen;opacity:0;z-index:6;pointer-events:none}.white-flash.pop{animation:pop .13s steps(2)}@keyframes pop{50%{opacity:.75}}
+    .banner{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:8;background:#111;color:#fff06a;border:3px solid #fff06a;padding:9px 13px;box-shadow:5px 5px 0 rgba(0,0,0,.8);font-weight:700;text-align:center;max-width:80%;opacity:0;pointer-events:none}.banner.show{animation:banner 2.6s ease both}@keyframes banner{0%{opacity:0;transform:translate(-50%,-12px)}10%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+    aside{background:var(--panel2);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--shadow);padding:14px;color:#111;min-height:170px}
+    aside h2{font:18px 'Archivo Black',sans-serif;margin:0 0 12px;border-bottom:3px solid #111;padding-bottom:8px}
+    #laws{padding:0;margin:0;list-style:none}.law{background:#f4f0d9;border:2px solid #111;padding:8px;margin:0 0 9px;font-weight:700;font-size:12px}.law:before{content:'◆ ';color:#d82e4d}.no-laws{font-size:12px;line-height:1.5;color:#173229}
+    .key{display:inline-grid;place-items:center;min-width:25px;height:25px;border:2px solid #111;background:#f4f0d9;color:#111;box-shadow:2px 2px 0 #111;font-weight:700;margin-right:3px}
+    .side-note{font-size:11px;line-height:1.45;color:#173229;border-top:2px solid #111;margin-top:12px;padding-top:10px}
+    .overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:rgba(8,10,11,.86)}.overlay[hidden]{display:none}
+    .card{width:min(570px,100%);background:var(--panel);color:#111;border:4px solid #111;box-shadow:12px 12px 0 #000;padding:clamp(22px,5vw,42px);position:relative}
+    .card:before{content:'';position:absolute;width:18px;height:18px;background:#111;right:14px;top:14px;box-shadow:-28px 0 0 #111}
+    .card.story{background:#f38aa1}.card.onboard{background:#76e5c0;width:min(720px,100%)}
+    .step{font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;margin-bottom:17px}.story p{font:clamp(24px,5vw,38px)/1.17 'Archivo Black',sans-serif;margin:0 0 30px;letter-spacing:-.03em}
+    .onboard h2,.end h2{font:clamp(31px,7vw,56px)/.95 'Archivo Black',sans-serif;margin:0 0 18px;letter-spacing:-.04em}
+    .onboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0 21px}.brief{background:#f4f0d9;border:3px solid #111;padding:11px;font-size:12px;line-height:1.45}.brief strong{font:14px 'Archivo Black',sans-serif;display:block;margin-bottom:4px}.brief.mastery{grid-column:1/-1;background:#fff06a}
+    .end{text-align:center;background:#ffdd55}.end p{font-size:16px}.score{font:52px 'Archivo Black',sans-serif;margin:8px 0 22px}.reason{font-weight:700;line-height:1.5}
+    .jiggle{animation:jiggle .28s steps(3)}@keyframes jiggle{25%{transform:rotate(-3deg) scale(1.08)}50%{transform:rotate(3deg)}75%{transform:rotate(-2deg)}}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+    @media(max-width:900px){.hud{grid-template-columns:repeat(3,1fr)}.stat:nth-child(4){grid-column:span 2}.layout{grid-template-columns:1fr}aside{min-height:0}.side-note{display:none}}
+    @media(max-width:560px){#app{padding:7px}.hud{grid-template-columns:repeat(2,1fr)}.stat{min-height:50px;padding:6px}.stat:nth-child(4){grid-column:span 2}.stat:nth-child(5){position:absolute;right:12px;top:67px;z-index:9;width:70px}.layout{gap:8px}.stage-shell{box-shadow:4px 4px 0 var(--shadow)}aside{padding:9px;display:grid;grid-template-columns:100px 1fr;gap:8px}aside h2{border:0;margin:0;font-size:14px}.law{margin-bottom:4px;padding:5px}.onboard-grid{grid-template-columns:1fr}.brief.mastery{grid-column:1}.card{padding:22px}.story p{font-size:25px}}
+    @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;animation-iteration-count:1!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <main id="app" aria-label="Masked Hours game">
+    <section class="hud" aria-label="Run status">
+      <div class="stat" id="vialStat"><div class="label">Cure delivered</div><div class="value" id="vials">0 / 6</div></div>
+      <div class="stat" id="infectionStat"><div class="label">Infection</div><div class="pips" id="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
+      <div class="stat"><div class="label">Night</div><div class="value" id="night">1 / 7</div></div>
+      <div class="stat"><div class="label">Dawn · <span id="seconds">45.0</span>s</div><div class="timer-track"><div class="timer-fill" id="timerFill"></div></div></div>
+      <div class="stat"><div class="label">Dash</div><div class="dash-mark"><div class="dash-fill" id="dashFill"></div></div></div>
+    </section>
+    <div class="layout">
+      <section class="stage-shell" id="stageShell">
+        <canvas id="game" width="960" height="600" aria-label="Top-down walled city streets with ward doors, rat swarms, plague doctors, and a hooded courier"></canvas>
+        <div class="crt"></div><div class="white-flash" id="whiteFlash"></div><div class="vignette" id="vignette"></div><div class="banner" id="banner"></div>
+      </section>
+      <aside aria-label="Night laws and controls">
+        <h2>NIGHT LAWS</h2>
+        <div><ul id="laws"><li class="no-laws">No new law.<br>The routes still repeat.</li></ul></div>
+        <div class="side-note"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> MOVE<br><br><span class="key">SPC</span> DASH<br><br>Hold still inside a glowing threshold to deliver.</div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="overlay" id="intro">
+    <section class="card story" id="story1">
+      <div class="step">I · The bargain</div>
+      <p>The plague-doctor made you a bargain: carry her cure through the quarantined streets, and she will not write your name in the ledger.</p>
+      <button id="next1">Turn the page</button>
+    </section>
+    <section class="card story" id="story2" hidden>
+      <div class="step">II · Seven nights</div>
+      <p>Dawn always comes. The city always resets. But you remember everything — the patrols, the rats, the routes. Seven nights. That is all you get.</p>
+      <button id="next2">Learn the route</button>
+    </section>
+    <section class="card onboard" id="onboard" hidden>
+      <div class="step">III · Your instructions</div>
+      <h2>CARRY THE CURE.</h2>
+      <div class="onboard-grid">
+        <div class="brief"><strong>GOAL</strong>Deliver cure vials to all 6 ward doors before the end of night 7.</div>
+        <div class="brief"><strong>MOVE + DASH</strong>WASD / arrows to move. SPACE to dash. Dash grants brief invulnerability; its cooldown is shown.</div>
+        <div class="brief"><strong>DELIVER</strong>Stand in a ward door’s glowing threshold for 1.2 seconds without moving. The ring fills.</div>
+        <div class="brief"><strong>RUN OVER</strong>Touching rats or doctors = 1 infection. 3 infections = run over. Dawn of night 7 without all vials delivered = run over.</div>
+        <div class="brief mastery"><strong>MASTERY</strong>Every rat and doctor walks the exact same route every night. Learn them.</div>
+      </div>
+      <button id="begin">Begin the nights</button>
+    </section>
+  </div>
+
+  <div class="overlay" id="endOverlay" hidden>
+    <section class="card end">
+      <div class="step" id="endKicker">The ledger closes</div>
+      <h2 id="endTitle">DAWN TOOK YOU.</h2>
+      <p class="reason" id="endReason"></p>
+      <div class="label">Score</div><div class="score" id="score">0</div>
+      <button id="retry">Retry the seven nights</button>
+    </section>
+  </div>
+
+<script>
+(function(){
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=960,H=600,NIGHT_LENGTH=45,DASH_CD=1.6;
+const ui={vials:document.getElementById('vials'),pips:[...document.querySelectorAll('.pip')],night:document.getElementById('night'),seconds:document.getElementById('seconds'),timer:document.getElementById('timerFill'),dash:document.getElementById('dashFill'),laws:document.getElementById('laws'),banner:document.getElementById('banner'),vignette:document.getElementById('vignette'),white:document.getElementById('whiteFlash'),vialStat:document.getElementById('vialStat'),infectionStat:document.getElementById('infectionStat')};
+const keys={}; let state='intro',last=0,audio=null,shake=0,particles=[],elapsed=0;
+const player={x:480,y:520,vx:0,vy:0,r:13,facingX:0,facingY:-1,dashCd:0,dashTime:0,invuln:0,channel:null,channelT:0};
+let night=1,timeLeft=NIGHT_LENGTH,infection=0,delivered=new Set();
+const walls=[
+ {x:170,y:95,w:180,h:110},{x:610,y:95,w:180,h:110},
+ {x:380,y:235,w:200,h:128},{x:170,y:395,w:180,h:110},{x:610,y:395,w:180,h:110}
+];
+const doors=[
+ {x:260,y:220,icon:'feather',name:'FEATHER WARD'},
+ {x:700,y:220,icon:'bell',name:'BELL WARD'},
+ {x:365,y:298,icon:'rue',name:'RUE WARD'},
+ {x:595,y:298,icon:'candle',name:'CANDLE WARD'},
+ {x:260,y:380,icon:'mask',name:'MASK WARD'},
+ {x:700,y:380,icon:'bone',name:'BONE WARD'}
+];
+const ratDefs=[
+ {path:[[95,270],[330,270],[330,360],[95,360]],speed:58,phase:.12},
+ {path:[[410,78],[550,78],[550,215],[410,215]],speed:64,phase:.5},
+ {path:[[625,525],[860,525],[860,285],[800,285],[800,525]],speed:61,phase:.76},
+ {path:[[455,420],[550,420],[550,555],[455,555]],speed:70,phase:.23,stray:true}
+];
+const docDefs=[
+ {a:[110,235],b:[580,235],speed:45,phase:.18},
+ {a:[850,350],b:[370,350],speed:43,phase:.61}
+];
+let rats=[],doctors=[];
+const haunts=[
+ '',
+ 'The doctor has started nailing the shutters herself.',
+ 'The bells ring once. No hand pulls the ropes.',
+ 'Fresh ink appears beside your name.',
+ 'The rats know which pockets hold the vials.',
+ 'A second shadow now keeps pace with yours.',
+ 'The eastern sky bruises. There will be no eighth night.'
+];
+function resetActors(){
+  player.x=480;player.y=548;player.vx=player.vy=0;player.dashCd=player.dashTime=player.invuln=0;player.channel=null;player.channelT=0;
+  rats=ratDefs.filter(r=>!r.stray||night>=6).map(def=>({def,t:def.phase*routeLength(def.path)}));
+  doctors=docDefs.map(def=>({def,t:def.phase*2*dist(def.a,def.b),x:0,y:0}));
+}
+function fullReset(){night=1;timeLeft=NIGHT_LENGTH;infection=0;delivered=new Set();particles=[];shake=0;elapsed=0;resetActors();updateLaws();updateHUD();}
+function dist(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1])}
+function routeLength(path){let n=0;for(let i=0;i<path.length;i++)n+=dist(path[i],path[(i+1)%path.length]);return n}
+function routePoint(path,t){const total=routeLength(path);t=((t%total)+total)%total;for(let i=0;i<path.length;i++){const a=path[i],b=path[(i+1)%path.length],d=dist(a,b);if(t<=d){const q=t/d;return {x:a[0]+(b[0]-a[0])*q,y:a[1]+(b[1]-a[1])*q,ang:Math.atan2(b[1]-a[1],b[0]-a[0])}}t-=d}return{x:path[0][0],y:path[0][1],ang:0}}
+function updateLaws(){let html='';if(night>=6)html+='<li class="law">A STRAY PACK JOINS THE HUNT.</li>';if(night>=4)html+='<li class="law">THE DOCTORS WALK FASTER.</li>';if(!html)html='<li class="no-laws">No new law.<br>The routes still repeat.</li>';ui.laws.innerHTML=html}
+function updateHUD(){
+  ui.vials.textContent=delivered.size+' / 6';ui.night.textContent=night+' / 7';ui.seconds.textContent=Math.max(0,timeLeft).toFixed(1);
+  ui.timer.style.transform='scaleX('+Math.max(0,timeLeft/NIGHT_LENGTH)+')';ui.dash.style.transform='scaleY('+Math.max(0,1-player.dashCd/DASH_CD)+')';
+  ui.pips.forEach((p,i)=>p.classList.toggle('sick',i<infection));
+}
+function jiggle(el){el.classList.remove('jiggle');void el.offsetWidth;el.classList.add('jiggle')}
+function sound(type){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);let f=220,d=.08;if(type==='dash'){f=520;d=.055;o.type='square'}if(type==='deliver'){f=880;d=.18;o.type='triangle'}if(type==='hit'){f=90;d=.22;o.type='sawtooth'}if(type==='dawn'){f=150;d=.3;o.type='triangle'}o.frequency.setValueAtTime(f,audio.currentTime);if(type==='deliver')o.frequency.exponentialRampToValueAtTime(1320,audio.currentTime+d);g.gain.setValueAtTime(.055,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.start();o.stop(audio.currentTime+d)}catch(e){}
+}
+function burst(x,y,colors,count=22){for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,s=55+Math.random()*150;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.6+Math.random()*.6,max:1.2,color:colors[i%colors.length],size:3+Math.random()*5})}}
+function dash(){if(state!=='play'||player.dashCd>0)return;let dx=player.vx,dy=player.vy;if(Math.hypot(dx,dy)<5){dx=player.facingX;dy=player.facingY}const l=Math.hypot(dx,dy)||1;player.vx=dx/l*480;player.vy=dy/l*480;player.dashTime=.25;player.dashCd=DASH_CD;player.channel=null;player.channelT=0;sound('dash');for(let i=0;i<9;i++)particles.push({x:player.x,y:player.y,vx:-dx/l*(40+i*10)+(Math.random()-.5)*40,vy:-dy/l*(40+i*10)+(Math.random()-.5)*40,life:.22+i*.025,max:.45,color:i%2?'#76e5c0':'#fff06a',size:4+i*.4})}
+function circleRect(cx,cy,r,rect){const x=Math.max(rect.x,Math.min(cx,rect.x+rect.w)),y=Math.max(rect.y,Math.min(cy,rect.y+rect.h));return Math.hypot(cx-x,cy-y)<r}
+function resolveWalls(){
+  player.x=Math.max(26,Math.min(W-26,player.x));player.y=Math.max(26,Math.min(H-26,player.y));
+  for(const w of walls){if(circleRect(player.x,player.y,player.r,w)){const dl=Math.abs(player.x-w.x),dr=Math.abs(player.x-(w.x+w.w)),dt=Math.abs(player.y-w.y),db=Math.abs(player.y-(w.y+w.h)),m=Math.min(dl,dr,dt,db);if(m===dl){player.x=w.x-player.r;player.vx=Math.min(0,player.vx)}else if(m===dr){player.x=w.x+w.w+player.r;player.vx=Math.max(0,player.vx)}else if(m===dt){player.y=w.y-player.r;player.vy=Math.min(0,player.vy)}else{player.y=w.y+w.h+player.r;player.vy=Math.max(0,player.vy)}}}
+}
+function hit(ex,ey){if(player.invuln>0||player.dashTime>0||state!=='play')return;infection++;player.invuln=1.5;player.channel=null;player.channelT=0;let dx=player.x-ex,dy=player.y-ey,l=Math.hypot(dx,dy)||1;player.vx=dx/l*360;player.vy=dy/l*360;shake=14;sound('hit');jiggle(ui.infectionStat);ui.vignette.classList.remove('flash');void ui.vignette.offsetWidth;ui.vignette.classList.add('flash');burst(player.x,player.y,['#d82e4d','#ff6f91','#111'],18);if(infection>=3)end(false,'The infection reached the third mark.')}
+function deliver(index){if(delivered.has(index)||timeLeft<=0)return;delivered.add(index);player.channel=null;player.channelT=0;sound('deliver');burst(doors[index].x,doors[index].y,['#fff06a','#76e5c0','#ff6f91','#f4f0d9'],38);jiggle(ui.vialStat);ui.white.classList.remove('pop');void ui.white.offsetWidth;ui.white.classList.add('pop');showBanner(doors[index].name+' — CURE RECEIVED');if(delivered.size===6)end(true,'All six wards received the cure before dawn.')}
+function showBanner(text){ui.banner.textContent=text;ui.banner.classList.remove('show');void ui.banner.offsetWidth;ui.banner.classList.add('show')}
+function advanceNight(){if(state!=='play')return;player.channel=null;player.channelT=0;sound('dawn');if(night>=7){end(false,'The seventh dawn arrived with wards still dark.');return}night++;timeLeft=NIGHT_LENGTH;resetActors();updateLaws();updateHUD();showBanner('NIGHT '+night+' · '+haunts[night-1])}
+function end(win,reason){state='end';const remaining=Math.max(0,7-night);const score=delivered.size*100+remaining*150;document.getElementById('endKicker').textContent=win?'The cure holds':'The ledger closes';document.getElementById('endTitle').textContent=win?'CITY OUTLIVES DAWN.':'DAWN TOOK YOU.';document.getElementById('endReason').textContent=reason;document.getElementById('score').textContent=score;document.getElementById('endOverlay').hidden=false}
+function update(dt){
+  if(state!=='play')return;elapsed+=dt;timeLeft-=dt;if(timeLeft<=0){timeLeft=0;updateHUD();advanceNight();return}
+  player.dashCd=Math.max(0,player.dashCd-dt);player.invuln=Math.max(0,player.invuln-dt);player.dashTime=Math.max(0,player.dashTime-dt);
+  let ix=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),iy=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0),moving=ix||iy;
+  if(moving){const l=Math.hypot(ix,iy);ix/=l;iy/=l;player.facingX=ix;player.facingY=iy}
+  if(player.dashTime<=0){const accel=820,max=175,drag=Math.pow(.0005,dt);player.vx+=ix*accel*dt;player.vy+=iy*accel*dt;if(!moving){player.vx*=drag;player.vy*=drag}const sp=Math.hypot(player.vx,player.vy);if(sp>max){player.vx=player.vx/sp*max;player.vy=player.vy/sp*max}}
+  else if(Math.random()<.85)particles.push({x:player.x,y:player.y,vx:-player.vx*.12+(Math.random()-.5)*25,vy:-player.vy*.12+(Math.random()-.5)*25,life:.22,max:.22,color:Math.random()<.5?'#76e5c0':'#fff06a',size:3+Math.random()*6});
+  player.x+=player.vx*dt;player.y+=player.vy*dt;resolveWalls();
+  for(const r of rats){r.t+=r.def.speed*dt;const p=routePoint(r.def.path,r.t);r.x=p.x;r.y=p.y;r.ang=p.ang;if(Math.hypot(player.x-r.x,player.y-r.y)<25)hit(r.x,r.y)}
+  for(const d of doctors){const len=dist(d.def.a,d.def.b),cycle=len*2;d.t+=(d.def.speed*(night>=4?1.1:1))*dt;let t=d.t%cycle;if(t>len)t=cycle-t;const q=t/len;d.x=d.def.a[0]+(d.def.b[0]-d.def.a[0])*q;d.y=d.def.a[1]+(d.def.b[1]-d.def.a[1])*q;d.dir=t===d.t%cycle?1:-1;if(Math.hypot(player.x-d.x,player.y-d.y)<29)hit(d.x,d.y)}
+  let candidate=-1;if(!moving&&player.dashTime<=0&&Math.hypot(player.vx,player.vy)<13){for(let i=0;i<doors.length;i++)if(!delivered.has(i)&&Math.hypot(player.x-doors[i].x,player.y-doors[i].y)<32){candidate=i;break}}
+  if(candidate>=0){if(player.channel===candidate)player.channelT+=dt;else{player.channel=candidate;player.channelT=0}if(player.channelT>=1.2)deliver(candidate)}else{player.channel=null;player.channelT=0}
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt;p.life-=dt;p.vx*=Math.pow(.2,dt)}particles=particles.filter(p=>p.life>0);shake=Math.max(0,shake-35*dt);updateHUD();
+}
+function draw(){
+  ctx.save();ctx.clearRect(0,0,W,H);if(shake){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)}drawCity();drawRoutes();doors.forEach(drawDoor);rats.forEach(drawRats);doctors.forEach(drawDoctor);drawParticles();drawPlayer();ctx.restore();
+}
+function drawCity(){
+  ctx.fillStyle='#171b20';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#2d3539';ctx.lineWidth=2;for(let x=-H;x<W;x+=42){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+H,H);ctx.stroke()}
+  ctx.fillStyle='#22292d';ctx.fillRect(18,18,W-36,H-36);ctx.strokeStyle='#090b0c';ctx.lineWidth=16;ctx.strokeRect(18,18,W-36,H-36);
+  ctx.strokeStyle='#475057';ctx.lineWidth=1;for(let y=65;y<H;y+=42){ctx.beginPath();ctx.moveTo(24,y);ctx.lineTo(W-24,y);ctx.stroke()}
+  for(const w of walls){ctx.fillStyle='#0c0e10';ctx.fillRect(w.x,w.y,w.w,w.h);ctx.fillStyle='#272d31';ctx.fillRect(w.x+7,w.y+7,w.w-14,w.h-14);ctx.strokeStyle='#050607';ctx.lineWidth=5;ctx.strokeRect(w.x,w.y,w.w,w.h);for(let x=w.x+18;x<w.x+w.w-10;x+=35){ctx.fillStyle='#101315';ctx.fillRect(x,w.y+19,18,28)}}
+  ctx.fillStyle='#111519';ctx.beginPath();ctx.arc(480,299,48,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#4a5258';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#30383d';ctx.fillRect(462,263,36,72);ctx.fillStyle='#0b0d0e';ctx.fillRect(471,278,18,42);
+  ctx.fillStyle='#d4cead';ctx.font='700 10px IBM Plex Mono';ctx.textAlign='center';ctx.fillText('THE QUARANTINE REMEMBERS',480,590);
+}
+function drawRoutes(){ctx.save();ctx.setLineDash([2,10]);ctx.lineCap='round';ctx.lineWidth=3;ctx.strokeStyle='rgba(255,221,85,.34)';for(const r of rats){const p=r.def.path;ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();ctx.stroke()}ctx.strokeStyle='rgba(118,229,192,.35)';ctx.setLineDash([7,10]);for(const d of doctors){ctx.beginPath();ctx.moveTo(...d.def.a);ctx.lineTo(...d.def.b);ctx.stroke()}ctx.restore()}
+function drawDoor(d,i){
+  const done=delivered.has(i),pulse=.5+.5*Math.sin(elapsed*4+i);ctx.save();ctx.translate(d.x,d.y);ctx.fillStyle=done?'rgba(118,229,192,'+(.22+.16*pulse)+')':'rgba(255,221,85,'+(.11+.08*pulse)+')';ctx.beginPath();ctx.arc(0,0,39+4*pulse,0,Math.PI*2);ctx.fill();ctx.strokeStyle=done?'#76e5c0':'#ffdd55';ctx.lineWidth=3;ctx.setLineDash([5,5]);ctx.beginPath();ctx.arc(0,0,31,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=done?'#76e5c0':'#d8d1b2';ctx.strokeStyle='#070808';ctx.lineWidth=4;ctx.fillRect(-18,-24,36,48);ctx.strokeRect(-18,-24,36,48);ctx.fillStyle='#16191b';ctx.fillRect(-11,-14,22,31);ctx.strokeStyle=done?'#76e5c0':'#ffdd55';ctx.lineWidth=2;drawIcon(d.icon);if(player.channel===i){ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.beginPath();ctx.arc(0,0,37,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,player.channelT/1.2));ctx.stroke()}ctx.restore()
+}
+function drawIcon(icon){ctx.save();ctx.strokeStyle=ctx.strokeStyle;ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2.5;ctx.lineCap='round';if(icon==='feather'){ctx.rotate(-.5);ctx.beginPath();ctx.moveTo(-7,11);ctx.quadraticCurveTo(11,-12,7,-14);ctx.quadraticCurveTo(-9,-7,-7,11);ctx.stroke();ctx.beginPath();ctx.moveTo(-8,13);ctx.lineTo(7,-12);ctx.stroke()}else if(icon==='bell'){ctx.beginPath();ctx.arc(0,2,8,Math.PI,0);ctx.lineTo(9,8);ctx.lineTo(-9,8);ctx.closePath();ctx.stroke();ctx.beginPath();ctx.arc(0,11,2,0,Math.PI*2);ctx.fill()}else if(icon==='rue'){ctx.beginPath();ctx.moveTo(0,14);ctx.lineTo(0,-13);ctx.stroke();for(let y=-8;y<10;y+=7){ctx.beginPath();ctx.ellipse(y%2?5:-5,y,5,2.5,y%2?.5:-.5,0,Math.PI*2);ctx.stroke()}}else if(icon==='candle'){ctx.strokeRect(-5,-3,10,15);ctx.beginPath();ctx.moveTo(0,-5);ctx.quadraticCurveTo(-7,-10,0,-15);ctx.quadraticCurveTo(7,-9,0,-5);ctx.stroke()}else if(icon==='mask'){ctx.beginPath();ctx.ellipse(-3,-3,7,10,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(1,-2);ctx.lineTo(13,2);ctx.lineTo(2,5);ctx.stroke();ctx.fillRect(-6,-5,2,2)}else{ctx.rotate(.7);ctx.beginPath();ctx.moveTo(-8,-9);ctx.lineTo(8,9);ctx.stroke();for(const s of [-1,1]){ctx.beginPath();ctx.arc(-9+s*2,-10-s*2,3,0,Math.PI*2);ctx.arc(9+s*2,10-s*2,3,0,Math.PI*2);ctx.fill()}}ctx.restore()}
+function drawRats(r){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.ang);for(let i=0;i<5;i++){const ox=(i%3-1)*8,oy=(Math.floor(i/3)-.35)*10+Math.sin(elapsed*12+i)*2;ctx.save();ctx.translate(ox,oy);ctx.strokeStyle='#090a0a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,2);ctx.quadraticCurveTo(-13,8,-17,2);ctx.stroke();ctx.fillStyle=i%2?'#59504c':'#73625b';ctx.beginPath();ctx.ellipse(1,0,7,4,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#ff315c';ctx.beginPath();ctx.arc(5,-1,1.3,0,Math.PI*2);ctx.fill();ctx.restore()}ctx.restore()}
+function drawDoctor(d,index){ctx.save();ctx.translate(d.x,d.y);const sway=Math.sin(elapsed*4+index)*.16;ctx.fillStyle='rgba(255,210,85,.12)';ctx.beginPath();ctx.arc(18,18,54,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(255,218,93,.32)';ctx.lineWidth=2;ctx.stroke();ctx.rotate(sway);ctx.fillStyle='#060708';ctx.strokeStyle='#000';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-12,-9);ctx.quadraticCurveTo(-23,16,-21,31);ctx.lineTo(22,31);ctx.quadraticCurveTo(20,9,11,-9);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(0,-14,14,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e8e4cf';ctx.strokeStyle='#090909';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(-1,-14,10,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(5,-15);ctx.lineTo(23,-10);ctx.lineTo(6,-6);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#0b0b0b';ctx.beginPath();ctx.arc(-4,-16,2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c79928';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(10,3);ctx.lineTo(19,17);ctx.stroke();ctx.fillStyle='#ffd857';ctx.strokeStyle='#090909';ctx.fillRect(14,14,10,13);ctx.strokeRect(14,14,10,13);ctx.restore()}
+function drawPlayer(){if(player.invuln>0&&Math.floor(player.invuln*12)%2===0)return;ctx.save();ctx.translate(player.x,player.y);ctx.rotate(Math.atan2(player.facingY,player.facingX)+Math.PI/2);ctx.fillStyle='#111';ctx.strokeStyle='#050505';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-16);ctx.quadraticCurveTo(-17,-5,-14,16);ctx.lineTo(14,16);ctx.quadraticCurveTo(17,-5,0,-16);ctx.fill();ctx.stroke();ctx.fillStyle='#ff6f91';ctx.strokeStyle='#070707';ctx.fillRect(8,-1,11,15);ctx.strokeRect(8,-1,11,15);ctx.fillStyle='#75e2bf';ctx.beginPath();ctx.arc(0,-8,6,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#0b0b0b';ctx.fillRect(-3,-9,2,2);ctx.fillRect(3,-9,2,2);ctx.restore()}
+function drawParticles(){for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size)}ctx.globalAlpha=1}
+function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='Space'&&!e.repeat)dash()});
+window.addEventListener('keyup',e=>{keys[e.code]=false});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.getElementById('next1').onclick=()=>{sound('dash');document.getElementById('story1').hidden=true;document.getElementById('story2').hidden=false};
+document.getElementById('next2').onclick=()=>{document.getElementById('story2').hidden=true;document.getElementById('onboard').hidden=false};
+document.getElementById('begin').onclick=()=>{document.getElementById('intro').hidden=true;fullReset();state='play';last=performance.now();showBanner('NIGHT 1 · THE ROUTES BEGIN')};
+document.getElementById('retry').onclick=()=>{document.getElementById('endOverlay').hidden=true;fullReset();state='play';last=performance.now();showBanner('NIGHT 1 · TRY AGAIN')};
+resetActors();updateHUD();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

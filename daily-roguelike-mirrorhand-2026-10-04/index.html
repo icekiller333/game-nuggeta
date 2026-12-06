@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Daily Roguelike — Mirrorhand (2026-10-04)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=IBM+Plex+Mono:wght@500;600;700&display=swap');
+    :root {
+      color-scheme: light dark;
+      --ink:#101010;
+      --paper:#fffdf8;
+      --pink:#ff8fcf;
+      --cyan:#71e8ed;
+      --yellow:#ffe34f;
+      --red:#e92f45;
+      --orange:#ff8a34;
+      --green:#54db86;
+      --muted:#58505c;
+      --panel:rgba(255,253,248,.9);
+      --back:#342c58;
+      --shadow:#101010;
+      --noise:rgba(16,16,16,.15);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink:#f8f3ea;
+        --paper:#191724;
+        --pink:#bd5590;
+        --cyan:#287f88;
+        --yellow:#f6cd35;
+        --red:#ff5366;
+        --orange:#ff9148;
+        --green:#41c779;
+        --muted:#d2c7d6;
+        --panel:rgba(25,23,36,.94);
+        --back:#6555a3;
+        --shadow:#050505;
+        --noise:rgba(248,243,234,.1);
+      }
+    }
+    * { box-sizing:border-box; }
+    html { margin:0; min-height:100%; }
+    body { margin:0; min-height:100vh;
+      font-family:'IBM Plex Mono', ui-monospace, monospace;
+      color:var(--ink);
+      background:
+        radial-gradient(circle at 14% 18%, var(--noise) 0 1.5px, transparent 1.7px) 0 0 / 13px 13px,
+        linear-gradient(118deg, var(--pink) 0 52%, var(--cyan) 52% 100%);
+      overflow-x:hidden;
+    }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; z-index:20; opacity:.11;
+      background:repeating-linear-gradient(0deg, transparent 0 3px, var(--ink) 4px);
+      mix-blend-mode:multiply;
+    }
+    button { font:inherit; color:inherit; }
+    .game {
+      width:min(1220px, 100%);
+      margin:0 auto;
+      padding:18px clamp(12px, 2.4vw, 30px) 34px;
+    }
+    .hud {
+      display:grid;
+      grid-template-columns:1.35fr repeat(3, minmax(90px,.7fr));
+      border:4px solid var(--ink);
+      background:var(--paper);
+      box-shadow:8px 8px 0 var(--shadow);
+      margin-bottom:18px;
+    }
+    .brand-block { padding:10px 14px; background:var(--yellow); display:flex; gap:12px; align-items:center; }
+    .wordmark { font:clamp(20px,3vw,36px)/.9 'Archivo Black', sans-serif; letter-spacing:-1.5px; }
+    .wordmark span { display:block; font:700 10px/1.2 'IBM Plex Mono',monospace; letter-spacing:2px; margin-top:5px; }
+    .stat { border-left:4px solid var(--ink); padding:8px 12px; min-width:0; }
+    .stat-label { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:1px; display:block; }
+    .stat strong { display:block; font:clamp(22px,3vw,36px)/1 'Archivo Black',sans-serif; margin-top:2px; }
+    .stat.chips strong { color:var(--red); }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:20px; align-items:start; }
+    .table {
+      min-width:0; border:4px solid var(--ink); background:var(--panel); box-shadow:10px 10px 0 var(--shadow); position:relative;
+    }
+    .mirror-zone {
+      background:
+        repeating-linear-gradient(135deg, transparent 0 18px, rgba(255,255,255,.12) 18px 22px),
+        var(--back);
+      color:#fff; border-bottom:4px solid var(--ink); padding:13px 14px 16px; position:relative; overflow:hidden;
+    }
+    .mirror-zone::after {
+      content:"MIRROR"; position:absolute; right:-8px; top:-13px; color:rgba(255,255,255,.1);
+      font:70px/1 'Archivo Black',sans-serif; transform:scaleX(-1) rotate(-3deg); pointer-events:none;
+    }
+    .zone-head { display:flex; align-items:end; justify-content:space-between; gap:10px; margin-bottom:10px; position:relative; z-index:1; }
+    .zone-title { font:18px/1 'Archivo Black',sans-serif; letter-spacing:.5px; }
+    .zone-note { font-size:10px; font-weight:800; background:var(--pink); color:#101010; border:2px solid #101010; padding:3px 6px; }
+    .mirror-cards, .player-cards { display:grid; grid-template-columns:repeat(5,minmax(0,112px)); gap:clamp(5px,1vw,10px); justify-content:center; position:relative; z-index:1; }
+    .mirror-cards { transform:scaleY(-1); }
+    .player-area { padding:16px 14px 18px; }
+    .player-label { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+    .player-label b { font:18px/1 'Archivo Black',sans-serif; }
+    .hand-name { font-size:12px; font-weight:800; padding:4px 8px; background:var(--cyan); border:2px solid var(--ink); color:#101010; }
+    .card {
+      position:relative; aspect-ratio: .70; min-width:0; border:3px solid #101010; background:#fffefa; color:#101010;
+      box-shadow:4px 4px 0 #101010; user-select:none; touch-action:manipulation; overflow:hidden;
+      transform-origin:center; transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+      animation:deal .34s backwards cubic-bezier(.2,.8,.2,1);
+    }
+    .card:nth-child(2){animation-delay:.05s}.card:nth-child(3){animation-delay:.1s}.card:nth-child(4){animation-delay:.15s}.card:nth-child(5){animation-delay:.2s}
+    @keyframes deal { from { opacity:0; transform:translateY(-25px) rotateY(90deg); } to { opacity:1; transform:none; } }
+    .player-cards .card { cursor:pointer; }
+    .player-cards .card:hover { transform:translateY(-4px) rotate(-1deg); }
+    .card.held { transform:translateY(-10px); box-shadow:5px 10px 0 #101010; background:#fff9c8; }
+    .card.held:hover { transform:translateY(-10px); }
+    .card.held::after {
+      content:"HOLD"; position:absolute; right:-1px; top:42%; background:var(--yellow); border:2px solid #101010;
+      padding:2px 5px; font-size:clamp(8px,1vw,11px); font-weight:900; transform:rotate(-5deg);
+    }
+    .card.red { color:#db203b; }
+    .rank { position:absolute; left:7px; top:5px; font:clamp(19px,3.1vw,34px)/.9 'Archivo Black',sans-serif; }
+    .small-suit { position:absolute; left:9px; top:clamp(29px,5vw,46px); font-size:clamp(13px,2vw,22px); }
+    .big-suit { position:absolute; inset:0; display:grid; place-items:center; font-size:clamp(36px,7vw,76px); filter:drop-shadow(2px 2px 0 rgba(0,0,0,.12)); }
+    .corner { position:absolute; right:5px; bottom:3px; font:800 clamp(9px,1.5vw,15px)/1 'IBM Plex Mono'; transform:rotate(180deg); }
+    .index { position:absolute; right:4px; top:4px; font:800 9px/1 'IBM Plex Mono'; color:#101010; opacity:.42; }
+    .hollow { outline:3px dashed var(--red); outline-offset:-7px; }
+    .hollow::before { content:"HOLLOW"; position:absolute; z-index:3; left:50%; bottom:8px; transform:translateX(-50%) rotate(2deg); background:var(--red); color:#fff; padding:2px 4px; font:800 clamp(6px,.8vw,9px)/1 'IBM Plex Mono'; }
+    .burned .scorch { position:absolute; width:38%; aspect-ratio:1; right:-8%; bottom:-5%; border-radius:50%; background:radial-gradient(circle, #101010 0 17%, #813112 18% 35%, var(--orange) 36% 49%, transparent 51%); opacity:.74; transform:rotate(-20deg); }
+    .card.back { background:var(--pink); color:#fff; animation-name:deal, glitch; animation-duration:.34s,1.7s; animation-delay:var(--delay,0s),.5s; animation-iteration-count:1,infinite; }
+    .card.back::before { content:"◈"; position:absolute; inset:7px; border:3px solid #101010; display:grid; place-items:center; font:clamp(35px,6vw,72px)/1 'Archivo Black'; text-shadow:3px 2px 0 var(--cyan),-3px -2px 0 var(--red); background:repeating-linear-gradient(45deg,transparent 0 8px,rgba(16,16,16,.18) 8px 11px); }
+    @keyframes glitch { 0%,90%,100%{filter:none;transform:translate(0)} 92%{filter:hue-rotate(80deg);transform:translateX(2px)} 95%{transform:translateX(-2px)} }
+    .controls { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; margin-top:18px; align-items:stretch; }
+    .message { border:3px solid var(--ink); background:var(--paper); padding:10px 12px; min-height:50px; font-weight:800; display:flex; align-items:center; box-shadow:4px 4px 0 var(--shadow); }
+    .action {
+      border:4px solid var(--ink); background:var(--yellow); color:#101010; box-shadow:6px 6px 0 #101010; padding:8px 20px;
+      min-width:150px; font:20px/1 'Archivo Black',sans-serif; cursor:pointer; touch-action:manipulation; text-transform:uppercase;
+    }
+    .action:hover { animation:jiggle .22s infinite alternate; }
+    .action:active { transform:translate(4px,4px); box-shadow:2px 2px 0 #101010; }
+    @keyframes jiggle { from{transform:rotate(-1deg)}to{transform:rotate(1deg)} }
+    .side { display:grid; gap:16px; }
+    .panel { border:4px solid var(--ink); background:var(--paper); box-shadow:7px 7px 0 var(--shadow); }
+    .panel h2 { font:15px/1 'Archivo Black',sans-serif; margin:0; padding:9px 10px; color:#101010; background:var(--cyan); border-bottom:3px solid var(--ink); }
+    .rules h2 { background:var(--pink); }
+    .rules-list { list-style:none; margin:0; padding:0; }
+    .rules-list li { padding:10px; border-bottom:2px solid var(--ink); font-size:11px; line-height:1.3; font-weight:700; }
+    .rules-list li:last-child{border-bottom:0}.rules-list .clean{color:var(--muted)}
+    .paytable { width:100%; border-collapse:collapse; font-size:11px; }
+    .paytable td { padding:5px 9px; border-bottom:1px solid color-mix(in srgb,var(--ink) 28%,transparent); font-weight:700; }
+    .paytable tr:last-child td{border-bottom:0}.paytable td:last-child{text-align:right;font-weight:900;background:color-mix(in srgb,var(--yellow) 36%,transparent)}
+    .legend { font-size:10px; line-height:1.45; padding:9px 10px; border-top:3px solid var(--ink); color:var(--muted); }
+    .kbd { border:2px solid var(--ink); background:var(--paper); box-shadow:2px 2px 0 var(--ink); padding:0 4px; color:var(--ink); font-size:9px; white-space:nowrap; }
+    .intro-overlay { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:18px; background:rgba(16,16,16,.88); }
+    .intro-overlay[hidden] { display:none; }
+    .intro-card { width:min(540px,100%); border:4px solid #101010; background:var(--paper); color:var(--ink); box-shadow:11px 11px 0 var(--cyan); }
+    .intro-kicker { padding:8px 12px; border-bottom:3px solid var(--ink); background:var(--pink); color:#101010; font-size:11px; font-weight:900; letter-spacing:1px; }
+    .intro-body { padding:clamp(18px,5vw,34px); }
+    .intro-body h1 { margin:0 0 14px; font:clamp(30px,8vw,54px)/.9 'Archivo Black',sans-serif; letter-spacing:-1px; }
+    .intro-body p { margin:0 0 18px; font-size:14px; line-height:1.55; font-weight:700; }
+    .intro-steps { margin:0 0 20px; padding:0; list-style:none; counter-reset:steps; }
+    .intro-steps li { counter-increment:steps; display:grid; grid-template-columns:28px 1fr; gap:9px; align-items:start; margin:9px 0; font-size:13px; line-height:1.35; font-weight:700; }
+    .intro-steps li::before { content:counter(steps); display:grid; place-items:center; width:25px; height:25px; border:2px solid var(--ink); background:var(--yellow); color:#101010; font:14px/1 'Archivo Black',sans-serif; box-shadow:2px 2px 0 var(--ink); }
+    .intro-card .action { width:100%; min-height:54px; }
+    .result-overlay { position:absolute; inset:0; z-index:10; background:rgba(16,16,16,.9); display:none; place-items:center; padding:20px; text-align:center; color:#fff; }
+    .result-overlay.show { display:grid; }
+    .result-box { max-width:520px; }
+    .result-box .stamp { display:inline-block; background:var(--pink); color:#101010; border:4px solid #fff; box-shadow:7px 7px 0 var(--cyan); padding:7px 10px; transform:rotate(-2deg); font:clamp(25px,7vw,58px)/.9 'Archivo Black',sans-serif; }
+    .result-box p { font-weight:800; font-size:14px; margin:20px 0; }
+    .result-box button { min-width:180px; }
+    .coin { position:fixed; z-index:40; width:15px; height:15px; border:3px solid #101010; background:var(--yellow); border-radius:50%; pointer-events:none; animation:burst .75s ease-out forwards; }
+    @keyframes burst { to { transform:translate(var(--dx),var(--dy)) rotate(540deg); opacity:0; } }
+    .shake { animation:shake .32s linear; }
+    @keyframes shake { 0%,100%{transform:none}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-2px)}60%{transform:translate(-4px,-1px)}80%{transform:translate(3px,2px)} }
+    .flash { animation:flash .5s ease; }
+    @keyframes flash { 30%{filter:brightness(1.55) saturate(1.5)} }
+    .mirror-flicker { animation:mirror-hit .38s steps(2); }
+    @keyframes mirror-hit { 25%{filter:invert(1);transform:skewX(2deg)}50%{filter:none;transform:skewX(-1deg)} }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important; transition:none!important; } }
+    @media (max-width:780px) {
+      .game{padding:10px 10px 28px}.hud{grid-template-columns:repeat(3,1fr);box-shadow:5px 5px 0 var(--shadow);margin-bottom:12px}.brand-block{grid-column:1/-1;padding:8px 10px}.wordmark{font-size:22px}.wordmark span{display:inline;margin-left:8px}.stat{border-top:4px solid var(--ink);padding:6px 8px}.stat:first-of-type{border-left:0}.stat strong{font-size:24px}.layout{grid-template-columns:1fr;gap:14px}.table{box-shadow:6px 6px 0 var(--shadow)}.mirror-zone{padding:10px 8px 13px}.player-area{padding:13px 8px 14px}.mirror-cards,.player-cards{gap:5px}.card{border-width:2px;box-shadow:3px 3px 0 #101010}.rank{left:5px;top:4px}.small-suit{left:6px}.controls{grid-template-columns:1fr;margin-top:14px}.action{min-height:52px}.message{min-height:45px}.side{grid-template-columns:1fr 1fr;gap:12px}.panel{box-shadow:5px 5px 0 var(--shadow)}.rules-list li{padding:7px 8px}.paytable td{padding:4px 7px}}
+    @media (max-width:470px) {
+      .wordmark span{display:block;margin-left:0}.side{grid-template-columns:1fr}.mirror-zone::after{font-size:48px}.zone-title,.player-label b{font-size:15px}.zone-note{font-size:8px}.rank{font-size:clamp(16px,7vw,27px)}.big-suit{font-size:clamp(28px,12vw,52px)}.small-suit{top:clamp(24px,10vw,39px);font-size:clamp(11px,4vw,17px)}.card.held::after{font-size:7px}.controls{gap:9px}}
+  </style>
+</head>
+<body>
+  <section class="intro-overlay" id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-card">
+      <div class="intro-kicker" id="introKicker">STORY // 1 OF 2</div>
+      <div class="intro-body" id="storyPanel">
+        <h1 id="introTitle">THE LAST TABLE</h1>
+        <p>The casino is dead, but Table 00 is still dealing. Your reflection has your face, your tells—and the better chair.</p>
+        <p>Win 300 chips and it must give the seat back. If you can’t afford the next automatic ante, it takes yours.</p>
+        <button class="action" id="storyNext" type="button">NEXT</button>
+      </div>
+      <div class="intro-body" id="howPanel" hidden>
+        <h1>READ. HOLD. DRAW.</h1>
+        <ol class="intro-steps">
+          <li>Pay the ante. Two of the mirror’s cards are exposed—use the clue.</li>
+          <li>Tap any cards worth keeping, then press <b>DRAW</b>. Every other card is replaced.</li>
+          <li>Poker hands pay the table. Beat the mirror for a 25% edge; lose and it cuts 25%.</li>
+          <li>New mutations stack as rounds pass. The newest rule appears first.</li>
+        </ol>
+        <button class="action" id="beginGame" type="button">TAKE THE SEAT</button>
+      </div>
+    </div>
+  </section>
+  <main class="game" id="game" aria-hidden="true">
+    <section class="hud" aria-label="Run status">
+      <div class="brand-block"><div class="wordmark">MIRRORHAND<span>DEAD CASINO // TABLE 00</span></div></div>
+      <div class="stat chips"><span class="stat-label">Chips</span><strong id="chips">100</strong></div>
+      <div class="stat"><span class="stat-label">Round</span><strong id="round">1</strong></div>
+      <div class="stat"><span class="stat-label">Ante / Target</span><strong><span id="ante">10</span><small style="font-size:.42em"> / 300</small></strong></div>
+    </section>
+
+    <div class="layout">
+      <section class="table" id="table" aria-label="Mirror poker table">
+        <div class="mirror-zone" id="mirrorZone">
+          <div class="zone-head"><div class="zone-title">YOUR REFLECTION</div><div class="zone-note" id="tauntNote">2 CARDS EXPOSED</div></div>
+          <div class="mirror-cards" id="mirrorCards" aria-label="Mirror hand"></div>
+        </div>
+        <div class="player-area">
+          <div class="player-label"><b>YOUR HAND</b><span class="hand-name" id="handName">DEALT</span></div>
+          <div class="player-cards" id="playerCards" aria-label="Your hand"></div>
+          <div class="controls">
+            <div class="message" id="message" role="status" aria-live="polite">Hold cards, draw, beat the mirror. Reach 300 chips.</div>
+            <button class="action" id="action" type="button">DRAW <span class="kbd">SPACE</span></button>
+          </div>
+        </div>
+        <div class="result-overlay" id="overlay" aria-live="assertive">
+          <div class="result-box">
+            <div class="stamp" id="endTitle">RUN OVER</div>
+            <p id="endText"></p>
+            <button class="action" id="restart" type="button">PLAY AGAIN</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel rules">
+          <h2>ACTIVE MUTATIONS</h2>
+          <ul class="rules-list" id="rulesList"><li class="clean">CLEAN DECK — for now.</li></ul>
+        </section>
+        <section class="panel">
+          <h2>PAYOUT × ANTE</h2>
+          <table class="paytable" aria-label="Poker payouts"><tbody>
+            <tr><td>Royal flush</td><td>×100</td></tr><tr><td>Straight flush</td><td>×50</td></tr><tr><td>Four of a kind</td><td>×25</td></tr><tr><td>Full house</td><td>×9</td></tr><tr><td>Flush</td><td>×6</td></tr><tr><td>Straight</td><td>×4</td></tr><tr><td>Three of a kind</td><td>×3</td></tr><tr><td>Two pair</td><td>×2</td></tr><tr><td>Jacks or better</td><td>×1</td></tr>
+          </tbody></table>
+          <div class="legend"><span class="kbd">1—5</span> toggle holds &nbsp; <span class="kbd">SPACE</span> draw<br>Beat mirror: +25% · lose: −25%</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    'use strict';
+    var SUITS = [
+      {id:'spades', glyph:'♠', red:false}, {id:'hearts', glyph:'♥', red:true},
+      {id:'diamonds', glyph:'♦', red:true}, {id:'clubs', glyph:'♣', red:false}
+    ];
+    var RANKS = [
+      {n:2,l:'2'},{n:3,l:'3'},{n:4,l:'4'},{n:5,l:'5'},{n:6,l:'6'},{n:7,l:'7'},
+      {n:8,l:'8'},{n:9,l:'9'},{n:10,l:'10'},{n:11,l:'J'},{n:12,l:'Q'},{n:13,l:'K'},{n:14,l:'A'}
+    ];
+    var PAY = {1:1,2:2,3:3,4:4,5:6,6:9,7:25,8:50,9:100};
+    var chips=100, round=1, ante=10, phase='hold', player=[], mirror=[], deck=[], held=[false,false,false,false,false], taunts=[];
+    var shownChips=100, audioCtx=null;
+    var $=function(id){return document.getElementById(id)};
+    var game=$('game'), table=$('table'), mirrorZone=$('mirrorZone'), action=$('action');
+
+    function showHowToPlay(){
+      $('storyPanel').hidden=true; $('howPanel').hidden=false; $('introKicker').textContent='HOW TO PLAY // 2 OF 2'; $('beginGame').focus();
+    }
+    function beginGame(){
+      $('introOverlay').hidden=true; game.removeAttribute('aria-hidden'); newRound(); action.focus();
+    }
+    $('storyNext').addEventListener('click',showHowToPlay);
+    $('beginGame').addEventListener('click',beginGame);
+    $('storyNext').focus();
+
+    function initAudio(){
+      try { if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); } catch(e){}
+    }
+    function beep(kind){
+      try {
+        if(!audioCtx) return;
+        var now=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+        var freq={deal:220,hold:390,win:650,lose:95}[kind]||260;
+        o.type=kind==='lose'?'sawtooth':'square'; o.frequency.setValueAtTime(freq,now);
+        if(kind==='win') o.frequency.exponentialRampToValueAtTime(980,now+.14);
+        if(kind==='lose') o.frequency.exponentialRampToValueAtTime(55,now+.18);
+        g.gain.setValueAtTime(.035,now); g.gain.exponentialRampToValueAtTime(.001,now+.18);
+        o.connect(g);g.connect(audioCtx.destination);o.start(now);o.stop(now+.19);
+      } catch(e){}
+    }
+    document.addEventListener('pointerdown',initAudio,{once:true});
+    document.addEventListener('keydown',initAudio,{once:true});
+
+    function currentAnte(r){ return r>=6?25:r>=5?20:r>=3?15:10; }
+    function hollowRanks(r){ var a=[]; if(r>=2)a.push(12); if(r>=4)a.push(7); return a; }
+    function burnedSuits(r){ var a=[]; if(r>=3)a.push('hearts'); if(r>=5)a.push('spades'); return a; }
+    function cutRate(r){return r>=6?.40:.25}
+    function makeDeck(){
+      var d=[]; SUITS.forEach(function(s){RANKS.forEach(function(r){d.push({s:s.id,g:s.glyph,red:s.red,n:r.n,l:r.l})})});
+      for(var i=d.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=d[i];d[i]=d[j];d[j]=t} return d;
+    }
+    function rulesFor(r){
+      var rules=[];
+      if(r>=6) rules.push('THE MIRROR HUNGERS — ante 25; mirror cut 40%.');
+      if(r>=5) rules.push('BURNED SPADES — spades can’t complete a flush.');
+      if(r>=4) rules.push('HOLLOW SEVENS — Sevens can’t form sets.');
+      if(r>=3) rules.push('BURNED HEARTS — hearts can’t complete a flush.');
+      if(r>=2) rules.push('HOLLOW QUEENS — Queens can’t form sets.');
+      return rules;
+    }
+    function renderRules(){
+      var rules=rulesFor(round), el=$('rulesList');
+      el.innerHTML=rules.length?rules.map(function(x){return '<li>'+x+'</li>'}).join(''):'<li class="clean">CLEAN DECK — for now.</li>';
+      var leg=document.querySelector('.legend');
+      leg.innerHTML='<span class="kbd">1—5</span> toggle holds &nbsp; <span class="kbd">SPACE</span> draw<br>Beat mirror: +25% · lose: −'+Math.round(cutRate(round)*100)+'%';
+    }
+    function cardHTML(c,index,back,interactive){
+      if(back) return '<div class="card back" aria-label="Hidden mirror card" style="--delay:'+(index*.06)+'s"></div>';
+      var hollow=hollowRanks(round).indexOf(c.n)>-1, burned=burnedSuits(round).indexOf(c.s)>-1;
+      var cls='card'+(c.red?' red':'')+(hollow?' hollow':'')+(burned?' burned':'')+(interactive&&held[index]?' held':'');
+      var aria=c.l+' of '+c.s+(interactive&&held[index]?', held':'')+(hollow?', hollow':'')+(burned?', burned':'');
+      return '<div class="'+cls+'" '+(interactive?'role="button" tabindex="0" data-i="'+index+'"':'')+' aria-label="'+aria+'"><span class="rank">'+c.l+'</span><span class="small-suit">'+c.g+'</span><span class="big-suit">'+c.g+'</span><span class="corner">'+c.l+' '+c.g+'</span>'+(interactive?'<span class="index">'+(index+1)+'</span>':'')+(burned?'<span class="scorch"></span>':'')+'</div>';
+    }
+    function renderHands(reveal){
+      $('playerCards').innerHTML=player.map(function(c,i){return cardHTML(c,i,false,phase==='hold')}).join('');
+      $('mirrorCards').innerHTML=mirror.map(function(c,i){return cardHTML(c,i,!reveal&&taunts.indexOf(i)<0,false)}).join('');
+      bindCards();
+    }
+    function bindCards(){
+      var cards=document.querySelectorAll('#playerCards .card[role="button"]');
+      cards.forEach(function(el){
+        el.addEventListener('pointerdown',function(e){e.preventDefault();toggleHold(Number(el.getAttribute('data-i')))});
+        el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleHold(Number(el.getAttribute('data-i')))}});
+      });
+    }
+    function toggleHold(i){
+      if(phase!=='hold')return; held[i]=!held[i]; beep('hold'); renderHands(false);
+      $('message').textContent=held.filter(Boolean).length?held.filter(Boolean).length+' held. Draw when ready.':'Choose holds, then draw.';
+    }
+    function evalHand(hand){
+      var hollows=hollowRanks(round), burns=burnedSuits(round), counts={}, vals=[];
+      hand.forEach(function(c){ vals.push(c.n); if(hollows.indexOf(c.n)<0) counts[c.n]=(counts[c.n]||0)+1; });
+      vals.sort(function(a,b){return b-a});
+      var unique=Array.from(new Set(vals)).sort(function(a,b){return b-a});
+      var straightHigh=0;
+      if(unique.length===5){ if(unique[0]-unique[4]===4) straightHigh=unique[0]; else if(unique.join(',')==='14,5,4,3,2') straightHigh=5; }
+      var sameSuit=hand.every(function(c){return c.s===hand[0].s});
+      var flush=sameSuit && burns.indexOf(hand[0].s)<0;
+      var groups=Object.keys(counts).map(function(k){return {n:Number(k),c:counts[k]}}).sort(function(a,b){return b.c-a.c||b.n-a.n});
+      var quads=groups.filter(function(g){return g.c===4}).map(function(g){return g.n});
+      var trips=groups.filter(function(g){return g.c===3}).map(function(g){return g.n});
+      var pairs=groups.filter(function(g){return g.c===2}).map(function(g){return g.n}).sort(function(a,b){return b-a});
+      var cat=0,name='No payout',tie=vals.slice();
+      if(flush&&straightHigh===14&&vals.indexOf(10)>-1){cat=9;name='Royal flush';tie=[14]}
+      else if(flush&&straightHigh){cat=8;name='Straight flush';tie=[straightHigh]}
+      else if(quads.length){cat=7;name='Four of a kind';tie=[quads[0]].concat(vals.filter(function(v){return v!==quads[0]}))}
+      else if(trips.length&&pairs.length){cat=6;name='Full house';tie=[trips[0],pairs[0]]}
+      else if(flush){cat=5;name='Flush';tie=vals.slice()}
+      else if(straightHigh){cat=4;name='Straight';tie=[straightHigh]}
+      else if(trips.length){cat=3;name='Three of a kind';tie=[trips[0]].concat(vals.filter(function(v){return v!==trips[0]}))}
+      else if(pairs.length>=2){cat=2;name='Two pair';tie=[pairs[0],pairs[1]].concat(vals.filter(function(v){return v!==pairs[0]&&v!==pairs[1]}))}
+      else if(pairs.length&&pairs[0]>=11){cat=1;name='Jacks or better';tie=[pairs[0]].concat(vals.filter(function(v){return v!==pairs[0]}))}
+      return {cat:cat,name:name,tie:tie,mult:PAY[cat]||0};
+    }
+    function compare(a,b){
+      if(a.cat!==b.cat)return a.cat>b.cat?1:-1;
+      for(var i=0;i<Math.max(a.tie.length,b.tie.length);i++){var x=a.tie[i]||0,y=b.tie[i]||0;if(x!==y)return x>y?1:-1} return 0;
+    }
+    function tweenChips(from,to){
+      var start=null,dur=450; shownChips=from;
+      function tick(ts){if(!start)start=ts;var p=Math.min(1,(ts-start)/dur),ease=1-Math.pow(1-p,3);shownChips=Math.round(from+(to-from)*ease);$('chips').textContent=shownChips;if(p<1)requestAnimationFrame(tick)} requestAnimationFrame(tick);
+    }
+    function newRound(){
+      ante=currentAnte(round);
+      if(chips<ante){endRun(false);return}
+      chips-=ante; tweenChips(shownChips,chips); deck=makeDeck(); player=deck.splice(0,5); mirror=deck.splice(0,5); held=[false,false,false,false,false];
+      var a=Math.floor(Math.random()*5),b;do{b=Math.floor(Math.random()*5)}while(b===a);taunts=[a,b];phase='hold';
+      $('round').textContent=round;$('ante').textContent=ante;$('handName').textContent='DEALT';$('tauntNote').textContent='2 CARDS EXPOSED';
+      $('message').textContent=round===1?'Hold cards, draw, beat the mirror. Reach 300 chips.':'Read the taunt. Choose your holds.';
+      action.innerHTML='DRAW <span class="kbd">SPACE</span>';renderRules();renderHands(false);beep('deal');
+    }
+    function burstCoins(){
+      var r=action.getBoundingClientRect();
+      for(var i=0;i<18;i++){var c=document.createElement('i');c.className='coin';c.style.left=(r.left+r.width/2)+'px';c.style.top=(r.top+r.height/2)+'px';c.style.setProperty('--dx',((Math.random()-.5)*280)+'px');c.style.setProperty('--dy',(-40-Math.random()*190)+'px');document.body.appendChild(c);setTimeout(function(el){el.remove()},800,c)}
+    }
+    function draw(){
+      if(phase!=='hold')return; phase='result'; initAudio();
+      for(var i=0;i<5;i++)if(!held[i])player[i]=deck.shift();
+      var p=evalHand(player),m=evalHand(mirror),duel=compare(p,m),base=ante*p.mult,award=base;
+      if(base>0){if(duel>0)award=Math.round(base*1.25);else if(duel<0)award=Math.round(base*(1-cutRate(round)));}
+      chips+=award; $('handName').textContent=p.name.toUpperCase();$('tauntNote').textContent=m.name.toUpperCase();renderHands(true);mirrorZone.classList.remove('mirror-flicker');void mirrorZone.offsetWidth;mirrorZone.classList.add('mirror-flicker');
+      var duelText=duel>0?'You beat the mirror':duel<0?'The mirror outranks you':'The hands tie';
+      var payText=base===0?'No payout.':duel>0?'+'+award+' chips — 25% edge.':duel<0?'+'+award+' chips after the mirror’s cut.':'+'+award+' chips.';
+      $('message').textContent=p.name+' vs '+m.name+'. '+duelText+'. '+payText;
+      tweenChips(shownChips,chips); round++; beep(award>0?'win':'lose');
+      if(award>0){burstCoins();game.classList.remove('flash');void game.offsetWidth;game.classList.add('flash')}else{table.classList.remove('shake');void table.offsetWidth;table.classList.add('shake')}
+      if(chips>=300){setTimeout(function(){endRun(true)},520);return}
+      if(chips<currentAnte(round)){setTimeout(function(){endRun(false)},520);return}
+      action.textContent='NEXT ROUND';
+    }
+    function next(){if(phase==='hold')draw();else if(phase==='result')newRound()}
+    function endRun(win){
+      phase='over'; $('overlay').classList.add('show');
+      $('endTitle').textContent=win?'SEAT TAKEN':'SEAT LOST';
+      $('endText').textContent=win?'You take the mirror’s seat with '+chips+' chips. The reflection stands up first.':'The mirror takes your seat. Rounds survived: '+(round-1)+'.';
+      beep(win?'win':'lose');
+    }
+    function restart(){chips=100;shownChips=100;round=1;$('chips').textContent='100';$('overlay').classList.remove('show');newRound()}
+    action.addEventListener('pointerdown',function(e){e.preventDefault();next()});
+    action.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();next()}});
+    $('restart').addEventListener('pointerdown',function(e){e.preventDefault();restart()});
+    $('restart').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();restart()}});
+    document.addEventListener('keydown',function(e){
+      if(phase==='hold'&&/^[1-5]$/.test(e.key)){e.preventDefault();toggleHold(Number(e.key)-1)}
+      else if((e.key===' '||e.key==='Enter')&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();next()}
+    });
+  })();
+  </script>
+</body>
+</html>

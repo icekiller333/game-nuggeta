@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Roguelike — Sparkhouse (2026-11-21)</title>
+    <style>
+      :root{
+        --bg:#cdeec0; --bg2:#a8dd8f; --panel:#f7fff0; --ink:#12260f;
+        --soil:#8a5a2b; --soil2:#6f451d; --bed:#a06a35;
+        --flame:#ff7b2f; --flame2:#ffb52e; --lamp:#ffd23f; --lampdim:#9aa48f;
+        --frost:#8fd0ff; --frostdeep:#3f8fd2; --ice:#e3f4ff;
+        --flower:#b18cff; --heart:#ff4d6d; --ember:#ff8c1a;
+        --shadow:#12260f;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0c2317; --bg2:#123520; --panel:#173a24; --ink:#eaffea;
+          --soil:#5d3c1c; --soil2:#472c12; --bed:#6f4a24;
+          --lampdim:#5c6b58; --ice:#cfeaff; --shadow:#000000;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ height:100%; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+        overflow:hidden;
+      }
+      button{ font-family:inherit; cursor:pointer; min-height:2.25rem; }
+      #app{
+        position:relative; height:100dvh; max-width:430px; margin:0 auto;
+        display:flex; flex-direction:column; overflow:hidden;
+        background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+        padding:8px 10px 10px;
+      }
+      #app.shake{ animation:shake .45s linear; }
+      @keyframes shake{
+        0%,100%{transform:translate(0,0)} 15%{transform:translate(-7px,2px)}
+        30%{transform:translate(6px,-3px)} 45%{transform:translate(-5px,-2px)}
+        60%{transform:translate(5px,3px)} 75%{transform:translate(-3px,1px)}
+      }
+      /* ---------- HUD ---------- */
+      .hud-top{
+        height:46px; flex:0 0 46px; display:flex; align-items:center; gap:8px;
+      }
+      .night-badge{
+        background:var(--ink); color:var(--bg); font-weight:900; font-size:17px;
+        padding:6px 12px; border:3px solid var(--ink); letter-spacing:.5px;
+        box-shadow:3px 3px 0 rgba(0,0,0,.35); white-space:nowrap;
+      }
+      @media (prefers-color-scheme: dark){ .night-badge{ color:#0c2317; background:#eaffea; border-color:#eaffea; } }
+      .hearts{ display:flex; gap:3px; align-items:center; }
+      .hearts svg{ width:24px; height:24px; display:block; }
+      .spacer{ flex:1; }
+      .icon-btn{
+        width:42px; height:42px; flex:0 0 42px; padding:0;
+        background:var(--panel); border:3px solid var(--ink); color:var(--ink);
+        box-shadow:3px 3px 0 var(--shadow); font-size:19px; font-weight:900;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .icon-btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
+      .hud-mid{
+        height:48px; flex:0 0 48px; display:flex; align-items:center; gap:10px;
+        background:var(--panel); border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow); padding:4px 10px; overflow:hidden;
+      }
+      .hud-label{ font-size:11px; font-weight:900; letter-spacing:.5px; text-transform:uppercase; }
+      .match-pips{ display:flex; gap:2px; align-items:flex-end; height:30px; }
+      .match-pips svg{ width:9px; height:28px; display:block; }
+      .match-pips .used{ opacity:.22; filter:grayscale(1); }
+      .purse{ margin-left:auto; display:flex; align-items:center; gap:7px; }
+      .pile{
+        position:relative; width:52px; height:30px; overflow:hidden;
+        background:var(--ink); border:2px solid var(--ink);
+      }
+      .pile i{
+        position:absolute; width:9px; height:9px; border-radius:50%;
+        background:radial-gradient(circle at 35% 35%, #ffe9a8, var(--ember) 60%, #c25200);
+        display:block;
+      }
+      .purse-num{ font-size:20px; font-weight:900; min-width:26px; text-align:left; }
+      /* ---------- Stage / grid ---------- */
+      #stage{
+        flex:1 1 auto; display:flex; align-items:center; justify-content:center;
+        position:relative; min-height:0; overflow:hidden;
+      }
+      #grid{
+        display:grid; grid-template-columns:repeat(6,1fr); gap:5px;
+        width:min(100%,352px); position:relative;
+      }
+      .tile{
+        position:relative; aspect-ratio:1/1; padding:0; margin:0;
+        background:var(--bed); border:3px solid var(--ink);
+        box-shadow:3px 3px 0 rgba(0,0,0,.4); overflow:hidden;
+        -webkit-tap-highlight-color:transparent;
+      }
+      .tile .art{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+      .tile .art svg{ width:88%; height:88%; display:block; }
+      .tile.can{
+        background:#ffe9a8; outline:3px solid var(--flame); outline-offset:-3px;
+        animation:pulse 0.9s ease-in-out infinite;
+      }
+      @keyframes pulse{ 0%,100%{ filter:brightness(1);} 50%{ filter:brightness(1.18);} }
+      .tile.cursor{ outline:3px dashed var(--ink); outline-offset:-6px; }
+      .tile.frozen{ background:var(--ice); }
+      .tile.shimmering{ background:#cfeaff; }
+      .tile.shimmering::after{
+        content:""; position:absolute; inset:0; pointer-events:none;
+        background:linear-gradient(120deg,transparent 20%,rgba(255,255,255,.85) 50%,transparent 80%);
+        animation:shimmer 0.8s linear infinite;
+      }
+      @keyframes shimmer{ from{ transform:translateX(-100%);} to{ transform:translateX(100%);} }
+      .tile .flamewrap{ animation:flick .5s ease-in-out infinite alternate; transform-origin:50% 90%; }
+      @keyframes flick{ from{ transform:scale(1) rotate(-2deg);} to{ transform:scale(1.12) rotate(2deg);} }
+      .tile.lit{ background:#ffedb0; }
+      /* ---------- Toast slot ---------- */
+      #toast-slot{
+        height:44px; flex:0 0 44px; display:flex; align-items:center; justify-content:center;
+        overflow:hidden; padding-top:6px;
+      }
+      #toast{
+        visibility:hidden; max-width:100%;
+        background:var(--ink); color:#fff; font-weight:700; font-size:13.5px; line-height:1.25;
+        padding:7px 12px; border:3px solid var(--ink); box-shadow:3px 3px 0 rgba(0,0,0,.4);
+        text-align:center;
+      }
+      @media (prefers-color-scheme: dark){ #toast{ background:#eaffea; color:#0c2317; border-color:#eaffea; } }
+      #toast.show{ visibility:visible; }
+      /* ---------- Particles / confetti ---------- */
+      #fx{ position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:40; }
+      .spark{
+        position:absolute; width:8px; height:8px; pointer-events:none;
+        animation:sparkfly .7s ease-out forwards;
+      }
+      @keyframes sparkfly{
+        from{ transform:translate(0,0) scale(1); opacity:1; }
+        to{ transform:translate(var(--dx),var(--dy)) scale(.3); opacity:0; }
+      }
+      .confetti{
+        position:absolute; top:-14px; width:9px; height:14px; pointer-events:none;
+        animation:fall linear forwards;
+      }
+      @keyframes fall{
+        to{ transform:translateY(105dvh) rotate(640deg); }
+      }
+      /* ---------- Overlays ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:50; display:none;
+        align-items:center; justify-content:center; padding:18px;
+        background:rgba(10,30,14,.55);
+      }
+      .overlay.open{ display:flex; }
+      .card{
+        background:var(--panel); border:4px solid var(--ink); box-shadow:7px 7px 0 var(--shadow);
+        padding:20px 18px 18px; max-width:340px; width:100%; text-align:center;
+        max-height:calc(100dvh - 40px); overflow:hidden;
+      }
+      .card .art-big{ display:flex; justify-content:center; margin-bottom:8px; }
+      .card .art-big svg{ width:92px; height:92px; }
+      .card h1{ font-size:24px; margin:4px 0 8px; font-weight:900; line-height:1.15; }
+      .card h2{ font-size:21px; margin:4px 0 8px; font-weight:900; line-height:1.15; }
+      .card p{ font-size:15.5px; line-height:1.45; margin:0 0 14px; font-weight:600; }
+      .big-btn{
+        background:var(--flame); color:#1d0e00; border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow); font-size:17px; font-weight:900;
+        padding:10px 22px; min-height:48px; letter-spacing:.4px;
+      }
+      .big-btn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+      .ghost-btn{
+        background:var(--panel); color:var(--ink); border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow); font-size:15px; font-weight:900;
+        padding:8px 18px; min-height:44px;
+      }
+      .laws{ list-style:none; margin:0 0 14px; padding:0; text-align:left; }
+      .laws li{
+        font-weight:800; font-size:14.5px; padding:7px 10px; margin-bottom:6px;
+        background:var(--bg); border:3px solid var(--ink);
+      }
+      .laws li:first-child{ background:var(--lamp); color:#241a00; }
+      .end-stats{ font-size:16px; font-weight:900; margin:0 0 14px; }
+      @media (prefers-reduced-motion: reduce){
+        .tile.can, .tile.shimmering::after, .tile .flamewrap{ animation:none; }
+        #app.shake{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="hud-top">
+        <div class="night-badge" id="nightBadge">Night 1</div>
+        <div class="hearts" id="hearts" aria-label="Hearts"></div>
+        <div class="spacer"></div>
+        <button class="icon-btn" id="rulesBtn" aria-label="Night laws">§</button>
+        <button class="icon-btn" id="soundBtn" aria-label="Sound on or off">♪</button>
+      </div>
+
+      <div class="hud-mid">
+        <div>
+          <div class="hud-label">Matches</div>
+          <div class="match-pips" id="matchPips"></div>
+        </div>
+        <div class="purse">
+          <div>
+            <div class="hud-label">Ember purse</div>
+            <div style="display:flex;align-items:center;gap:7px;">
+              <div class="pile" id="pile"></div>
+              <div class="purse-num" id="purseNum">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stage">
+        <div id="grid" role="grid" aria-label="Garden beds"></div>
+      </div>
+
+      <div id="toast-slot"><div id="toast" role="status"></div></div>
+
+      <div id="fx"></div>
+
+      <!-- Story / chapter / end overlays -->
+      <div class="overlay" id="storyOverlay">
+        <div class="card">
+          <div class="art-big" id="storyArt"></div>
+          <h1 id="storyTitle"></h1>
+          <p id="storyText"></p>
+          <button class="big-btn" id="storyBtn">Next</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="rulesOverlay">
+        <div class="card">
+          <h2>Laws of the Night</h2>
+          <ul class="laws" id="lawsList"></ul>
+          <button class="ghost-btn" id="rulesClose">Back to the beds</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="endOverlay">
+        <div class="card">
+          <div class="art-big" id="endArt"></div>
+          <h1 id="endTitle"></h1>
+          <p id="endText"></p>
+          <div class="end-stats" id="endStats"></div>
+          <button class="big-btn" id="endBtn">New run</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      /* ================= constants ================= */
+      var ROWS = 5, COLS = 6;
+      var HEARTH = [4, 2];
+      var MATCHES_PER_NIGHT = 14;
+      var STEP_MS = 650;
+      var LAMP_COUNTS = {1:2, 2:3, 3:3, 4:4, 5:5, 6:6};
+      var FROST_TICK = {1:4000, 2:3600, 3:3200, 4:2800, 5:2400, 6:2000};
+      var LAWS = {
+        1: "Night 1 — Light every lamp",
+        2: "Night 2 — Frost starts creeping",
+        3: "Night 3 — Moonflowers bloom",
+        4: "Night 4 — Frost quickens",
+        5: "Night 5 — Frost from the left too",
+        6: "Night 6 — Fastest frost · 6 lamps"
+      };
+      var HOWTO = "Tap a glowing tile to lay a match — the flame follows your path, so light every lamp before the frost eats the flame.";
+
+      /* ================= test hooks ================= */
+      var params = null;
+      try { params = new URLSearchParams(window.location.search); } catch(e) { params = new URLSearchParams(""); }
+      var TEST = params.get("test") || "";
+      var START_NIGHT = parseInt(params.get("night") || "0", 10);
+      if (!(START_NIGHT >= 1 && START_NIGHT <= 6)) START_NIGHT = 0;
+      var TEST_WIN = (TEST === "win"), TEST_LOSE = (TEST === "lose");
+
+      /* ================= audio ================= */
+      var muted = false, actx = null;
+      function beep(freq, dur, type, delay, vol){
+        if (muted) return;
+        try {
+          if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+          if (actx.state === "suspended") actx.resume();
+          var t = actx.currentTime + (delay || 0);
+          var o = actx.createOscillator(), g = actx.createGain();
+          o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(vol || 0.08, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(actx.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        } catch(e) { /* audio unavailable — stay silent */ }
+      }
+      function sfx(name){
+        if (name === "lay") beep(520, 0.07, "square", 0, 0.05);
+        else if (name === "lamp"){ beep(660,0.12,"triangle",0,0.1); beep(880,0.14,"triangle",0.08,0.1); beep(1320,0.2,"triangle",0.16,0.09); }
+        else if (name === "flower"){ beep(980,0.1,"sine",0,0.09); beep(1470,0.16,"sine",0.07,0.08); }
+        else if (name === "frost") beep(1180, 0.09, "sine", 0, 0.04);
+        else if (name === "die"){ beep(320,0.25,"sawtooth",0,0.09); beep(190,0.35,"sawtooth",0.15,0.09); beep(90,0.5,"sawtooth",0.3,0.08); }
+        else if (name === "win"){ [523,659,784,1046].forEach(function(f,i){ beep(f,0.18,"triangle",i*0.11,0.1); }); }
+        else if (name === "night") beep(440, 0.12, "triangle", 0, 0.08);
+      }
+
+      /* ================= SVG art ================= */
+      function svgLamp(lit){
+        var glass = lit ? "#ffd23f" : "#aebba6";
+        var glow = lit ? '<circle cx="30" cy="26" r="17" fill="#fff3b0" opacity="0.85"/>' : '';
+        var rays = lit ? '<g stroke="#ff9d00" stroke-width="3" stroke-linecap="round"><line x1="30" y1="2" x2="30" y2="8"/><line x1="8" y1="10" x2="13" y2="15"/><line x1="52" y1="10" x2="47" y2="15"/><line x1="4" y1="28" x2="10" y2="28"/><line x1="56" y1="28" x2="50" y2="28"/></g>' : '';
+        return '<svg viewBox="0 0 60 60">' + glow + rays +
+          '<path d="M18 30 a12 13 0 1 1 24 0 l3 6 h-30 z" fill="' + glass + '" stroke="#12260f" stroke-width="3"/>' +
+          '<rect x="24" y="36" width="12" height="5" fill="#5b3a17" stroke="#12260f" stroke-width="2.5"/>' +
+          '<rect x="28" y="41" width="4" height="12" fill="#5b3a17" stroke="#12260f" stroke-width="2"/>' +
+          '<path d="M14 53 h32" stroke="#12260f" stroke-width="3" stroke-linecap="round"/></svg>';
+      }
+      function svgFlower(){
+        var petals = "";
+        for (var i = 0; i < 5; i++){
+          var a = (i * 72 - 90) * Math.PI / 180;
+          var cx = 30 + Math.cos(a) * 10, cy = 24 + Math.sin(a) * 10;
+          petals += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="7.5" fill="#e9dcff" stroke="#12260f" stroke-width="2.5"/>';
+        }
+        return '<svg viewBox="0 0 60 60"><path d="M30 34 q-2 12 -6 18 M30 34 q3 10 8 15" stroke="#2e7d32" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+          petals + '<circle cx="30" cy="24" r="5.5" fill="#ffd23f" stroke="#12260f" stroke-width="2.5"/></svg>';
+      }
+      function svgFrost(){
+        var lines = "";
+        for (var i = 0; i < 6; i++){
+          var a = i * 60 * Math.PI / 180;
+          var x = 30 + Math.cos(a) * 17, y = 30 + Math.sin(a) * 17;
+          lines += '<line x1="30" y1="30" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>';
+          var mx = 30 + Math.cos(a) * 10, my = 30 + Math.sin(a) * 10;
+          var a1 = a + 0.6, a2 = a - 0.6;
+          lines += '<line x1="' + mx.toFixed(1) + '" y1="' + my.toFixed(1) + '" x2="' + (mx + Math.cos(a1)*6).toFixed(1) + '" y2="' + (my + Math.sin(a1)*6).toFixed(1) + '"/>';
+          lines += '<line x1="' + mx.toFixed(1) + '" y1="' + my.toFixed(1) + '" x2="' + (mx + Math.cos(a2)*6).toFixed(1) + '" y2="' + (my + Math.sin(a2)*6).toFixed(1) + '"/>';
+        }
+        return '<svg viewBox="0 0 60 60"><g stroke="#3f8fd2" stroke-width="3" stroke-linecap="round">' + lines + '</g><circle cx="30" cy="30" r="3.5" fill="#3f8fd2"/></svg>';
+      }
+      function svgFlame(){
+        return '<svg viewBox="0 0 60 60"><path d="M30 4 C36 16 44 22 44 34 a14 14 0 1 1 -28 0 C16 22 24 16 30 4z" fill="#ff7b2f" stroke="#12260f" stroke-width="3"/>' +
+          '<path d="M30 22 C34 29 38 32 38 39 a8 8 0 1 1 -16 0 C22 32 26 29 30 22z" fill="#ffb52e"/>' +
+          '<circle cx="30" cy="42" r="4" fill="#fff3b0"/></svg>';
+      }
+      function svgHearth(){
+        return '<svg viewBox="0 0 60 60"><ellipse cx="30" cy="48" rx="22" ry="7" fill="#8d8d93" stroke="#12260f" stroke-width="3"/>' +
+          '<g class="flamewrap">' + svgFlameInner() + '</g>' +
+          '<path d="M12 50 l8 -4 M48 50 l-8 -4" stroke="#5b3a17" stroke-width="4" stroke-linecap="round"/></svg>';
+      }
+      function svgFlameInner(){
+        return '<path d="M30 8 C35 18 42 23 42 33 a12 12 0 1 1 -24 0 C18 23 25 18 30 8z" fill="#ff7b2f" stroke="#12260f" stroke-width="2.5"/>' +
+          '<path d="M30 24 C33 30 36 32 36 38 a6.5 6.5 0 1 1 -13 0 C24 32 27 30 30 24z" fill="#ffb52e"/>';
+      }
+      function svgMatch(used){
+        return '<svg viewBox="0 0 10 30"><rect x="3.5" y="8" width="3" height="20" fill="#e8b06a" stroke="#12260f" stroke-width="1"/>' +
+          '<ellipse cx="5" cy="6" rx="3.4" ry="5" fill="' + (used ? "#555" : "#e0342b") + '" stroke="#12260f" stroke-width="1"/></svg>';
+      }
+      function svgMatchLaid(burnt){
+        return '<svg viewBox="0 0 60 60"><g transform="rotate(38 30 30)"><rect x="27" y="14" width="6" height="34" fill="' + (burnt ? "#4a3421" : "#e8b06a") + '" stroke="#12260f" stroke-width="2.5"/>' +
+          '<ellipse cx="30" cy="12" rx="6" ry="8" fill="' + (burnt ? "#333" : "#e0342b") + '" stroke="#12260f" stroke-width="2.5"/></g></svg>';
+      }
+      function svgSprout(seed){
+        var h = 8 + (seed % 3) * 4;
+        return '<svg viewBox="0 0 60 60"><path d="M8 20 h44 M8 34 h44 M8 48 h44" stroke="#6f451d" stroke-width="4" stroke-linecap="round"/>' +
+          '<path d="M30 48 v-' + h + '" stroke="#2e7d32" stroke-width="3.5" stroke-linecap="round"/>' +
+          '<path d="M30 ' + (48 - h) + ' q-8 -2 -9 -9 q8 1 9 9 M30 ' + (48 - h) + ' q8 -2 9 -9 q-8 1 -9 9" fill="#43a047" stroke="#12260f" stroke-width="2"/></svg>';
+      }
+      function svgHeart(full){
+        return '<svg viewBox="0 0 24 24"><path d="M12 21 C5 15 2 11 2 7.5 A5 5 0 0 1 12 5 A5 5 0 0 1 22 7.5 C22 11 19 15 12 21z" fill="' + (full ? "#ff4d6d" : "#8b9a86") + '" stroke="#12260f" stroke-width="2"/></svg>';
+      }
+      function svgGreenhouse(){
+        return '<svg viewBox="0 0 60 60"><path d="M6 54 V30 L30 8 L54 30 V54" fill="#bfe8ff" stroke="#12260f" stroke-width="3"/>' +
+          '<path d="M30 8 V54 M6 30 H54 M18 19 L18 54 M42 19 L42 54" stroke="#12260f" stroke-width="2" fill="none"/>' +
+          '<path d="M24 54 v-8 a6 6 0 0 1 12 0 v8" fill="#ff7b2f" stroke="#12260f" stroke-width="2.5"/></svg>';
+      }
+      function svgQueen(){
+        return '<svg viewBox="0 0 60 60"><path d="M14 22 L20 8 L28 18 L30 5 L32 18 L40 8 L46 22 Z" fill="#8fd0ff" stroke="#12260f" stroke-width="2.5"/>' +
+          '<circle cx="30" cy="34" r="13" fill="#e3f4ff" stroke="#12260f" stroke-width="3"/>' +
+          '<circle cx="25" cy="32" r="2" fill="#12260f"/><circle cx="35" cy="32" r="2" fill="#12260f"/>' +
+          '<path d="M25 40 q5 3 10 0" stroke="#12260f" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+          '<path d="M12 52 q18 -8 36 0" stroke="#3f8fd2" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
+      }
+
+      /* ================= state ================= */
+      var G = {
+        screen: "story",       // story | play | chapter | win | lose
+        storyStep: 0,
+        night: 1, hearts: 3, purse: 0,
+        lamps: [],             // [{r,c,lit}]
+        flowers: [],           // [{r,c,taken}]
+        frost: {},             // "r,c" -> true
+        shimmer: {},           // "r,c" -> true
+        path: [],              // [[r,c],...] starts at hearth
+        headIdx: 0,
+        matchesLeft: MATCHES_PER_NIGHT,
+        cursor: [HEARTH[0], HEARTH[1]],
+        nightActive: false,
+        seenHowto: false, seenShimmer: false, seenFlower: false,
+        loseShimmeredHearth: false
+      };
+      var flameTimer = null, frostTimer = null, transitionTimer = null;
+      var runToken = 0;
+
+      function key(r, c){ return r + "," + c; }
+      function inGrid(r, c){ return r >= 0 && r < ROWS && c >= 0 && c < COLS; }
+      function headPos(){ return G.path[G.headIdx]; }
+      function frontier(){ return G.path[G.path.length - 1]; }
+      function lampAt(r, c){ for (var i = 0; i < G.lamps.length; i++) if (G.lamps[i].r === r && G.lamps[i].c === c) return G.lamps[i]; return null; }
+      function flowerAt(r, c){ for (var i = 0; i < G.flowers.length; i++) if (G.flowers[i].r === r && G.flowers[i].c === c && !G.flowers[i].taken) return G.flowers[i]; return null; }
+      function inPath(r, c){ for (var i = 0; i < G.path.length; i++) if (G.path[i][0] === r && G.path[i][1] === c) return true; return false; }
+      function lampsLitCount(){ return G.lamps.filter(function(l){ return l.lit; }).length; }
+
+      /* ================= layout generation ================= */
+      function manhattan(a, b){ return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); }
+      function bestRouteSteps(targets){
+        // TSP over Manhattan distances from hearth, targets <= 6
+        var best = Infinity;
+        function permute(arr, start, cost, last){
+          if (start === arr.length){ if (cost < best) best = cost; return; }
+          for (var i = start; i < arr.length; i++){
+            var t = arr[start]; arr[start] = arr[i]; arr[i] = t;
+            permute(arr, start + 1, cost + manhattan(last, arr[start]), arr[start]);
+            t = arr[start]; arr[start] = arr[i]; arr[i] = t;
+          }
+        }
+        permute(targets.slice(), 0, 0, HEARTH);
+        return best;
+      }
+      function genLayout(night){
+        if (TEST_WIN){
+          var snake = [[4,3],[3,3],[3,2],[3,1],[2,1],[2,2]];
+          var n = LAMP_COUNTS[night];
+          return { lamps: snake.slice(0, n).map(function(p){ return {r:p[0], c:p[1], lit:false}; }), flowers: [] };
+        }
+        var count = LAMP_COUNTS[night];
+        var all = [];
+        for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++)
+          if (!(r === HEARTH[0] && c === HEARTH[1])) all.push([r, c]);
+        var lamps = null, tries = 0;
+        while (!lamps && tries < 400){
+          tries++;
+          var pool = all.slice(), pick = [];
+          for (var i = 0; i < count; i++){
+            var idx = Math.floor(Math.random() * pool.length);
+            pick.push(pool.splice(idx, 1)[0]);
+          }
+          var steps = bestRouteSteps(pick);
+          if (steps >= count + 2 && steps <= 11) lamps = pick;
+        }
+        if (!lamps) lamps = [[3,2],[3,3],[2,2],[2,3],[1,2],[1,3]].slice(0, count);
+        var flowers = [];
+        if (night >= 3){
+          var lampKeys = {}; lamps.forEach(function(p){ lampKeys[key(p[0], p[1])] = true; });
+          var fpool = all.filter(function(p){ return !lampKeys[key(p[0], p[1])]; });
+          for (var f = 0; f < 2 && fpool.length; f++){
+            var fi = Math.floor(Math.random() * fpool.length);
+            var fp = fpool.splice(fi, 1)[0];
+            flowers.push({r: fp[0], c: fp[1], taken: false});
+          }
+        }
+        return {
+          lamps: lamps.map(function(p){ return {r:p[0], c:p[1], lit:false}; }),
+          flowers: flowers
+        };
+      }
+
+      /* ================= DOM refs ================= */
+      var $ = function(id){ return document.getElementById(id); };
+      var gridEl = $("grid"), toastEl = $("toast"), fxEl = $("fx"), appEl = $("app");
+
+      /* ================= toast queue (one message at a time) ================= */
+      var toastQueue = [], toastBusy = false;
+      function toast(msg, ms){
+        toastQueue.push({msg: msg, ms: ms || 3000});
+        pumpToast();
+      }
+      function pumpToast(){
+        if (toastBusy || !toastQueue.length) return;
+        if ($("storyOverlay").classList.contains("open") ||
+            $("rulesOverlay").classList.contains("open") ||
+            $("endOverlay").classList.contains("open")) {
+          setTimeout(pumpToast, 400); return;
+        }
+        toastBusy = true;
+        var item = toastQueue.shift();
+        toastEl.textContent = item.msg;
+        toastEl.classList.add("show");
+        setTimeout(function(){
+          toastEl.classList.remove("show");
+          toastBusy = false;
+          setTimeout(pumpToast, 150);
+        }, item.ms);
+      }
+
+      /* ================= particles ================= */
+      function tileCenter(r, c){
+        var tiles = gridEl.children;
+        var t = tiles[r * COLS + c];
+        if (!t) return null;
+        var gr = gridEl.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        return { x: tr.left - gr.left + tr.width / 2, y: tr.top - gr.top + tr.height / 2 };
+      }
+      function burst(r, c, colors, n){
+        var ctr = tileCenter(r, c);
+        if (!ctr) return;
+        var stage = $("stage").getBoundingClientRect(), gr = gridEl.getBoundingClientRect();
+        var ox = gr.left - stage.left, oy = gr.top - stage.top;
+        for (var i = 0; i < (n || 9); i++){
+          var s = document.createElement("span");
+          s.className = "spark";
+          var ang = Math.random() * Math.PI * 2, dist = 22 + Math.random() * 30;
+          s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+          s.style.setProperty("--dy", (Math.sin(ang) * dist - 12) + "px");
+          s.style.left = (ox + ctr.x - 4) + "px";
+          s.style.top = (oy + ctr.y - 4) + "px";
+          s.style.background = colors[i % colors.length];
+          s.style.border = "1.5px solid #12260f";
+          fxEl.appendChild(s);
+          (function(el){ setTimeout(function(){ el.remove(); }, 750); })(s);
+        }
+      }
+      function confetti(){
+        var colors = ["#ff7b2f", "#ffd23f", "#ff4d6d", "#8fd0ff", "#b18cff", "#43a047"];
+        for (var i = 0; i < 56; i++){
+          var s = document.createElement("span");
+          s.className = "confetti";
+          s.style.left = Math.random() * 100 + "%";
+          s.style.background = colors[i % colors.length];
+          s.style.border = "1.5px solid rgba(0,0,0,.55)";
+          s.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
+          s.style.animationDelay = (Math.random() * 0.7) + "s";
+          fxEl.appendChild(s);
+          (function(el){ setTimeout(function(){ el.remove(); }, 4200); })(s);
+        }
+      }
+
+      /* ================= rendering ================= */
+      function canLay(r, c){
+        if (!G.nightActive || G.screen !== "play") return false;
+        if (G.matchesLeft <= 0) return false;
+        var f = frontier();
+        if (Math.abs(f[0] - r) + Math.abs(f[1] - c) !== 1) return false;
+        if (inPath(r, c)) return false;
+        if (G.frost[key(r, c)]) return false;
+        return true;
+      }
+      function tileArt(r, c){
+        var isHearth = (r === HEARTH[0] && c === HEARTH[1]);
+        var hp = headPos();
+        var isHead = hp && hp[0] === r && hp[1] === c;
+        var lamp = lampAt(r, c), flower = flowerAt(r, c);
+        var html = "";
+        if (G.frost[key(r, c)]) html = svgFrost();
+        else if (lamp) html = svgLamp(lamp.lit);
+        else if (flower) html = svgFlower();
+        else if (isHearth) html = isHead ? svgHearth() : svgSprout(3);
+        else if (inPath(r, c)) {
+          var idx = -1;
+          for (var i = 0; i < G.path.length; i++) if (G.path[i][0] === r && G.path[i][1] === c) idx = i;
+          html = svgMatchLaid(idx >= 0 && idx < G.headIdx);
+        }
+        else html = svgSprout(r * 7 + c * 3);
+        if (isHead && !isHearth) html += '<span style="position:absolute;inset:8% 18% 22% 18%;" class="flamewrap">' + svgFlame() + '</span>';
+        if (isHead && isHearth) { /* hearth art includes flame */ }
+        return html;
+      }
+      function render(){
+        $("nightBadge").textContent = "Night " + G.night;
+        var heartsHtml = "";
+        for (var h = 0; h < 3; h++) heartsHtml += svgHeart(h < G.hearts);
+        $("hearts").innerHTML = heartsHtml;
+        var pips = "";
+        for (var m = 0; m < MATCHES_PER_NIGHT; m++)
+          pips += '<span class="' + (m >= G.matchesLeft ? "used" : "") + '">' + svgMatch(m >= G.matchesLeft) + "</span>";
+        $("matchPips").innerHTML = pips;
+        $("purseNum").textContent = G.purse;
+        var pile = $("pile"), dots = "";
+        var shown = Math.min(G.purse, 18);
+        for (var d = 0; d < shown; d++){
+          var row = Math.floor(d / 6), col = d % 6;
+          var jitter = ((d * 37) % 5) - 2;
+          dots += '<i style="left:' + (3 + col * 8 + jitter) + 'px;bottom:' + (2 + row * 8) + 'px"></i>';
+        }
+        pile.innerHTML = dots;
+        var html = "";
+        for (var r = 0; r < ROWS; r++){
+          for (var c = 0; c < COLS; c++){
+            var cls = "tile";
+            var lamp = lampAt(r, c);
+            if (G.frost[key(r, c)]) cls += " frozen";
+            else if (G.shimmer[key(r, c)]) cls += " shimmering";
+            if (lamp && lamp.lit) cls += " lit";
+            if (canLay(r, c)) cls += " can";
+            if (G.cursor[0] === r && G.cursor[1] === c && G.screen === "play") cls += " cursor";
+            html += '<button class="' + cls + '" data-r="' + r + '" data-c="' + c + '" aria-label="Bed row ' + (r + 1) + ' column ' + (c + 1) + '"><span class="art">' + tileArt(r, c) + "</span></button>";
+          }
+        }
+        gridEl.innerHTML = html;
+      }
+
+      /* ================= game flow ================= */
+      function clearTimers(){
+        if (flameTimer) { clearInterval(flameTimer); flameTimer = null; }
+        if (frostTimer) { clearInterval(frostTimer); frostTimer = null; }
+        if (transitionTimer) { clearTimeout(transitionTimer); transitionTimer = null; }
+      }
+      function startNight(night, isRetry){
+        clearTimers();
+        runToken++;
+        G.night = night;
+        var layout = genLayout(night);
+        G.lamps = layout.lamps;
+        G.flowers = layout.flowers;
+        G.frost = {}; G.shimmer = {};
+        G.path = [[HEARTH[0], HEARTH[1]]];
+        G.headIdx = 0;
+        G.matchesLeft = MATCHES_PER_NIGHT;
+        G.cursor = [HEARTH[0], HEARTH[1]];
+        G.nightActive = true;
+        G.loseShimmeredHearth = false;
+        G.screen = "play";
+        render();
+        var stepMs = TEST_WIN ? 200 : STEP_MS;
+        var tok = runToken;
+        flameTimer = setInterval(function(){ if (tok === runToken) flameStep(); }, stepMs);
+        if (!TEST_WIN && (night >= 2 || TEST_LOSE)){
+          var tick = TEST_LOSE ? 350 : FROST_TICK[night];
+          frostTimer = setInterval(function(){ if (tok === runToken) frostTick(); }, tick);
+        }
+        if (!TEST_WIN && !TEST_LOSE && !params.get("night")){
+          if (isRetry) toast("The flame died. Night " + night + ", again.", 2600);
+          else if (night > 1) toast("Night " + night + " falls.", 2200);
+          if (night === 1 && !G.seenHowto){
+            G.seenHowto = true;
+            toast(HOWTO, 4600);
+          }
+        }
+      }
+      function layMatch(r, c){
+        if (!canLay(r, c)) return false;
+        G.path.push([r, c]);
+        G.matchesLeft--;
+        G.cursor = [r, c];
+        sfx("lay");
+        render();
+        return true;
+      }
+      function flameStep(){
+        if (!G.nightActive) return;
+        if (G.headIdx >= G.path.length - 1){
+          // flame waits at the frontier; gutter-out if stuck with no matches
+          if (G.matchesLeft <= 0 && lampsLitCount() < G.lamps.length) die();
+          return;
+        }
+        var nxt = G.path[G.headIdx + 1];
+        if (G.frost[key(nxt[0], nxt[1])]){ die(); return; }
+        G.headIdx++;
+        var lamp = lampAt(nxt[0], nxt[1]);
+        if (lamp && !lamp.lit){
+          lamp.lit = true;
+          G.purse += G.night;
+          sfx("lamp");
+          render();
+          burst(nxt[0], nxt[1], ["#ffd23f", "#fff3b0", "#ff9d00"], 12);
+          if (lampsLitCount() >= G.lamps.length){ nightWon(); return; }
+          return;
+        }
+        var flower = flowerAt(nxt[0], nxt[1]);
+        if (flower){
+          flower.taken = true;
+          G.purse += 2;
+          sfx("flower");
+          render();
+          burst(nxt[0], nxt[1], ["#b18cff", "#e9dcff", "#ffd23f"], 9);
+          return;
+        }
+        render();
+        if (Math.random() < 0.5) burst(nxt[0], nxt[1], ["#ff7b2f", "#ffb52e"], 2);
+      }
+      function frostCandidates(fromLeft){
+        var seen = {}, out = [];
+        function consider(r, c){
+          if (!inGrid(r, c)) return;
+          var k = key(r, c);
+          if (seen[k]) return; seen[k] = true;
+          if (G.frost[k] || G.shimmer[k]) return;
+          var hp = headPos();
+          if (hp && hp[0] === r && hp[1] === c) return;
+          out.push([r, c]);
+        }
+        Object.keys(G.frost).forEach(function(k){
+          var p = k.split(",").map(Number);
+          consider(p[0] - 1, p[1]); consider(p[0] + 1, p[1]);
+          consider(p[0], p[1] - 1); consider(p[0], p[1] + 1);
+        });
+        if (fromLeft){ for (var r = 0; r < ROWS; r++) consider(r, 0); }
+        else { for (var c = 0; c < COLS; c++) consider(0, c); }
+        return out;
+      }
+      function frostTick(){
+        if (!G.nightActive) return;
+        // 1) shimmering tiles freeze
+        var freezing = Object.keys(G.shimmer);
+        G.shimmer = {};
+        var hearthFrozen = false;
+        freezing.forEach(function(k){
+          G.frost[k] = true;
+          var p = k.split(",").map(Number);
+          burst(p[0], p[1], ["#8fd0ff", "#e3f4ff"], 5);
+          if (p[0] === HEARTH[0] && p[1] === HEARTH[1]) hearthFrozen = true;
+        });
+        if (freezing.length) sfx("frost");
+        render();
+        if (hearthFrozen){ die(); return; }
+        if (!G.nightActive) return;
+        // 2) telegraph the next freeze(s)
+        if (TEST_LOSE && !G.loseShimmeredHearth){
+          G.loseShimmeredHearth = true;
+          G.shimmer[key(HEARTH[0], HEARTH[1])] = true;
+          render();
+          return;
+        }
+        var added = 0;
+        var top = frostCandidates(false);
+        if (top.length){
+          var t = top[Math.floor(Math.random() * top.length)];
+          G.shimmer[key(t[0], t[1])] = true; added++;
+        }
+        if (G.night >= 5){
+          var left = frostCandidates(true);
+          if (left.length){
+            var l = left[Math.floor(Math.random() * left.length)];
+            if (!G.shimmer[key(l[0], l[1])]) { G.shimmer[key(l[0], l[1])] = true; added++; }
+          }
+        }
+        if (added && !G.seenShimmer && !TEST_LOSE){
+          G.seenShimmer = true;
+          toast("Pale shimmer = frost next tick. Route around it.", 3200);
+        }
+        if (G.night >= 3 && !G.seenFlower && G.flowers.some(function(f){ return !f.taken; })){
+          G.seenFlower = true;
+          toast("Moonflowers bank +2 embers when the flame passes.", 3200);
+        }
+        render();
+      }
+      function die(){
+        if (!G.nightActive) return;
+        G.nightActive = false;
+        clearTimers();
+        G.hearts--;
+        G.purse = 0;
+        sfx("die");
+        appEl.classList.remove("shake");
+        void appEl.offsetWidth;
+        appEl.classList.add("shake");
+        var hp = headPos();
+        if (hp) burst(hp[0], hp[1], ["#8fd0ff", "#555f6b", "#12260f"], 12);
+        render();
+        var tok = runToken;
+        if (G.hearts <= 0){
+          transitionTimer = setTimeout(function(){ if (tok === runToken) showEnd(false); }, 900);
+        } else {
+          transitionTimer = setTimeout(function(){ if (tok === runToken) startNight(G.night, true); }, 1100);
+        }
+      }
+      function nightWon(){
+        if (!G.nightActive) return;
+        G.nightActive = false;
+        clearTimers();
+        sfx("win");
+        render();
+        var tok = runToken, wonNight = G.night;
+        if (wonNight >= 6){
+          transitionTimer = setTimeout(function(){ if (tok === runToken) showEnd(true); }, 800);
+        } else if (wonNight === 3){
+          transitionTimer = setTimeout(function(){ if (tok === runToken) showChapter(); }, 800);
+        } else {
+          transitionTimer = setTimeout(function(){ if (tok === runToken) startNight(wonNight + 1, false); }, TEST_WIN ? 250 : 900);
+        }
+      }
+      function showChapter(){
+        G.screen = "chapter";
+        $("storyArt").innerHTML = svgQueen();
+        $("storyTitle").textContent = "The Frost Queen";
+        $("storyText").textContent = "“Little gardener,” she whispers through the glass, “your flame is borrowed light. Three nights left — I am coming to collect.”";
+        $("storyBtn").textContent = "Face Night 4";
+        $("storyOverlay").classList.add("open");
+      }
+      function showEnd(won){
+        G.screen = won ? "win" : "lose";
+        $("endArt").innerHTML = won ? svgGreenhouse() : svgFrost();
+        $("endTitle").textContent = won ? "The Glasshouse Glows" : "The Frost Takes the Flame";
+        $("endText").textContent = won
+          ? "Every lamp burns bright. Saint Vireo will bloom again — because one small flame refused to go out."
+          : "The beds go dark and the glass sings with ice. But a gardener always plants again.";
+        $("endStats").textContent = won
+          ? "Run won · Ember purse: " + G.purse
+          : "Fell on Night " + G.night + " · Purse lost";
+        $("endOverlay").classList.add("open");
+        if (won) confetti();
+      }
+      function resetRun(skipStory){
+        runToken++;
+        clearTimers();
+        G.hearts = TEST_LOSE ? 1 : 3;
+        G.purse = 0;
+        G.seenHowto = !!skipStory; G.seenShimmer = false; G.seenFlower = false;
+        $("endOverlay").classList.remove("open");
+        $("storyOverlay").classList.remove("open");
+        var start = START_NIGHT || 1;
+        if (skipStory || TEST_WIN || TEST_LOSE || START_NIGHT){
+          startNight(start, false);
+          if (!TEST_WIN && !TEST_LOSE && !START_NIGHT && G.night === 1) { /* howto handled in startNight */ }
+        } else {
+          G.screen = "story";
+          G.storyStep = 0;
+          showStory();
+        }
+      }
+      function showStory(){
+        G.screen = "story";
+        if (G.storyStep === 0){
+          $("storyArt").innerHTML = svgGreenhouse();
+          $("storyTitle").textContent = "The Glasshouse of Saint Vireo";
+          $("storyText").textContent = "Six nights of frost are coming. The grow-lamps are dead, the beds are cold — and you, night gardener, carry the one living flame.";
+          $("storyBtn").textContent = "Next";
+        } else {
+          $("storyArt").innerHTML = svgQueen();
+          $("storyTitle").textContent = "It Wants the Flame";
+          $("storyText").textContent = "Every night the frost creeps down from the glass, hungry and patient. It shimmers before it strikes. It is coming for your flame.";
+          $("storyBtn").textContent = "Begin Night 1";
+        }
+        $("storyOverlay").classList.add("open");
+      }
+
+      /* ================= input ================= */
+      gridEl.addEventListener("click", function(ev){
+        var btn = ev.target.closest(".tile");
+        if (!btn) return;
+        layMatch(parseInt(btn.dataset.r, 10), parseInt(btn.dataset.c, 10));
+      });
+      document.addEventListener("keydown", function(ev){
+        if (G.screen !== "play") return;
+        var r = G.cursor[0], c = G.cursor[1], used = true;
+        if (ev.key === "ArrowUp") r = Math.max(0, r - 1);
+        else if (ev.key === "ArrowDown") r = Math.min(ROWS - 1, r + 1);
+        else if (ev.key === "ArrowLeft") c = Math.max(0, c - 1);
+        else if (ev.key === "ArrowRight") c = Math.min(COLS - 1, c + 1);
+        else if (ev.key === " " || ev.key === "Enter") layMatch(G.cursor[0], G.cursor[1]);
+        else used = false;
+        if (used){
+          ev.preventDefault();
+          if (ev.key.indexOf("Arrow") === 0){ G.cursor = [r, c]; render(); }
+        }
+      });
+      $("storyBtn").addEventListener("click", function(){
+        sfx("night");
+        if (G.screen === "chapter"){
+          $("storyOverlay").classList.remove("open");
+          startNight(4, false);
+          return;
+        }
+        if (G.storyStep === 0){
+          G.storyStep = 1;
+          showStory();
+        } else {
+          $("storyOverlay").classList.remove("open");
+          startNight(START_NIGHT || 1, false);
+        }
+      });
+      $("endBtn").addEventListener("click", function(){ resetRun(true); });
+      $("rulesBtn").addEventListener("click", function(){
+        var html = "";
+        for (var n = G.night; n >= 1; n--) html += "<li>" + LAWS[n] + "</li>";
+        $("lawsList").innerHTML = html;
+        $("rulesOverlay").classList.add("open");
+      });
+      $("rulesClose").addEventListener("click", function(){
+        $("rulesOverlay").classList.remove("open");
+        pumpToast();
+      });
+      $("soundBtn").addEventListener("click", function(){
+        muted = !muted;
+        $("soundBtn").textContent = muted ? "✕" : "♪";
+        $("soundBtn").style.opacity = muted ? "0.55" : "1";
+        if (!muted) sfx("lay");
+      });
+
+      /* ================= probe hooks ================= */
+      window.__sparkhouse = {
+        state: function(){
+          return {
+            screen: G.screen,
+            night: G.night,
+            hearts: G.hearts,
+            purse: G.purse,
+            lampsLit: lampsLitCount(),
+            lampsTotal: G.lamps.length,
+            matchesLeft: G.matchesLeft
+          };
+        },
+        layout: function(){
+          return {
+            lamps: G.lamps.map(function(l){ return [l.r, l.c]; }),
+            moonflowers: G.flowers.filter(function(f){ return !f.taken; }).map(function(f){ return [f.r, f.c]; }),
+            hearth: [HEARTH[0], HEARTH[1]],
+            frost: Object.keys(G.frost).map(function(k){ return k.split(",").map(Number); }),
+            shimmer: Object.keys(G.shimmer).map(function(k){ return k.split(",").map(Number); })
+          };
+        },
+        clickTile: function(r, c){ return layMatch(r, c); }
+      };
+
+      /* ================= boot ================= */
+      if (TEST_LOSE) G.hearts = 1;
+      resetRun(false);
+      render();
+    })();
+    </script>
+  </body>
+</html>

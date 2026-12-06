@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Play Your Way Out</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Trebuchet MS", "Segoe UI", Verdana, system-ui, sans-serif;
+        background: #2b2b2b;
+        color: #111;
+        overflow: hidden;
+      }
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        min-height: 44px;
+        color: #111;
+      }
+      #app {
+        position: relative;
+        height: 100dvh;
+        max-width: 560px;
+        margin: 0 auto;
+        background: #fdf6d8;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .screen { display: none; flex-direction: column; height: 100%; overflow: hidden; }
+      .screen.on { display: flex; }
+
+      /* ---------- shared bits ---------- */
+      .nb {
+        border: 3px solid #111;
+        box-shadow: 5px 5px 0 #111;
+        background: #fff;
+      }
+      .big-btn {
+        border: 3px solid #111;
+        box-shadow: 5px 5px 0 #111;
+        font-weight: 900;
+        font-size: 1.25rem;
+        letter-spacing: .04em;
+        padding: 12px 26px;
+        background: #ffd23f;
+        text-transform: uppercase;
+      }
+      .big-btn:active { transform: translate(3px,3px); box-shadow: 2px 2px 0 #111; }
+      .center-col {
+        flex: 1; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        gap: 18px; padding: 20px; text-align: center;
+      }
+
+      /* ---------- loading ---------- */
+      #scr-loading { background: #ffd23f; }
+      #scr-loading h1 {
+        font-size: 2.1rem; font-weight: 900; margin: 0; line-height: 1.05;
+        text-transform: uppercase;
+      }
+      .loadbar { width: 220px; height: 22px; border: 3px solid #111; background: #fff; overflow: hidden; }
+      .loadbar i { display: block; height: 100%; width: 0; background: #111; animation: fill 0.9s linear forwards; }
+      @keyframes fill { to { width: 100%; } }
+
+      /* ---------- story ---------- */
+      #scr-story { background: #bde0fe; }
+      .story-card {
+        max-width: 320px; padding: 26px 22px; font-size: 1.3rem; font-weight: 700;
+        line-height: 1.45; background: #fff;
+      }
+      .story-count { font-weight: 900; font-size: .85rem; letter-spacing: .12em; }
+
+      /* ---------- how to ---------- */
+      #scr-howto { background: #ffc8dd; }
+      .howto-sentence { max-width: 320px; font-size: 1.35rem; font-weight: 800; line-height: 1.4; }
+
+      /* ---------- first listen ---------- */
+      #scr-listen { background: #cdb4db; }
+      .listen-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 12px; gap: 8px;
+      }
+      .listen-tag {
+        font-weight: 900; font-size: 1rem; background: #111; color: #ffd23f;
+        padding: 6px 12px; letter-spacing: .08em;
+      }
+      .listen-count { font-weight: 900; font-size: 1rem; background: #fff; border: 3px solid #111; padding: 4px 10px; }
+
+      /* ---------- play screen ---------- */
+      #scr-play { background: #fdf6d8; }
+      #topbar {
+        height: 54px; flex: 0 0 54px;
+        display: flex; align-items: center; gap: 8px;
+        padding: 6px 10px;
+        border-bottom: 3px solid #111;
+        background: #fff;
+      }
+      #roomLabel { font-weight: 900; font-size: .95rem; letter-spacing: .03em; white-space: nowrap; }
+      #roomName { font-weight: 900; font-size: .8rem; background: #111; color: #fff; padding: 3px 8px; white-space: nowrap; }
+      #timerBox {
+        margin-left: auto; font-weight: 900; font-size: 1.15rem;
+        border: 3px solid #111; background: #a2d2ff; padding: 3px 10px;
+        min-width: 74px; text-align: center;
+      }
+      #timerBox.danger { background: #ff595e; color: #fff; animation: tpulse .5s infinite alternate; }
+      @keyframes tpulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+      .icon-btn {
+        width: 44px; height: 44px; flex: 0 0 44px;
+        border: 3px solid #111; background: #ffd23f;
+        font-size: 1.15rem; font-weight: 900; line-height: 1;
+        box-shadow: 3px 3px 0 #111; padding: 0;
+      }
+      .icon-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 #111; }
+      #pipbar {
+        height: 38px; flex: 0 0 38px;
+        display: flex; align-items: center; gap: 6px;
+        padding: 4px 12px; border-bottom: 3px solid #111;
+        background: #fff;
+        overflow: hidden;
+      }
+      #pipLabel { font-weight: 900; font-size: .78rem; letter-spacing: .06em; margin-right: 2px; white-space: nowrap; }
+      .pip {
+        width: 20px; height: 20px; flex: 0 0 auto;
+        border: 3px solid #111; background: #fff;
+      }
+      .pip.full { background: #111; }
+      #pipbar.boss .pip { width: 15px; height: 15px; border-width: 2px; }
+      #statusbar {
+        height: 30px; flex: 0 0 30px;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: .95rem; letter-spacing: .08em;
+        overflow: hidden;
+      }
+      #statusbar.wrong { background: #ff595e; color: #fff; }
+      #statusbar.good { background: #8ac926; color: #111; }
+      #stage {
+        flex: 1 1 auto; min-height: 0;
+        display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+        gap: 12px; padding: 12px;
+        overflow: hidden;
+      }
+      #stage.shake { animation: shake .35s; }
+      @keyframes shake {
+        0%,100% { transform: translateX(0); }
+        20% { transform: translateX(-8px); } 40% { transform: translateX(8px); }
+        60% { transform: translateX(-6px); } 80% { transform: translateX(6px); }
+      }
+      .obj {
+        border: 3px solid #111; box-shadow: 5px 5px 0 #111;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; padding: 6px; min-height: 0; overflow: hidden;
+        font-weight: 900;
+      }
+      .obj svg { width: min(58%, 84px); height: auto; max-height: 68%; pointer-events: none; }
+      .obj .obj-name { font-size: .85rem; letter-spacing: .05em; pointer-events: none; text-align: center; }
+      .obj:active { transform: translate(3px,3px); box-shadow: 2px 2px 0 #111; }
+      .obj.pulse { animation: objpulse .55s ease-out; }
+      @keyframes objpulse {
+        0% { outline: 0 solid #111; filter: brightness(1); }
+        30% { outline: 6px solid #111; filter: brightness(1.35); transform: scale(1.06); }
+        100% { outline: 0 solid #111; filter: brightness(1); }
+      }
+      .obj.pop { animation: objpop .22s ease-out; }
+      @keyframes objpop { 40% { transform: scale(1.07); } }
+      #stage.dead .obj { pointer-events: none; }
+      #controls {
+        height: 76px; flex: 0 0 76px;
+        display: flex; gap: 12px; padding: 10px 12px 14px;
+        border-top: 3px solid #111; background: #fff;
+      }
+      .ctl-btn {
+        flex: 1; border: 3px solid #111; box-shadow: 4px 4px 0 #111;
+        font-weight: 900; font-size: 1.1rem; letter-spacing: .05em;
+      }
+      .ctl-btn:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #111; }
+      #listenBtn { background: #a2d2ff; }
+      #doorBtn { background: #d9d9d9; color: #555; }
+      #doorBtn.open { background: #8ac926; color: #111; animation: doorpulse .55s infinite alternate; }
+      @keyframes doorpulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+      #doorBtn:disabled { opacity: .75; }
+
+      /* ---------- end screens ---------- */
+      #scr-win { background: #8ac926; }
+      #scr-lose { background: #ff595e; }
+      .end-title { font-size: 2.3rem; font-weight: 900; margin: 0; text-transform: uppercase; line-height: 1.05; }
+      .end-sub { font-size: 1.15rem; font-weight: 800; margin: 0; }
+      #scr-lose .end-title, #scr-lose .end-sub { color: #fff; }
+
+      /* ---------- overlays ---------- */
+      .overlay {
+        position: absolute; inset: 0; display: none;
+        align-items: center; justify-content: center;
+        background: rgba(17,17,17,.55); z-index: 30; padding: 18px;
+      }
+      .overlay.on { display: flex; }
+      .modal {
+        background: #fff; border: 3px solid #111; box-shadow: 6px 6px 0 #111;
+        padding: 20px; width: 100%; max-width: 320px;
+        display: flex; flex-direction: column; gap: 12px;
+      }
+      .modal h2 { margin: 0; font-size: 1.2rem; font-weight: 900; text-transform: uppercase; }
+      .modal .row-btn {
+        border: 3px solid #111; box-shadow: 3px 3px 0 #111;
+        font-weight: 900; font-size: 1rem; padding: 10px; background: #ffd23f;
+      }
+      .modal .row-btn.danger { background: #ff595e; color: #fff; }
+      .modal .row-btn.plain { background: #fff; }
+      /* tour */
+      #tourOverlay { background: rgba(17,17,17,.45); align-items: flex-end; justify-content: center; padding: 0 14px 90px; }
+      #tourBox {
+        background: #fff; border: 3px solid #111; box-shadow: 6px 6px 0 #111;
+        padding: 16px; width: 100%; max-width: 340px;
+        display: flex; flex-direction: column; gap: 12px; align-items: stretch;
+      }
+      #tourText { font-size: 1.15rem; font-weight: 800; line-height: 1.35; margin: 0; }
+      #tourRing {
+        position: absolute; border: 4px solid #ff0a54; box-shadow: 0 0 0 3px #111;
+        pointer-events: none; display: none; z-index: 31;
+        animation: ringpulse .5s infinite alternate;
+      }
+      @keyframes ringpulse { from { transform: scale(1); } to { transform: scale(1.04); } }
+      .particle {
+        position: absolute; width: 12px; height: 12px; border: 2px solid #111;
+        pointer-events: none; z-index: 40;
+        animation: burst .8s ease-out forwards;
+      }
+      @keyframes burst {
+        to { transform: translate(var(--dx), var(--dy)) rotate(200deg); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #stage.shake, .obj.pulse, .obj.pop, #timerBox.danger, #doorBtn.open, #tourRing { animation: none; }
+        .particle { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+
+      <!-- LOADING -->
+      <section class="screen on" id="scr-loading">
+        <div class="center-col">
+          <h1>Play Your<br>Way Out</h1>
+          <div class="loadbar"><i></i></div>
+        </div>
+      </section>
+
+      <!-- STORY -->
+      <section class="screen" id="scr-story">
+        <div class="center-col">
+          <div class="story-count" id="storyCount">STORY 1 OF 2</div>
+          <div class="story-card nb" id="storyText"></div>
+          <button class="big-btn" id="storyNext">Next</button>
+        </div>
+      </section>
+
+      <!-- HOW TO -->
+      <section class="screen" id="scr-howto">
+        <div class="center-col">
+          <p class="howto-sentence">Listen to the song, then tap the objects to play it back before time runs out.</p>
+          <button class="big-btn" id="startBtn">Start</button>
+        </div>
+      </section>
+
+      <!-- FIRST LISTEN -->
+      <section class="screen" id="scr-listen">
+        <div class="listen-head">
+          <span class="listen-tag">LISTEN</span>
+          <span class="listen-count" id="listenRoom">KITCHEN</span>
+          <span class="listen-count" id="listenCount">NOTE 0 / 12</span>
+        </div>
+        <div id="stageListen" style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;padding:12px;overflow:hidden;"></div>
+      </section>
+
+      <!-- PLAY -->
+      <section class="screen" id="scr-play">
+        <div id="topbar">
+          <span id="roomLabel">ROOM 1 OF 4</span>
+          <span id="roomName">KITCHEN</span>
+          <span id="timerBox">1:30</span>
+          <button class="icon-btn" id="muteBtn" aria-label="Sound on or off">♪</button>
+          <button class="icon-btn" id="gearBtn" aria-label="Settings">⚙</button>
+        </div>
+        <div id="pipbar"><span id="pipLabel">SONG</span><span id="pips" style="display:flex;gap:6px;flex-wrap:nowrap;"></span></div>
+        <div id="statusbar"></div>
+        <div id="stage"></div>
+        <div id="controls">
+          <button class="ctl-btn" id="listenBtn">▶ LISTEN</button>
+          <button class="ctl-btn" id="doorBtn" disabled>DOOR 🔒</button>
+        </div>
+      </section>
+
+      <!-- WIN -->
+      <section class="screen" id="scr-win">
+        <div class="center-col">
+          <p class="end-title">You Escaped</p>
+          <p class="end-sub">PLAYED YOUR WAY OUT</p>
+          <p class="end-sub" id="winTime"></p>
+          <button class="big-btn" id="againBtn">Play Again</button>
+        </div>
+      </section>
+
+      <!-- LOSE -->
+      <section class="screen" id="scr-lose">
+        <div class="center-col">
+          <p class="end-title">Out of Time</p>
+          <p class="end-sub">THE HOUSE KEEPS HUMMING</p>
+          <button class="big-btn" id="retryBtn">Retry</button>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <div class="overlay" id="settingsOverlay">
+        <div class="modal">
+          <h2>Settings</h2>
+          <button class="row-btn plain" id="muteRow">Sound: On</button>
+          <button class="row-btn danger" id="abandonBtn">Abandon Run</button>
+          <button class="row-btn" id="settingsClose">Back</button>
+        </div>
+      </div>
+
+      <!-- TOUR -->
+      <div class="overlay" id="tourOverlay">
+        <div id="tourBox">
+          <p id="tourText"></p>
+          <button class="big-btn" id="tourOk" style="font-size:1rem;padding:10px;">Got It</button>
+        </div>
+      </div>
+      <div id="tourRing"></div>
+
+    </div>
+
+    <script>
+    'use strict';
+    /* ================================================================
+       PLAY YOUR WAY OUT — musical escape room
+       ================================================================
+       TIMER_SECONDS — live-tunable. Simulation with the game's real
+       timings (note slot = 0.55s sound + 0.15s gap = 0.70s; section
+       replay = 2.8s; full-song replay = 8.4s; win burst = 0.9s):
+       (a) CLEAN RUN: taps at 0.6s/note. Rooms 1-3: 4 taps = 2.4s each;
+           3 door transitions (0.9s burst + ~0.6s tap) = 4.5s; boss room
+           12 taps = 7.2s. Total ~18.9s -> finishes with ~71s to spare. PASS
+       (b) NORMAL RUN: taps at 1.0s/note (24 taps = 24s) + 3 section
+           replays + 1 full replay (16.8s) + 2 wrong notes (each wastes
+           ~2 taps then a full section redo, ~6s each = 12s) + door
+           transitions 4.5s. Total ~57.3s -> wins with ~33s to spare. PASS
+       (c) DAWDLING: the clock never stops outside tour spotlights, so
+           constant replays (6 full replays = 50.4s) plus ~45s of idle
+           exceeds 90s -> timeout. PASS (loses)
+       90s passes (a), (b) and (c), so TIMER_SECONDS stays 90.
+       ================================================================ */
+    var TIMER_SECONDS = 90;
+
+    /* ---------- THE SONG (fixed) ---------- */
+    var SECTION_1 = ['C4', 'E4', 'G4', 'A4'];   /* rising  */
+    var SECTION_2 = ['A4', 'G4', 'E4', 'C4'];   /* falling */
+    var SECTION_3 = ['C4', 'G4', 'E4', 'A4'];   /* jumping */
+    var FULL_SONG = SECTION_1.concat(SECTION_2, SECTION_3);
+    var FREQ = { C4: 261.63, E4: 329.63, G4: 392.00, A4: 440.00 };
+    var NOTE_ON = 0.55, NOTE_STEP = 0.70; /* 0.55s sound + 0.15s gap */
+
+    /* ---------- OBJECT PITCH MAPPINGS (different in every room) ---------- */
+    var MAP_KITCHEN = ['C4', 'E4', 'G4', 'A4']; /* pot, pan, glass, kettle */
+    var MAP_STUDY   = ['A4', 'C4', 'G4', 'E4']; /* book, bell, clock, vase */
+    var MAP_GARDEN  = ['E4', 'A4', 'C4', 'G4']; /* flowerpot, watering can, birdhouse, lantern */
+    var MAP_HALL    = ['G4', 'A4', 'E4', 'C4']; /* chandelier, drum, horn, piano keys */
+
+    /* ---------- OBJECT ART (distinct inline SVG per item) ---------- */
+    var SVG = {
+      pot: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 8 q4 5 0 9 M32 6 q4 5 0 9 M42 8 q4 5 0 9" stroke="#111" stroke-width="3" fill="none"/><rect x="8" y="24" width="48" height="8" fill="#8ecae6" stroke="#111" stroke-width="3"/><path d="M12 32 h40 v14 a8 8 0 0 1 -8 8 h-24 a8 8 0 0 1 -8 -8 z" fill="#e0e0e0" stroke="#111" stroke-width="3"/><rect x="4" y="34" width="8" height="6" fill="#111"/><rect x="52" y="34" width="8" height="6" fill="#111"/></svg>',
+      pan: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="36" r="19" fill="#3a3a3a" stroke="#111" stroke-width="3"/><circle cx="26" cy="36" r="12" fill="#ffb703" stroke="#111" stroke-width="3"/><circle cx="26" cy="36" r="5" fill="#fb8500"/><rect x="42" y="31" width="20" height="8" fill="#111"/></svg>',
+      glass: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 8 h24 l-4 44 a4 4 0 0 1 -4 4 h-8 a4 4 0 0 1 -4 -4 z" fill="#a2d2ff" stroke="#111" stroke-width="3"/><path d="M22 26 h20 l-1.4 14 h-17.2 z" fill="#219ebc"/><line x1="40" y1="4" x2="34" y2="24" stroke="#ff0a54" stroke-width="4"/></svg>',
+      kettle: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 26 a14 14 0 0 1 24 0" fill="none" stroke="#111" stroke-width="4"/><path d="M16 30 h32 l4 22 a3 3 0 0 1 -3 3 h-34 a3 3 0 0 1 -3 -3 z" fill="#ffc8dd" stroke="#111" stroke-width="3"/><path d="M12 34 l-8 6 9 3 z" fill="#ffc8dd" stroke="#111" stroke-width="3"/><rect x="27" y="22" width="10" height="7" fill="#111"/></svg>',
+      book: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 14 c-6 -5 -14 -6 -20 -4 v40 c6 -2 14 -1 20 4 c6 -5 14 -6 20 -4 v-40 c-6 -2 -14 -1 -20 4 z" fill="#ff595e" stroke="#111" stroke-width="3"/><path d="M32 14 v40" stroke="#111" stroke-width="3"/><path d="M17 20 c4 -1 8 0 11 2 M17 29 c4 -1 8 0 11 2 M36 22 c3 -2 7 -3 11 -2 M36 31 c3 -2 7 -3 11 -2" stroke="#111" stroke-width="2" fill="none"/></svg>',
+      bell: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="10" r="4" fill="#111"/><path d="M32 14 c9 0 13 8 13 18 l3 10 h-32 l3 -10 c0 -10 4 -18 13 -18 z" fill="#ffd23f" stroke="#111" stroke-width="3"/><rect x="14" y="42" width="36" height="5" fill="#fb8500" stroke="#111" stroke-width="2"/><circle cx="32" cy="53" r="5" fill="#111"/></svg>',
+      clock: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="#fff" stroke="#111" stroke-width="4"/><circle cx="32" cy="32" r="3.5" fill="#111"/><line x1="32" y1="32" x2="32" y2="16" stroke="#111" stroke-width="4"/><line x1="32" y1="32" x2="44" y2="38" stroke="#ff0a54" stroke-width="4"/><path d="M32 9 v5 M32 50 v5 M9 32 h5 M50 32 h5" stroke="#111" stroke-width="3"/></svg>',
+      vase: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 22 v-8 M32 16 c-6 -6 -12 -4 -13 -10 c6 0 11 2 13 7 c2 -5 7 -7 13 -7 c-1 6 -7 4 -13 10" fill="#8ac926" stroke="#111" stroke-width="2"/><path d="M26 24 h12 c0 6 6 8 6 16 c0 10 -5 16 -12 16 s-12 -6 -12 -16 c0 -8 6 -10 6 -16 z" fill="#bde0fe" stroke="#111" stroke-width="3"/><path d="M22 40 h20" stroke="#111" stroke-width="2"/></svg>',
+      flowerpot: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="14" r="7" fill="#ff0a54" stroke="#111" stroke-width="2"/><circle cx="20" cy="20" r="6" fill="#ffd23f" stroke="#111" stroke-width="2"/><circle cx="44" cy="20" r="6" fill="#ffd23f" stroke="#111" stroke-width="2"/><path d="M32 20 v10 M24 24 l3 6 M40 24 l-3 6" stroke="#2d6a4f" stroke-width="3"/><rect x="16" y="30" width="32" height="7" fill="#bc6c25" stroke="#111" stroke-width="3"/><path d="M19 37 h26 l-3 19 a3 3 0 0 1 -3 3 h-14 a3 3 0 0 1 -3 -3 z" fill="#e07a5f" stroke="#111" stroke-width="3"/></svg>',
+      wateringcan: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M38 22 a12 10 0 0 1 14 8" fill="none" stroke="#111" stroke-width="4"/><rect x="20" y="24" width="24" height="28" fill="#8ac926" stroke="#111" stroke-width="3"/><path d="M20 32 l-14 -6 2 12 z" fill="#8ac926" stroke="#111" stroke-width="3"/><ellipse cx="6" cy="24" rx="4" ry="7" fill="#40916c" stroke="#111" stroke-width="2"/><rect x="29" y="16" width="6" height="8" fill="#111"/><path d="M4 38 l-2 4 M9 40 l0 5 M14 40 l2 4" stroke="#219ebc" stroke-width="2.5"/></svg>',
+      birdhouse: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 28 l24 -18 24 18 z" fill="#bc6c25" stroke="#111" stroke-width="3"/><rect x="16" y="28" width="32" height="28" fill="#ffd23f" stroke="#111" stroke-width="3"/><circle cx="32" cy="40" r="7" fill="#111"/><circle cx="32" cy="40" r="3" fill="#ff0a54"/><rect x="24" y="50" width="16" height="4" fill="#111"/></svg>',
+      lantern: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 a6 6 0 0 1 6 6 h-12 a6 6 0 0 1 6 -6z" fill="none" stroke="#111" stroke-width="3"/><rect x="20" y="12" width="24" height="5" fill="#111"/><path d="M23 17 h18 v30 h-18 z" fill="#ffe66d" stroke="#111" stroke-width="3"/><path d="M32 24 c4 5 4 9 0 13 c-4 -4 -4 -8 0 -13z" fill="#fb8500" stroke="#111" stroke-width="2"/><rect x="20" y="47" width="24" height="5" fill="#111"/><path d="M23 17 v30 M41 17 v30" stroke="#111" stroke-width="2"/></svg>',
+      chandelier: '<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="32" y1="2" x2="32" y2="14" stroke="#111" stroke-width="3"/><path d="M10 22 q0 14 22 14 q22 0 22 -14" fill="none" stroke="#111" stroke-width="3"/><rect x="7" y="12" width="6" height="10" fill="#fff" stroke="#111" stroke-width="2"/><rect x="29" y="8" width="6" height="10" fill="#fff" stroke="#111" stroke-width="2"/><rect x="51" y="12" width="6" height="10" fill="#fff" stroke="#111" stroke-width="2"/><path d="M10 8 q-2 3 0 5 q2 -2 0 -5 M32 4 q-2 3 0 5 q2 -2 0 -5 M54 8 q-2 3 0 5 q2 -2 0 -5" fill="#fb8500"/><path d="M22 40 l4 8 4 -8 M34 40 l4 8 4 -8" fill="#a2d2ff" stroke="#111" stroke-width="2"/><circle cx="32" cy="52" r="4" fill="#ff0a54" stroke="#111" stroke-width="2"/></svg>',
+      drum: '<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="12" y1="4" x2="26" y2="18" stroke="#111" stroke-width="4"/><circle cx="10" cy="4" r="3.5" fill="#ff0a54"/><line x1="52" y1="4" x2="38" y2="18" stroke="#111" stroke-width="4"/><circle cx="54" cy="4" r="3.5" fill="#ff0a54"/><ellipse cx="32" cy="24" rx="22" ry="7" fill="#fff" stroke="#111" stroke-width="3"/><path d="M10 24 v22 a22 7 0 0 0 44 0 v-22" fill="#ff595e" stroke="#111" stroke-width="3"/><path d="M12 32 l10 8 10 -8 10 8 10 -8" fill="none" stroke="#ffd23f" stroke-width="3"/></svg>',
+      horn: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 26 h22 l22 -12 v36 l-22 -12 h-22 z" fill="#ffd23f" stroke="#111" stroke-width="3"/><ellipse cx="52" cy="32" rx="5" ry="18" fill="#fb8500" stroke="#111" stroke-width="3"/><rect x="2" y="28" width="5" height="8" fill="#111"/><path d="M14 40 q2 8 10 8 M22 40 q2 6 8 6" fill="none" stroke="#219ebc" stroke-width="3"/></svg>',
+      piano: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="38" fill="#fff" stroke="#111" stroke-width="3"/><path d="M19 14 v38 M32 14 v38 M45 14 v38" stroke="#111" stroke-width="2"/><rect x="13" y="14" width="9" height="22" fill="#111"/><rect x="27" y="14" width="9" height="22" fill="#111"/><rect x="41" y="14" width="9" height="22" fill="#111"/><path d="M10 46 q4 -3 8 0 q4 3 8 0 q4 -3 8 0 q4 3 8 0 q4 -3 8 0" fill="none" stroke="#ff0a54" stroke-width="2.5"/></svg>'
+    };
+
+    /* ---------- ROOMS ---------- */
+    var ROOMS = [
+      { name: 'KITCHEN', bg: '#ffe66d', map: MAP_KITCHEN, section: SECTION_1, objects: [
+        { id: 'pot',   label: 'POT',   color: '#caf0f8' },
+        { id: 'pan',   label: 'PAN',   color: '#ffd6a5' },
+        { id: 'glass', label: 'GLASS', color: '#bde0fe' },
+        { id: 'kettle',label: 'KETTLE',color: '#ffc8dd' } ] },
+      { name: 'STUDY', bg: '#cdb4db', map: MAP_STUDY, section: SECTION_2, objects: [
+        { id: 'book',  label: 'BOOK',  color: '#ffc8dd' },
+        { id: 'bell',  label: 'BELL',  color: '#ffe66d' },
+        { id: 'clock', label: 'CLOCK', color: '#bde0fe' },
+        { id: 'vase',  label: 'VASE',  color: '#a2d2ff' } ] },
+      { name: 'GARDEN', bg: '#b7e4a8', map: MAP_GARDEN, section: SECTION_3, objects: [
+        { id: 'flowerpot',   label: 'FLOWERPOT',    color: '#ffd6a5' },
+        { id: 'wateringcan', label: 'WATERING CAN', color: '#caffbf' },
+        { id: 'birdhouse',   label: 'BIRDHOUSE',    color: '#ffe66d' },
+        { id: 'lantern',     label: 'LANTERN',      color: '#ffadad' } ] },
+      { name: 'HALL', bg: '#ffb703', map: MAP_HALL, section: FULL_SONG, objects: [
+        { id: 'chandelier', label: 'CHANDELIER', color: '#ffe66d' },
+        { id: 'drum',       label: 'DRUM',       color: '#ffadad' },
+        { id: 'horn',       label: 'HORN',       color: '#ffd6a5' },
+        { id: 'piano',      label: 'PIANO KEYS', color: '#ffffff' } ] }
+    ];
+    ROOMS.forEach(function (r) {
+      r.objects.forEach(function (o, i) { o.pitch = r.map[i]; o.svg = SVG[o.id]; });
+    });
+
+    var STORY = [
+      'You wake on a cold kitchen floor. Every door in the house is locked — and the whole house is humming.',
+      'Room after room, the house is singing one long song. Somewhere inside that song is the way out.'
+    ];
+
+    /* ---------- STATE ---------- */
+    var SAVE_KEY = 'pywo-save-v1';
+    var S = {
+      state: 'loading',       /* loading|story|howto|firstlisten|play|win|lose */
+      room: 0, progress: 0,
+      timeLeft: TIMER_SECONDS,
+      completed: [false, false, false, false],
+      roomDone: false,
+      listening: false,
+      muted: false,
+      tour: { timer: false, listen: false, objects: false, door: false },
+      started: false
+    };
+    var tourOpen = false, settingsOpen = false, abandonArmed = false;
+    var saveAcc = 0;
+
+    function save() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          started: S.started, room: S.room, progress: S.progress,
+          timeLeft: S.timeLeft, completed: S.completed,
+          muted: S.muted, tour: S.tour, state: S.state
+        }));
+      } catch (e) {}
+    }
+    function loadSave() {
+      try {
+        var raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+    function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+    /* ---------- TEST HOOK (read-only) ---------- */
+    function syncHook() {
+      window.__PYWO = {
+        timeLeft: Math.max(0, Math.ceil(S.timeLeft)),
+        room: S.room + 1,
+        progress: S.progress,
+        section: (ROOMS[S.room] ? ROOMS[S.room].section : FULL_SONG).slice(),
+        state: S.state
+      };
+    }
+
+    /* ---------- AUDIO ---------- */
+    var AC = null;
+    function ac() {
+      if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+      if (AC && AC.state === 'suspended') AC.resume();
+      return AC;
+    }
+    function tone(freq, dur, type, vol, when) {
+      if (S.muted) return;
+      var ctx = ac(); if (!ctx) return;
+      var t = ctx.currentTime + (when || 0);
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.32, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.05);
+      /* soft harmonic shimmer */
+      var o2 = ctx.createOscillator(), g2 = ctx.createGain();
+      o2.type = 'sine'; o2.frequency.value = freq * 2;
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(0.08, t + 0.03);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.7);
+      o2.connect(g2); g2.connect(ctx.destination);
+      o2.start(t); o2.stop(t + dur);
+    }
+    function playPitch(pitch) { tone(FREQ[pitch], NOTE_ON, 'triangle', 0.32, 0); }
+    function buzz() { tone(110, 0.28, 'sawtooth', 0.2, 0); tone(98, 0.28, 'sawtooth', 0.14, 0.02); }
+    function chime() { ['C4','E4','G4','A4'].forEach(function (p, i) { tone(FREQ[p], 0.4, 'triangle', 0.28, i * 0.09); }); }
+
+    /* ---------- DOM helpers ---------- */
+    function $(id) { return document.getElementById(id); }
+    function show(id) {
+      ['scr-loading','scr-story','scr-howto','scr-listen','scr-play','scr-win','scr-lose'].forEach(function (s) {
+        $(s).classList.toggle('on', s === id);
+      });
+    }
+    function fmt(t) {
+      t = Math.max(0, Math.ceil(t));
+      return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+    }
+    function burst(x, y, colors) {
+      var app = $('app'), r = app.getBoundingClientRect();
+      for (var i = 0; i < 16; i++) {
+        var p = document.createElement('div');
+        p.className = 'particle';
+        p.style.background = colors[i % colors.length];
+        p.style.left = (x - r.left - 6) + 'px';
+        p.style.top = (y - r.top - 6) + 'px';
+        var a = (Math.PI * 2 * i) / 16 + Math.random() * 0.4;
+        var d = 60 + Math.random() * 80;
+        p.style.setProperty('--dx', Math.cos(a) * d + 'px');
+        p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+        app.appendChild(p);
+        (function (el) { setTimeout(function () { el.remove(); }, 850); })(p);
+      }
+    }
+
+    /* ---------- ROOM RENDERING ---------- */
+    function buildObjects(container, roomIdx, clickable) {
+      container.innerHTML = '';
+      ROOMS[roomIdx].objects.forEach(function (o, i) {
+        var b = document.createElement('button');
+        b.className = 'obj';
+        b.style.background = o.color;
+        b.dataset.pitch = o.pitch;
+        b.dataset.idx = i;
+        b.setAttribute('aria-label', o.label);
+        b.innerHTML = o.svg + '<span class="obj-name">' + o.label + '</span>';
+        if (clickable) b.addEventListener('click', function () { tapObject(roomIdx, i, b); });
+        container.appendChild(b);
+      });
+    }
+    function objEl(container, pitch) {
+      var els = container.querySelectorAll('.obj');
+      for (var i = 0; i < els.length; i++) if (els[i].dataset.pitch === pitch) return els[i];
+      return null;
+    }
+    function pulseObj(container, pitch) {
+      var el = objEl(container, pitch);
+      if (!el) return;
+      el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+      setTimeout(function () { el.classList.remove('pulse'); }, 580);
+    }
+
+    function renderRoom() {
+      var r = ROOMS[S.room];
+      $('scr-play').style.background = r.bg;
+      $('roomLabel').textContent = 'ROOM ' + (S.room + 1) + ' OF 4';
+      $('roomName').textContent = r.name;
+      $('pipbar').classList.toggle('boss', S.room === 3);
+      buildObjects($('stage'), S.room, true);
+      renderPips();
+      setStatus('', '');
+      var door = $('doorBtn');
+      door.disabled = true; door.classList.remove('open'); door.textContent = 'DOOR 🔒';
+      S.roomDone = false;
+      updateTimer();
+      syncHook();
+    }
+    function renderPips() {
+      var target = ROOMS[S.room].section, box = $('pips');
+      box.innerHTML = '';
+      for (var i = 0; i < target.length; i++) {
+        var p = document.createElement('span');
+        p.className = 'pip' + (i < S.progress ? ' full' : '');
+        box.appendChild(p);
+      }
+    }
+    function setStatus(txt, cls) {
+      var sb = $('statusbar');
+      sb.textContent = txt;
+      sb.className = cls || '';
+      sb.id = 'statusbar';
+    }
+    function updateTimer() {
+      var tb = $('timerBox');
+      tb.textContent = fmt(S.timeLeft);
+      tb.classList.toggle('danger', S.timeLeft <= 15 && S.state === 'play');
+    }
+
+    /* ---------- PLAYBACK (listen / replay) ---------- */
+    function playSequence(notes, container, roomIdxFor, onDone, onNote) {
+      S.listening = true;
+      var stage = container;
+      stage.classList && stage.classList.add('dead');
+      notes.forEach(function (note, i) {
+        setTimeout(function () {
+          if (onNote) onNote(i, note);
+          playPitch(note);
+          pulseObj(stage, note);
+        }, i * NOTE_STEP * 1000);
+      });
+      setTimeout(function () {
+        S.listening = false;
+        stage.classList && stage.classList.remove('dead');
+        if (onDone) onDone();
+      }, notes.length * NOTE_STEP * 1000 + 120);
+    }
+
+    /* ---------- FIRST LISTEN ---------- */
+    function firstListen() {
+      S.state = 'firstlisten'; syncHook();
+      show('scr-listen');
+      var stage = $('stageListen');
+      var cur = -1;
+      playSequence(FULL_SONG, stage, function () { return cur; }, function () {
+        startRun();
+      }, function (i) {
+        var roomIdx = Math.floor(i / 4);
+        if (roomIdx !== cur) {
+          cur = roomIdx;
+          buildObjects(stage, roomIdx, false);
+          $('scr-listen').style.background = ROOMS[roomIdx].bg;
+          $('listenRoom').textContent = ROOMS[roomIdx].name;
+        }
+        $('listenCount').textContent = 'NOTE ' + (i + 1) + ' / 12';
+      });
+    }
+
+    function startRun() {
+      S.state = 'play'; S.started = true;
+      S.room = 0; S.progress = 0; S.timeLeft = TIMER_SECONDS;
+      S.completed = [false, false, false, false];
+      show('scr-play');
+      renderRoom();
+      save(); syncHook();
+      /* Tour, in play order: timer first (right after the first listen),
+         then LISTEN, then the objects. Timer paused while any is open. */
+      if (!S.tour.timer) openTour('timer', $('timerBox'), 'The clock is ticking — beat it.');
+    }
+
+    /* ---------- PLAYER INPUT ---------- */
+    function tapObject(roomIdx, idx, el) {
+      if (S.state !== 'play' || roomIdx !== S.room) return;
+      if (S.listening || tourOpen || settingsOpen || S.roomDone) return;
+      var o = ROOMS[S.room].objects[idx];
+      var target = ROOMS[S.room].section;
+      playPitch(o.pitch);
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+      if (o.pitch === target[S.progress]) {
+        S.progress++;
+        renderPips(); syncHook(); save();
+        if (S.progress >= target.length) roomComplete();
+      } else {
+        wrongNote();
+      }
+    }
+    function wrongNote() {
+      buzz();
+      S.progress = 0;
+      renderPips(); syncHook(); save();
+      setStatus('✕ WRONG NOTE', 'wrong');
+      var st = $('stage');
+      st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake');
+      setTimeout(function () { if (S.state === 'play' && !S.roomDone) setStatus('', ''); }, 1100);
+    }
+    function roomComplete() {
+      S.roomDone = true;
+      S.completed[S.room] = true;
+      chime(); save(); syncHook();
+      var st = $('stage'), r = st.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, ['#ffd23f', '#8ac926', '#ff0a54', '#a2d2ff']);
+      if (S.room === 3) {
+        setStatus('♪ SONG COMPLETE ♪', 'good');
+        setTimeout(winGame, 1100);
+        return;
+      }
+      setStatus('♪ ROOM CLEAR ♪', 'good');
+      var door = $('doorBtn');
+      door.disabled = false; door.classList.add('open'); door.textContent = 'DOOR →';
+      if (!S.tour.door) {
+        setTimeout(function () {
+          if (S.state === 'play' && S.roomDone) openTour('door', door, 'The door is open — go through!');
+        }, 950);
+      }
+    }
+    function nextRoom() {
+      if (!S.roomDone || S.room >= 3) return;
+      S.room++; S.progress = 0;
+      renderRoom(); save(); syncHook();
+    }
+    function winGame() {
+      S.state = 'win'; S.started = false;
+      clearSave(); save();
+      $('winTime').textContent = 'TIME LEFT: ' + fmt(S.timeLeft);
+      show('scr-win'); syncHook();
+      var app = $('app'), r = app.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 3, ['#ffd23f', '#fff', '#ff0a54', '#111']);
+      setTimeout(function () { burst(r.left + r.width / 3, r.top + r.height / 2, ['#ffd23f', '#fff', '#a2d2ff']); }, 250);
+    }
+    function loseGame() {
+      S.state = 'lose'; S.started = false; S.timeLeft = 0;
+      clearSave();
+      show('scr-lose'); updateTimer(); syncHook();
+    }
+    function freshRun() {
+      clearSave();
+      S.room = 0; S.progress = 0; S.timeLeft = TIMER_SECONDS;
+      S.completed = [false, false, false, false];
+      S.roomDone = false; S.started = true;
+      firstListen();
+    }
+
+    /* ---------- TOUR (one spotlight at a time; timer paused) ---------- */
+    var TOUR_NEXT = { timer: 'listen', listen: 'objects', objects: null, door: null };
+    function openTour(step, targetEl, text) {
+      tourOpen = true;
+      $('tourText').textContent = text;
+      $('tourOverlay').classList.add('on');
+      var ring = $('tourRing');
+      if (targetEl) {
+        var app = $('app').getBoundingClientRect();
+        var r = targetEl.getBoundingClientRect();
+        ring.style.display = 'block';
+        ring.style.left = (r.left - app.left - 5) + 'px';
+        ring.style.top = (r.top - app.top - 5) + 'px';
+        ring.style.width = (r.width + 10) + 'px';
+        ring.style.height = (r.height + 10) + 'px';
+      } else ring.style.display = 'none';
+      $('tourOk').onclick = function () { closeTour(step); };
+      syncHook();
+    }
+    function closeTour(step) {
+      S.tour[step] = true; save();
+      $('tourOverlay').classList.remove('on');
+      $('tourRing').style.display = 'none';
+      tourOpen = false;
+      var next = TOUR_NEXT[step];
+      if (next === 'listen' && !S.tour.listen) {
+        openTour('listen', $('listenBtn'), 'Tap LISTEN to hear this room again.');
+      } else if (next === 'objects' && !S.tour.objects) {
+        openTour('objects', $('stage'), 'Tap the objects to play the notes back.');
+      }
+      syncHook();
+    }
+
+    /* ---------- TIMER LOOP ---------- */
+    setInterval(function () {
+      if (S.state === 'play' && !tourOpen) {
+        S.timeLeft -= 0.1;
+        if (S.timeLeft <= 0) { S.timeLeft = 0; updateTimer(); syncHook(); loseGame(); return; }
+        updateTimer(); syncHook();
+        saveAcc += 0.1;
+        if (saveAcc >= 1) { saveAcc = 0; save(); }
+      }
+    }, 100);
+
+    /* ---------- WIRING ---------- */
+    var storyIdx = 0;
+    function showStory() {
+      S.state = 'story'; syncHook();
+      show('scr-story');
+      $('storyCount').textContent = 'STORY ' + (storyIdx + 1) + ' OF 2';
+      $('storyText').textContent = STORY[storyIdx];
+      $('storyNext').textContent = storyIdx === 0 ? 'Next' : 'Done';
+    }
+    $('storyNext').addEventListener('click', function () {
+      ac();
+      if (storyIdx === 0) { storyIdx = 1; showStory(); }
+      else { S.state = 'howto'; syncHook(); show('scr-howto'); }
+    });
+    $('startBtn').addEventListener('click', function () { ac(); freshRun(); });
+    $('retryBtn').addEventListener('click', function () { ac(); freshRun(); });
+    $('againBtn').addEventListener('click', function () { ac(); storyIdx = 0; showStory(); });
+    $('listenBtn').addEventListener('click', function () {
+      if (S.state !== 'play' || S.listening || tourOpen || settingsOpen) return;
+      playSequence(ROOMS[S.room].section, $('stage'), function () { return S.room; }, null, null);
+    });
+    $('doorBtn').addEventListener('click', nextRoom);
+
+    function setMuted(m) {
+      S.muted = m; save();
+      $('muteBtn').textContent = m ? '✕' : '♪';
+      $('muteBtn').style.background = m ? '#d9d9d9' : '#ffd23f';
+      $('muteRow').textContent = m ? 'Sound: Off' : 'Sound: On';
+    }
+    $('muteBtn').addEventListener('click', function () { setMuted(!S.muted); if (!S.muted) playPitch('G4'); });
+    $('muteRow').addEventListener('click', function () { setMuted(!S.muted); if (!S.muted) playPitch('G4'); });
+    $('gearBtn').addEventListener('click', function () {
+      if (tourOpen) return;
+      settingsOpen = true; abandonArmed = false;
+      $('abandonBtn').textContent = 'Abandon Run';
+      $('settingsOverlay').classList.add('on');
+    });
+    $('settingsClose').addEventListener('click', function () {
+      settingsOpen = false;
+      $('settingsOverlay').classList.remove('on');
+    });
+    $('abandonBtn').addEventListener('click', function () {
+      if (!abandonArmed) { abandonArmed = true; $('abandonBtn').textContent = 'Tap Again To Confirm'; return; }
+      settingsOpen = false;
+      $('settingsOverlay').classList.remove('on');
+      clearSave();
+      S.started = false; S.room = 0; S.progress = 0; S.timeLeft = TIMER_SECONDS;
+      S.completed = [false, false, false, false]; S.roomDone = false;
+      S.tour = { timer: false, listen: false, objects: false, door: false };
+      storyIdx = 0; showStory();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
+      var k = e.key.toLowerCase();
+      if (S.state === 'play') {
+        var map = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 's': 1, 'd': 2, 'f': 3 };
+        if (k in map) {
+          var els = $('stage').querySelectorAll('.obj');
+          if (els[map[k]]) tapObject(S.room, map[k], els[map[k]]);
+        } else if (k === 'l') { $('listenBtn').click(); }
+        else if (k === 'enter') { if (!$('doorBtn').disabled) nextRoom(); }
+      } else if (k === 'enter') {
+        if (S.state === 'story') $('storyNext').click();
+        else if (S.state === 'howto') $('startBtn').click();
+        else if (S.state === 'win') $('againBtn').click();
+        else if (S.state === 'lose') $('retryBtn').click();
+      }
+    });
+
+    /* ---------- BOOT ---------- */
+    (function boot() {
+      var sv = loadSave();
+      if (sv && typeof sv.muted === 'boolean') setMuted(sv.muted);
+      syncHook();
+      setTimeout(function () {
+        if (sv && sv.started && sv.state === 'play' && typeof sv.room === 'number') {
+          /* Resume mid-run: same room, saved time remaining. */
+          S.room = Math.min(3, Math.max(0, sv.room));
+          S.progress = sv.progress || 0;
+          S.timeLeft = (typeof sv.timeLeft === 'number' && sv.timeLeft > 0) ? sv.timeLeft : TIMER_SECONDS;
+          S.completed = sv.completed || [false, false, false, false];
+          S.tour = sv.tour || S.tour;
+          S.started = true; S.state = 'play';
+          show('scr-play');
+          renderRoom();
+          S.progress = Math.min(S.progress, ROOMS[S.room].section.length - 1);
+          renderPips(); syncHook();
+        } else {
+          storyIdx = 0; showStory();
+        }
+      }, 950);
+    })();
+    </script>
+  </body>
+</html>

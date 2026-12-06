@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Daily Roguelike — Debris Line (2026-10-19)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background:#0b0e1d; color:#f2f0ff; font-family:Verdana,Geneva,Tahoma,sans-serif; }
+  body { display:flex; justify-content:center; padding:8px; }
+  #wrap { width:100%; max-width:520px; }
+  h1.logo { text-align:center; font-size:22px; letter-spacing:2px; color:#7ef9ff; text-shadow:3px 3px 0 #000; margin:4px 0 8px; }
+  h1.logo span { color:#ff9de2; }
+
+  /* ---------- HUD ---------- */
+  #hud { background:#ffde59; border:3px solid #000; box-shadow:4px 4px 0 #000; padding:6px 8px; margin-bottom:8px; color:#111; }
+  #hud .row1 { display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:bold; font-size:13px; flex-wrap:wrap; }
+  #hud .row2 { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px; font-weight:bold; font-size:13px; flex-wrap:wrap; }
+  #banked { color:#0a7d2c; }
+  #hearts { color:#e0263c; letter-spacing:1px; }
+  #timer { background:#111; color:#7ef9ff; padding:2px 8px; border:2px solid #000; }
+  #charges { display:flex; gap:3px; align-items:center; }
+  .pip { width:16px; height:16px; background:#7ef9ff; border:2px solid #000; }
+  .pip.off { background:#3a3f5c; }
+  #refillbar { width:70px; height:10px; background:#3a3f5c; border:2px solid #000; position:relative; }
+  #refillfill { height:100%; width:0%; background:#7ef9ff; }
+  #muteBtn { background:#ff9de2; border:2px solid #000; box-shadow:2px 2px 0 #000; font-size:15px; padding:2px 8px; cursor:pointer; }
+  #muteBtn:active { transform:translate(2px,2px); box-shadow:0 0 0 #000; }
+
+  /* ---------- Stage ---------- */
+  #stage { position:relative; border:3px solid #000; box-shadow:4px 4px 0 #000; background:#0b0e1d; overflow:hidden; }
+  canvas { display:block; width:100%; touch-action:none; cursor:crosshair; }
+
+  /* ---------- Laws ---------- */
+  #laws { background:#1a1f3a; border:3px solid #000; box-shadow:4px 4px 0 #000; margin-top:8px; padding:8px; }
+  #laws h3 { font-size:12px; letter-spacing:2px; color:#ffde59; margin-bottom:6px; }
+  #lawList { list-style:none; font-size:12px; }
+  #lawList li { background:#ff9de2; color:#111; border:2px solid #000; padding:4px 6px; margin-bottom:4px; font-weight:bold; }
+  #lawList li.old { background:#3a3f5c; color:#cfd2ff; font-weight:normal; }
+
+  /* ---------- Toast ---------- */
+  #toast { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#111; color:#7ef9ff; border:3px solid #7ef9ff; box-shadow:3px 3px 0 #000; padding:8px 14px; font-size:13px; font-weight:bold; text-align:center; display:none; z-index:30; max-width:92%; pointer-events:none; }
+  #toast.show { display:block; animation:toastpop .25s ease-out; }
+  @keyframes toastpop { 0%{transform:translateX(-50%) scale(.7);} 100%{transform:translateX(-50%) scale(1);} }
+
+  /* ---------- Panels ---------- */
+  #panel { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,6,16,.82); z-index:20; padding:12px; overflow-y:auto; }
+  #panel.show { display:flex; }
+  .card { background:#fdf6e3; color:#111; border:4px solid #000; box-shadow:6px 6px 0 #000; padding:16px; max-width:440px; width:100%; max-height:100%; overflow-y:auto; }
+  .card h2 { font-size:20px; letter-spacing:1px; margin-bottom:10px; color:#111; border-bottom:3px solid #000; padding-bottom:6px; }
+  .card h2 .accent { color:#d63c8c; }
+  .card p { font-size:13px; line-height:1.5; margin-bottom:10px; }
+  .qa { margin-bottom:10px; background:#fff; border:2px solid #000; padding:8px; }
+  .qa b.q { display:inline-block; background:#111; color:#ffde59; font-size:11px; padding:2px 8px; margin-bottom:4px; letter-spacing:1px; }
+  .qa p { margin:0; font-size:12.5px; }
+  .bigbtn { display:block; width:100%; background:#ffde59; color:#111; border:3px solid #000; box-shadow:4px 4px 0 #000; font-size:16px; font-weight:bold; padding:12px; cursor:pointer; letter-spacing:1px; margin-top:8px; font-family:inherit; }
+  .bigbtn:active { transform:translate(4px,4px); box-shadow:0 0 0 #000; animation:jiggle .2s; }
+  .bigbtn:disabled { background:#9a9a9a; color:#444; cursor:not-allowed; }
+  @keyframes jiggle { 0%{transform:rotate(0);} 25%{transform:rotate(-1.5deg);} 75%{transform:rotate(1.5deg);} 100%{transform:rotate(0);} }
+  .burn { background:#111; color:#ff6b6b; font-size:11px; font-weight:bold; padding:6px 8px; border:2px solid #ff6b6b; margin-bottom:10px; letter-spacing:.5px; }
+  .telegraph { background:#7ef9ff; border:2px solid #000; font-size:12px; font-weight:bold; padding:6px 8px; margin-bottom:10px; }
+  .sellrow { display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fff; border:2px solid #000; padding:6px 8px; margin-bottom:6px; font-size:12px; }
+  .sellrow .nm { font-weight:bold; }
+  .sellrow .pr { color:#0a7d2c; font-weight:bold; }
+  .sellbtn { background:#7ef9ff; border:2px solid #000; box-shadow:2px 2px 0 #000; font-weight:bold; font-size:12px; padding:6px 8px; cursor:pointer; font-family:inherit; white-space:nowrap; }
+  .sellbtn:active { transform:translate(2px,2px); box-shadow:0 0 0 #000; }
+  .sellbtn:disabled { background:#9a9a9a; color:#555; cursor:not-allowed; }
+  .relic { background:#e8dcff; }
+  .relic .pr { color:#6a1fb0; }
+  .stat { font-size:13px; font-weight:bold; margin-bottom:6px; }
+  #flash { position:absolute; inset:0; background:#ff2020; opacity:0; pointer-events:none; z-index:25; }
+  .endstats { background:#111; color:#f2f0ff; border:2px solid #000; padding:8px; margin:10px 0; font-size:13px; }
+  .endstats div { margin-bottom:4px; }
+  .endstats b { color:#ffde59; }
+  .confetti-note { font-size:12px; color:#0a7d2c; font-weight:bold; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1 class="logo">DEBRIS <span>LINE</span></h1>
+  <div id="hud">
+    <div class="row1">
+      <div>⚡ BANKED <span id="banked">0</span>¢</div>
+      <div>STATION <span id="station">–</span>/6</div>
+      <div id="timer">0:30</div>
+      <button id="muteBtn" title="mute">🔊</button>
+    </div>
+    <div class="row2">
+      <div id="hearts">♥♥♥</div>
+      <div id="charges"></div>
+      <div id="refillbar"><div id="refillfill"></div></div>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast"></div>
+    <div id="flash"></div>
+    <div id="panel"></div>
+  </div>
+  <div id="laws">
+    <h3>◈ STATION LAWS (newest first)</h3>
+    <ul id="lawList"><li class="old">— no station laws yet —</li></ul>
+  </div>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   DEBRIS LINE — daily roguelike demo 2026-10-19
+   Duck-gallery tethering + sci-fi salvage + station-burn run.
+   Single file. No external requests. No localStorage.
+   ============================================================ */
+
+// ---------- constants ----------
+var STATION_NAMES = ['', 'VESTIGE DOCK', 'THE DRYDOCKS', 'HELIX YARDS', 'EMBER REFINERY', 'HOLLOW SPIRE', 'THE DARK RELAY'];
+var WAVE_TIME = 30;
+var WIN_CREDITS = 500;
+var BASE = { cell: 3, plate: 5, rod: 8 };
+var TYPE_NAMES = { cell: 'BATTERY CELL', plate: 'HULL PLATE', rod: 'FUEL ROD' };
+var TYPE_COLORS = { cell: '#2dd4bf', plate: '#fb923c', rod: '#c084fc' };
+function stationMult(type, st) {
+  if (st === 4) return { cell: 0.85, plate: 0.85, rod: 1.8 }[type];
+  return { 1: 1.0, 2: 0.95, 3: 0.9, 5: 0.75, 6: 0.7 }[st];
+}
+function price(type, st) { return Math.floor(BASE[type] * stationMult(type, st)); }
+var LAWS = {
+  2: 'MIMIC MINES — mines wear battery shells. Watch for the red flicker.',
+  3: 'SHIELDED LOOT — fuel rods take two tethers.',
+  4: 'FAST LANES — everything drifts quicker.',
+  5: 'CHARGE TAX — charges refill slower.',
+  6: 'BLACKOUT LANE — the middle lane runs dark. Tether blind, or let it pass.'
+};
+var TELEGRAPH = {
+  2: 'NEXT: STATION 3 — prices keep falling as stations burn.',
+  3: 'NEXT: STATION 4 PAYS DOUBLE FOR FUEL RODS — hold your rods!',
+  4: 'NEXT: STATION 5 — prices crater. Sell everything you can.',
+  5: 'NEXT: STATION 6 — last dealer. The gate takes 500 or nothing.',
+  6: 'NEXT: THE RELAY GATE — 500 credits, cash in hand.'
+};
+var SPEED_MUL = { 1: 1.0, 2: 1.06, 3: 1.12, 4: 1.5, 5: 1.18, 6: 1.24 };
+var SPAWN_EVERY = { 1: 0.85, 2: 0.85, 3: 0.8, 4: 0.7, 5: 0.8, 6: 0.75 };
+
+// ---------- state ----------
+var S;
+function freshState() {
+  return {
+    mode: 'story',            // story | how | wave | stall | end
+    station: 1,
+    banked: 0,
+    hull: 3, maxHull: 4,
+    charges: 5, maxCharges: 5, refillAcc: 0,
+    hold: { cell: 0, plate: 0, rod: 0 },
+    items: [], nextId: 1,
+    waveTime: WAVE_TIME, spawnTimer: 0.6,
+    laws: [],                 // newest first
+    relics: { over: false, magnetArmed: false, magnetBought: false },
+    magnetLeft: 0,
+    tethers: 0, minesHit: 0, captured: 0,
+    shakeT: 0, flashT: 0,
+    fx: [], floaters: [], zaps: [], ripples: [],
+    time: 0,
+    endKind: null,            // win | breach | short
+    stallStation: 0
+  };
+}
+S = freshState();
+
+// ---------- canvas ----------
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var W = 0, H = 0, DPR = 1;
+function laneY(i) { return H * (i + 0.5) / 3; }
+function resize() {
+  var w = cv.parentElement.clientWidth;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = w; H = Math.round(Math.max(380, Math.min(560, w * 1.15)));
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+// ---------- audio (WebAudio bleeps, try/catch, mute toggle) ----------
+var AC = null, muted = false;
+function ac() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function beep(freq, dur, type, vol, slide) {
+  try {
+    if (muted) return;
+    var a = ac(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, a.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), a.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(); o.stop(a.currentTime + dur);
+  } catch (e) { /* silent */ }
+}
+var snd = {
+  tether: function () { beep(880, 0.07, 'square', 0.1, -220); },
+  capture: function () { beep(520, 0.09, 'square', 0.12, 320); },
+  shield: function () { beep(300, 0.12, 'sawtooth', 0.1, 120); },
+  mine: function () { beep(160, 0.35, 'sawtooth', 0.16, -110); },
+  deny: function () { beep(140, 0.12, 'square', 0.1); },
+  coin: function () { beep(990, 0.07, 'square', 0.1); setTimeout(function(){ beep(1320, 0.1, 'square', 0.1); }, 70); },
+  buy: function () { beep(660, 0.08, 'triangle', 0.14, 220); },
+  wave: function () { beep(440, 0.12, 'triangle', 0.12, 440); },
+  win: function () { var n=[523,659,784,1046,1318]; n.forEach(function(f,i){ setTimeout(function(){ beep(f,0.16,'square',0.12); }, i*110); }); },
+  lose: function () { var n=[330,262,196,131]; n.forEach(function(f,i){ setTimeout(function(){ beep(f,0.2,'sawtooth',0.12); }, i*140); }); }
+};
+document.getElementById('muteBtn').addEventListener('click', function () {
+  muted = !muted;
+  this.textContent = muted ? '🔇' : '🔊';
+});
+// ---------- item drawing (hand-drawn vector art, never placeholder shapes) ----------
+function itemR() { return Math.max(15, Math.min(23, W * 0.052)); }
+
+function drawCell(x, y, r, mimic, glintOn) {
+  ctx.save(); ctx.translate(x, y);
+  // teal cylinder body
+  ctx.fillStyle = '#2dd4bf'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-r * 0.62, -r * 0.9, r * 1.24, r * 1.8, 6); else ctx.rect(-r*0.62, -r*0.9, r*1.24, r*1.8);
+  ctx.fill(); ctx.stroke();
+  // cylinder caps
+  ctx.fillStyle = '#0d9488';
+  ctx.fillRect(-r * 0.62, -r * 0.9, r * 1.24, r * 0.28);
+  ctx.strokeRect(-r * 0.62, -r * 0.9, r * 1.24, r * 0.28);
+  ctx.fillRect(-r * 0.62, r * 0.62, r * 1.24, r * 0.28);
+  ctx.strokeRect(-r * 0.62, r * 0.62, r * 1.24, r * 0.28);
+  // bolt marks
+  ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.08, -r * 0.45); ctx.lineTo(-r * 0.22, r * 0.05); ctx.lineTo(r * 0.02, r * 0.05); ctx.lineTo(-r * 0.08, r * 0.5);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // mimic tell: faint red flicker glint
+  if (mimic && glintOn) {
+    ctx.fillStyle = '#ff2020';
+    ctx.save(); ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.62, -r * 0.95); ctx.lineTo(r * 0.95, -r * 0.62); ctx.lineTo(r * 0.62, -r * 0.35); ctx.lineTo(r * 0.35, -r * 0.62);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = '#ff2020'; ctx.lineWidth = 2;
+    ctx.strokeRect(-r * 0.62, -r * 0.9, r * 1.24, r * 1.8);
+  }
+  ctx.restore();
+}
+
+function drawPlate(x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(0.25);
+  ctx.fillStyle = '#fb923c'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-r, -r * 0.55); ctx.lineTo(-r * 0.4, -r); ctx.lineTo(r * 0.7, -r * 0.7);
+  ctx.lineTo(r, r * 0.3); ctx.lineTo(r * 0.3, r); ctx.lineTo(-r * 0.7, r * 0.6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // panel lines + rivets
+  ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-r * 0.7, -r * 0.2); ctx.lineTo(r * 0.7, -r * 0.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.7); ctx.lineTo(-r * 0.2, r * 0.7); ctx.stroke();
+  ctx.fillStyle = '#7c2d12';
+  [[-r*0.55,-r*0.5],[r*0.45,-r*0.55],[-r*0.5,r*0.45],[r*0.4,r*0.5]].forEach(function(p){
+    ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.09, 0, 7); ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawRod(x, y, r, shield, time) {
+  ctx.save(); ctx.translate(x, y);
+  // glow
+  ctx.save(); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-r * 0.28, -r * 1.05, r * 0.56, r * 2.1, r * 0.28); else ctx.rect(-r*0.28, -r*1.05, r*0.56, r*2.1);
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  // bright core
+  ctx.fillStyle = '#e9d5ff';
+  ctx.fillRect(-r * 0.1, -r * 0.85, r * 0.2, r * 1.7);
+  // end caps
+  ctx.fillStyle = '#6b21a8'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+  ctx.fillRect(-r * 0.42, -r * 1.12, r * 0.84, r * 0.22); ctx.strokeRect(-r * 0.42, -r * 1.12, r * 0.84, r * 0.22);
+  ctx.fillRect(-r * 0.42, r * 0.9, r * 0.84, r * 0.22); ctx.strokeRect(-r * 0.42, r * 0.9, r * 0.84, r * 0.22);
+  // shield ring + hit counter
+  if (shield > 1) {
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -time * 30;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, 7); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#22d3ee'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r * 1.15, -r * 1.15, r * 0.5, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.font = 'bold ' + Math.round(r * 0.62) + 'px Verdana';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(shield), r * 1.15, -r * 1.1);
+  }
+  ctx.restore();
+}
+
+function drawMine(x, y, r, time) {
+  ctx.save(); ctx.translate(x, y);
+  // spikes
+  ctx.fillStyle = '#3f3f46'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+  for (var i = 0; i < 8; i++) {
+    var a = i * Math.PI / 4 + time * 0.6;
+    ctx.save(); ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(r * 0.55, -r * 0.22); ctx.lineTo(r * 1.25, 0); ctx.lineTo(r * 0.55, r * 0.22);
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  // dark orb
+  var g = ctx.createRadialGradient(-r*0.3, -r*0.3, r*0.2, 0, 0, r);
+  g.addColorStop(0, '#71717a'); g.addColorStop(1, '#27272a');
+  ctx.fillStyle = g; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, 7); ctx.fill(); ctx.stroke();
+  // red eye
+  var pulse = 0.7 + 0.3 * Math.sin(time * 6);
+  ctx.save(); ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 14 * pulse;
+  ctx.fillStyle = '#ff2020';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.34 * pulse + r * 0.1, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#7f1d1d';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawItem(it) {
+  var r = itemR() * (it.kind === 'rod' ? 0.95 : 1);
+  var glint = it.mimic && ((S.time + it.seed) % 1.3) < 0.18;
+  if (it.kind === 'cell') drawCell(it.x, it.y, r, it.mimic, glint);
+  else if (it.kind === 'plate') drawPlate(it.x, it.y, r);
+  else if (it.kind === 'rod') drawRod(it.x, it.y, r, it.shield, S.time);
+  else if (it.kind === 'mine') drawMine(it.x, it.y, r, S.time + it.seed);
+}
+
+// ---------- spawning ----------
+function spawnItem(forceKind, forceLane) {
+  var st = S.station;
+  var kind = forceKind, mimic = false;
+  if (!kind) {
+    var roll = Math.random();
+    var mineW = st === 1 ? 0.12 : 0.20;
+    if (roll < mineW) kind = 'mine';
+    else if (roll < mineW + 0.42) kind = 'cell';
+    else if (roll < mineW + 0.70) kind = 'plate';
+    else kind = 'rod';
+    if (kind === 'cell' && st >= 2 && Math.random() < 0.30) mimic = true;
+  }
+  var lane = (forceLane === undefined) ? Math.floor(Math.random() * 3) : forceLane;
+  var typeSpeed = { cell: 0.85, plate: 1.0, rod: 1.32, mine: 1.0 }[kind];
+  var speed = W * (0.13 + Math.random() * 0.06) * typeSpeed * SPEED_MUL[st];
+  S.items.push({
+    id: S.nextId++, kind: kind, mimic: mimic,
+    lane: lane, x: -itemR() * 2, y: laneY(lane),
+    speed: speed, seed: Math.random() * 10,
+    shield: (kind === 'rod' && st >= 3) ? 2 : 1,
+    wob: Math.random() * 6.28
+  });
+}
+
+// ---------- tether (resolves SYNCHRONOUSLY in the input handler) ----------
+function tetherCost() { return (S.magnetLeft > 0) ? 0 : 1; }
+function doTether(it) {
+  // returns 'captured' | 'shield' | 'mine' | 'denied'
+  var cost = tetherCost();
+  if (S.charges < cost) { denyFx(); snd.deny(); return 'denied'; }
+  S.charges -= cost;
+  if (S.magnetLeft > 0) S.magnetLeft--;
+  var r = itemR();
+  if (it.shield > 1) {
+    it.shield--;
+    S.tethers++;
+    shieldFx(it); snd.shield();
+    floater(it.x, it.y - r, 'SHIELD ' + it.shield, '#22d3ee');
+    return 'shield';
+  }
+  if (it.kind === 'mine' || it.mimic) {
+    S.tethers++; S.minesHit++;
+    S.hull--;
+    removeItem(it);
+    mineFx(it); snd.mine();
+    S.shakeT = 0.45; S.flashT = 0.35;
+    floater(it.x, it.y - r, '-1 HULL', '#ff2020');
+    updateHUD();
+    if (S.hull <= 0) endGame('breach');
+    return 'mine';
+  }
+  // capture
+  S.tethers++; S.captured++;
+  S.hold[it.kind]++;
+  removeItem(it);
+  captureFx(it); snd.capture();
+  floater(it.x, it.y - r, '+1 ' + TYPE_NAMES[it.kind].split(' ')[0], TYPE_COLORS[it.kind]);
+  updateHUD();
+  return 'captured';
+}
+function removeItem(it) {
+  var i = S.items.indexOf(it);
+  if (i >= 0) S.items.splice(i, 1);
+}
+function hitTest(x, y) {
+  var r = itemR() * 1.35;
+  for (var i = S.items.length - 1; i >= 0; i--) {
+    var it = S.items[i];
+    var dx = it.x - x, dy = it.y - y;
+    if (dx * dx + dy * dy <= r * r) return it;
+  }
+  return null;
+}
+cv.addEventListener('pointerdown', function (e) {
+  e.preventDefault();
+  ac(); // unlock audio on gesture
+  if (S.mode !== 'wave') return;
+  var rect = cv.getBoundingClientRect();
+  var x = (e.clientX - rect.left) * (W / rect.width);
+  var y = (e.clientY - rect.top) * (H / rect.height);
+  var it = hitTest(x, y);
+  if (it) doTether(it);           // synchronous resolution
+  else { rippleFx(x, y); snd.tether(); }  // missed: ripple only, no charge spent
+});
+
+// ---------- juice: particles, floaters, zap lines, ripples ----------
+function burst(x, y, colors, n, spd) {
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * 6.28, v = spd * (0.4 + Math.random() * 0.8);
+    S.fx.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, ttl: 0.5 + Math.random() * 0.3, max: 0.8, color: colors[i % colors.length], size: 2 + Math.random() * 4 });
+  }
+}
+function floater(x, y, text, color) { S.floaters.push({ x: x, y: y, text: text, color: color, ttl: 0.9, max: 0.9 }); }
+function zapTo(x, y) { S.zaps.push({ x1: W / 2, y1: H - 14, x2: x, y2: y, ttl: 0.18, max: 0.18 }); }
+function rippleFx(x, y) { S.ripples.push({ x: x, y: y, ttl: 0.3, max: 0.3 }); }
+function captureFx(it) { zapTo(it.x, it.y); burst(it.x, it.y, [TYPE_COLORS[it.kind], '#ffffff', '#ffde59'], 14, 160); }
+function shieldFx(it) { zapTo(it.x, it.y); burst(it.x, it.y, ['#22d3ee', '#ffffff'], 10, 120); }
+function mineFx(it) { burst(it.x, it.y, ['#ff2020', '#3f3f46', '#fca5a5'], 22, 220); }
+function denyFx() {
+  var el = document.getElementById('charges');
+  el.style.transform = 'translateX(-4px)';
+  setTimeout(function () { el.style.transform = ''; }, 90);
+}
+function confetti() {
+  var colors = ['#ff9de2', '#7ef9ff', '#ffde59', '#2dd4bf', '#c084fc', '#fb923c'];
+  for (var i = 0; i < 120; i++) {
+    S.fx.push({ x: Math.random() * W, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 160, ttl: 2 + Math.random(), max: 3, color: colors[i % colors.length], size: 4 + Math.random() * 5, conf: true });
+  }
+}
+
+// ---------- wave flow ----------
+function startWave(n) {
+  S.mode = 'wave'; S.station = n;
+  S.items = []; S.fx = []; S.floaters = []; S.zaps = []; S.ripples = [];
+  S.waveTime = WAVE_TIME; S.spawnTimer = 0.5;
+  S.charges = S.maxCharges; S.refillAcc = 0;
+  S.magnetLeft = S.relics.magnetArmed ? 3 : 0;
+  S.relics.magnetArmed = false;
+  S.shakeT = 0; S.flashT = 0;
+  hidePanel(); addLaw(n); updateHUD();
+  toast('STATION ' + n + ' — ' + STATION_NAMES[n] + (LAWS[n] ? '<br>⚠ ' + LAWS[n] : ''));
+  snd.wave();
+}
+function endWave() {
+  S.items = [];
+  if (S.station >= 6) { autoSell(); finishRun(); return; }
+  showStall();
+}
+function autoSell() {
+  var total = 0;
+  ['cell', 'plate', 'rod'].forEach(function (t) {
+    total += S.hold[t] * price(t, 6);
+    S.hold[t] = 0;
+  });
+  S.banked += total;
+  updateHUD();
+}
+function finishRun() {
+  if (S.banked >= WIN_CREDITS) endGame('win');
+  else endGame('short');
+}
+function endGame(kind) {
+  S.mode = 'end'; S.endKind = kind; S.items = [];
+  hidePanel();
+  if (kind === 'win') { confetti(); snd.win(); }
+  else { snd.lose(); }
+  setTimeout(function () { showEnd(); }, kind === 'win' ? 900 : 500);
+  updateHUD();
+}
+function retry() {
+  var mutedKeep = muted;
+  S = freshState();
+  muted = mutedKeep;
+  document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+  updateHUD(); renderLaws(); showStory();
+}
+// ---------- panels ----------
+var panel = document.getElementById('panel');
+var toastEl = document.getElementById('toast');
+var toastTimer = null;
+function showPanel(html) { panel.innerHTML = html; panel.classList.add('show'); }
+function hidePanel() { panel.classList.remove('show'); panel.innerHTML = ''; }
+function toast(html) {
+  toastEl.innerHTML = html;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
+}
+
+function showStory() {
+  S.mode = 'story'; updateHUD();
+  showPanel(
+    '<div class="card"><h2>DEBRIS <span class="accent">LINE</span></h2>' +
+    '<p>The relay ring went dark six months ago. You\'re the last salvage-drone operator out past the ice line, and the relay gate only opens for one thing: 500 credits, cash in hand. Strip all six dead stations bare. Don\'t come home empty.</p>' +
+    '<button class="bigbtn" id="bStory">JACK IN →</button></div>'
+  );
+  document.getElementById('bStory').addEventListener('click', function () { ac(); snd.buy(); showHow(); });
+}
+
+function showHow() {
+  S.mode = 'how'; updateHUD();
+  showPanel(
+    '<div class="card"><h2>HOW IT <span class="accent">WORKS</span></h2>' +
+    '<div class="qa"><b class="q">WHAT</b><p>Bank 500 credits by the end of Station 6. Lose all 3 hull and the run is over.</p></div>' +
+    '<div class="qa"><b class="q">HOW</b><p>Debris drifts across three lanes. CLICK or TAP a piece to tether it — costs 1 charge, charges refill over time. Battery cell = 3 credits, hull plate = 5, fuel rod = 8. AVOID mines: tethering one costs 1 hull. Some fuel rods are SHIELDED: tether twice. Between stations, SELL at the dealer — prices only fall as stations burn behind you.</p></div>' +
+    '<div class="qa"><b class="q">WHY</b><p>The relay gate takes 500 credits and no excuses. Everything you tether is fare money.</p></div>' +
+    '<button class="bigbtn" id="bHow">LAUNCH DRONE →</button></div>'
+  );
+  document.getElementById('bHow').addEventListener('click', function () { ac(); snd.buy(); startWave(1); });
+}
+
+function showStall() {
+  S.mode = 'stall';
+  var sellAt = S.station + 1;
+  S.stallStation = sellAt;
+  S.relics.magnetBought = false;
+  var html = '<div class="card"><h2>◈ STATION ' + sellAt + ' <span class="accent">DEALER</span></h2>' +
+    '<div class="burn">STATION ' + S.station + ' BURNED BEHIND YOU — THESE PRICES ARE GONE.</div>' +
+    '<div class="telegraph">' + TELEGRAPH[sellAt] + '</div>';
+  var grandTotal = 0;
+  ['cell', 'plate', 'rod'].forEach(function (t) {
+    var n = S.hold[t], p = price(t, sellAt), tot = n * p;
+    grandTotal += tot;
+    html += '<div class="sellrow"><span class="nm" style="color:' + TYPE_COLORS[t] + '">⬢ ' + TYPE_NAMES[t] + ' ×' + n + '</span>' +
+      '<span class="pr">' + p + '¢ ea = ' + tot + '¢</span>' +
+      '<button class="sellbtn" data-sell="' + t + '"' + (n === 0 ? ' disabled' : '') + '>SELL</button></div>';
+  });
+  html += '<button class="bigbtn" id="bSellAll"' + (grandTotal === 0 ? ' disabled' : '') + '>SELL EVERYTHING → +' + grandTotal + '¢</button>';
+  html += '<h2 style="margin-top:12px">RELICS <span class="accent">FOR SALE</span></h2>';
+  html += relicRow('over', '⚡ OVERCHARGED CELL', '60¢', 'permanent +2 max charges', S.relics.over, S.banked < 60);
+  html += relicRow('magnet', '🧲 MAGNET CLAW', '40¢', 'next wave: first 3 tethers cost 0 charges', S.relics.magnetBought, S.banked < 40);
+  html += relicRow('plating', '🛡 PLATING', '50¢', '+1 hull (max 4)', S.hull >= S.maxHull, S.banked < 50);
+  html += '<button class="bigbtn" id="bDock">DOCK AT STATION ' + sellAt + ' →</button></div>';
+  showPanel(html);
+  panel.querySelectorAll('[data-sell]').forEach(function (btn) {
+    btn.addEventListener('click', function () { sellType(btn.getAttribute('data-sell'), sellAt); });
+  });
+  document.getElementById('bSellAll').addEventListener('click', function () {
+    ['cell', 'plate', 'rod'].forEach(function (t) { sellType(t, sellAt, true); });
+    showStall();
+  });
+  panel.querySelectorAll('[data-relic]').forEach(function (btn) {
+    btn.addEventListener('click', function () { buyRelic(btn.getAttribute('data-relic')); });
+  });
+  document.getElementById('bDock').addEventListener('click', function () { snd.wave(); startWave(sellAt); });
+  updateHUD();
+}
+function relicRow(key, name, cost, desc, owned, poor) {
+  var dis = (owned || poor) ? ' disabled' : '';
+  var label = owned ? 'OWNED' : ('BUY — ' + cost);
+  return '<div class="sellrow relic"><span class="nm">' + name + '<br><span style="font-weight:normal;font-size:11px">' + desc + '</span></span>' +
+    '<button class="sellbtn" data-relic="' + key + '"' + dis + '>' + label + '</button></div>';
+}
+function sellType(t, sellAt, quiet) {
+  var n = S.hold[t];
+  if (n === 0) return;
+  var val = n * price(t, sellAt);
+  S.hold[t] = 0; S.banked += val;
+  snd.coin();
+  burst(W / 2, H / 2, ['#ffde59', '#ffffff'], 10, 120);
+  updateHUD();
+  if (!quiet) showStall();
+}
+function buyRelic(key) {
+  if (key === 'over' && !S.relics.over && S.banked >= 60) {
+    S.banked -= 60; S.relics.over = true;
+    S.maxCharges += 2; S.charges = Math.min(S.maxCharges, S.charges + 2);
+    snd.buy(); burst(W / 2, H / 3, ['#7ef9ff', '#ffffff'], 16, 140);
+  } else if (key === 'magnet' && !S.relics.magnetBought && S.banked >= 40) {
+    S.banked -= 40; S.relics.magnetBought = true; S.relics.magnetArmed = true;
+    snd.buy(); burst(W / 2, H / 3, ['#ff9de2', '#ffffff'], 16, 140);
+  } else if (key === 'plating' && S.hull < S.maxHull && S.banked >= 50) {
+    S.banked -= 50; S.hull++;
+    snd.buy(); burst(W / 2, H / 3, ['#fb923c', '#ffffff'], 16, 140);
+  } else { snd.deny(); return; }
+  updateHUD(); showStall();
+}
+
+function showEnd() {
+  var k = S.endKind, html = '';
+  if (k === 'win') {
+    html = '<div class="card"><h2>◈ RELAY <span class="accent">REACHED</span></h2>' +
+      '<p>The gate irises open on silent hydraulics. Five hundred credits, cash in hand — the ring remembers your name, operator.</p>' +
+      '<div class="confetti-note">✦ FARE PAID. FLY TRUE. ✦</div>';
+  } else if (k === 'breach') {
+    html = '<div class="card"><h2>◈ HULL <span class="accent">BREACH</span></h2>' +
+      '<p>A mine blooms white against the viewport. Air screams out through the tether gantry. The drone goes dark over Station ' + S.station + ' — and the ring keeps your salvage.</p>';
+  } else {
+    html = '<div class="card"><h2>◈ GATE <span class="accent">SEALED</span></h2>' +
+      '<p>You reach the relay with ' + S.banked + ' credits in hand. The gate wants 500 and no excuses. It does not open. The ring goes dark behind you.</p>';
+  }
+  html += '<div class="endstats">' +
+    '<div>CREDITS BANKED: <b>' + S.banked + '¢</b></div>' +
+    '<div>HULL REMAINING: <b>' + S.hull + '</b></div>' +
+    '<div>TETHERS FIRED: <b>' + S.tethers + '</b></div>' +
+    '<div>SALVAGE CAPTURED: <b>' + S.captured + '</b> / MINES HIT: <b>' + S.minesHit + '</b></div>' +
+    '<div>STATIONS CLEARED: <b>' + (k === 'breach' ? (S.station - 1) : 6) + '/6</b></div></div>' +
+    '<button class="bigbtn" id="bRetry">↻ RETRY RUN</button></div>';
+  showPanel(html);
+  document.getElementById('bRetry').addEventListener('click', function () { snd.buy(); retry(); });
+}
+
+// ---------- HUD + laws ----------
+function updateHUD() {
+  document.getElementById('banked').textContent = S.banked;
+  var stLabel = '–';
+  if (S.mode === 'stall') stLabel = S.stallStation;
+  else if (S.mode === 'wave') stLabel = S.station;
+  document.getElementById('station').textContent = stLabel;
+  var hearts = '';
+  for (var i = 0; i < S.maxHull; i++) hearts += i < S.hull ? '♥' : '♡';
+  document.getElementById('hearts').textContent = hearts;
+  var ch = document.getElementById('charges');
+  var html = '';
+  for (var j = 0; j < S.maxCharges; j++) html += '<div class="pip' + (j < S.charges ? '' : ' off') + '"></div>';
+  ch.innerHTML = html;
+  var interval = S.station >= 5 ? 3.0 : 2.0;
+  document.getElementById('refillfill').style.width = (S.charges >= S.maxCharges) ? '100%' : Math.min(100, (S.refillAcc / interval) * 100) + '%';
+  var t = Math.max(0, Math.ceil(S.waveTime));
+  document.getElementById('timer').textContent = '0:' + (t < 10 ? '0' : '') + t;
+}
+function renderLaws() {
+  var ul = document.getElementById('lawList');
+  ul.innerHTML = '';
+  if (S.laws.length === 0) { ul.innerHTML = '<li class="old">— no station laws yet —</li>'; return; }
+  S.laws.forEach(function (law, idx) {
+    var li = document.createElement('li');
+    if (idx > 0) li.className = 'old';
+    li.textContent = law;
+    ul.appendChild(li);
+  });
+}
+function addLaw(n) {
+  if (LAWS[n]) { S.laws.unshift(LAWS[n]); renderLaws(); }
+}
+
+// ---------- update ----------
+function update(dt) {
+  S.time += dt;
+  S.waveTime -= dt;
+  if (S.waveTime <= 0) { endWave(); return; }
+  // spawning
+  S.spawnTimer -= dt;
+  if (S.spawnTimer <= 0) {
+    spawnItem();
+    S.spawnTimer = SPAWN_EVERY[S.station] * (0.85 + Math.random() * 0.3);
+    if (Math.random() < 0.12) spawnItem(); // occasional double
+  }
+  // movement
+  var r = itemR();
+  for (var i = S.items.length - 1; i >= 0; i--) {
+    var it = S.items[i];
+    it.x += it.speed * dt;
+    it.wob += dt * 3;
+    it.y = laneY(it.lane) + Math.sin(it.wob) * 4;
+    if (it.x > W + r * 2) S.items.splice(i, 1); // drifted off: lost, no penalty
+  }
+  // charge refill
+  if (S.charges < S.maxCharges) {
+    var interval = S.station >= 5 ? 3.0 : 2.0; // S5 law: charge tax (stacks, never reverses)
+    S.refillAcc += dt;
+    while (S.refillAcc >= interval && S.charges < S.maxCharges) {
+      S.charges++; S.refillAcc -= interval;
+    }
+  } else S.refillAcc = 0;
+  // fx decay
+  for (var f = S.fx.length - 1; f >= 0; f--) {
+    var p = S.fx[f];
+    p.ttl -= dt;
+    if (p.ttl <= 0) { S.fx.splice(f, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (!p.conf) { p.vx *= 0.96; p.vy *= 0.96; }
+  }
+  for (var g = S.floaters.length - 1; g >= 0; g--) {
+    var fl = S.floaters[g];
+    fl.ttl -= dt; fl.y -= 34 * dt;
+    if (fl.ttl <= 0) S.floaters.splice(g, 1);
+  }
+  for (var z = S.zaps.length - 1; z >= 0; z--) {
+    S.zaps[z].ttl -= dt;
+    if (S.zaps[z].ttl <= 0) S.zaps.splice(z, 1);
+  }
+  for (var rp = S.ripples.length - 1; rp >= 0; rp--) {
+    S.ripples[rp].ttl -= dt;
+    if (S.ripples[rp].ttl <= 0) S.ripples.splice(rp, 1);
+  }
+  if (S.shakeT > 0) S.shakeT -= dt;
+  if (S.flashT > 0) S.flashT -= dt;
+  updateHUD();
+}
+
+// ---------- render ----------
+var stars = [];
+for (var si = 0; si < 60; si++) stars.push({ x: Math.random(), y: Math.random(), s: Math.random() * 2 + 0.5, tw: Math.random() * 6.28 });
+function render() {
+  ctx.save();
+  if (S.shakeT > 0) {
+    var m = 8 * (S.shakeT / 0.45);
+    ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+  }
+  // space bg
+  var bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0b0e1d'); bg.addColorStop(1, '#141a38');
+  ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.fillStyle = '#ffffff';
+  stars.forEach(function (st) {
+    ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(S.time * 0.8 + st.tw));
+    ctx.fillRect(st.x * W, st.y * H, st.s, st.s);
+  });
+  ctx.globalAlpha = 1;
+  // lanes
+  for (var i = 0; i < 3; i++) {
+    var ly = H * i / 3;
+    ctx.fillStyle = i % 2 ? 'rgba(126,249,255,0.03)' : 'rgba(255,157,226,0.03)';
+    ctx.fillRect(0, ly, W, H / 3);
+    if (i > 0) {
+      ctx.strokeStyle = 'rgba(126,249,255,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(W, ly); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // S6 blackout lane
+  if (S.station >= 6 && S.mode === 'wave') {
+    ctx.fillStyle = 'rgba(2,3,10,0.88)';
+    ctx.fillRect(0, H / 3, W, H / 3);
+    ctx.fillStyle = '#ff6b6b'; ctx.font = 'bold 12px Verdana'; ctx.textAlign = 'center';
+    ctx.fillText('— SIGNAL LOST —', W / 2, H / 3 + 20);
+  }
+  // items (blackout lane items stay invisible but tetherable)
+  S.items.forEach(function (it) {
+    if (S.station >= 6 && S.mode === 'wave' && it.lane === 1) return;
+    drawItem(it);
+  });
+  // drone
+  var dx = W / 2, dy = H - 16;
+  ctx.fillStyle = '#ffde59'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(dx, dy - 14); ctx.lineTo(dx - 13, dy + 8); ctx.lineTo(dx + 13, dy + 8);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7ef9ff';
+  ctx.beginPath(); ctx.arc(dx, dy, 5, 0, 7); ctx.fill(); ctx.stroke();
+  // zap lines
+  S.zaps.forEach(function (z) {
+    var a = z.ttl / z.max;
+    ctx.strokeStyle = 'rgba(126,249,255,' + a + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(z.x1, z.y1); ctx.lineTo(z.x2, z.y2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(z.x1, z.y1); ctx.lineTo(z.x2, z.y2); ctx.stroke();
+  });
+  // particles
+  S.fx.forEach(function (p) {
+    ctx.globalAlpha = Math.max(0, p.ttl / p.max);
+    ctx.fillStyle = p.color;
+    if (p.conf) { ctx.fillRect(p.x - p.size / 2, p.y - p.size / 4, p.size, p.size / 2); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, 7); ctx.fill(); }
+  });
+  ctx.globalAlpha = 1;
+  // ripples
+  S.ripples.forEach(function (rp) {
+    var a = rp.ttl / rp.max;
+    ctx.strokeStyle = 'rgba(126,249,255,' + a + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, (1 - a) * 26 + 4, 0, 7); ctx.stroke();
+  });
+  // floaters
+  ctx.textAlign = 'center'; ctx.font = 'bold 13px Verdana';
+  S.floaters.forEach(function (fl) {
+    ctx.globalAlpha = Math.max(0, fl.ttl / fl.max);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    ctx.strokeText(fl.text, fl.x, fl.y);
+    ctx.fillStyle = fl.color; ctx.fillText(fl.text, fl.x, fl.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // red flash overlay
+  var fl2 = document.getElementById('flash');
+  fl2.style.opacity = S.flashT > 0 ? Math.min(0.55, S.flashT) : 0;
+}
+
+// ---------- main loop ----------
+var lastT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  var dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
+  lastT = t;
+  if (S.mode === 'wave') update(dt);
+  else { S.time += dt; }
+  render();
+}
+
+// ---------- boot ----------
+resize();
+setTimeout(resize, 60);
+updateHUD();
+renderLaws();
+showStory();
+requestAnimationFrame(loop);
+
+// debug hooks for automated probing (harmless in play)
+window.__DL = {
+  get S() { return S; },
+  price: price, stationMult: stationMult,
+  spawn: spawnItem, startWave: startWave, endWave: endWave, showStall: showStall,
+  sellType: sellType, buyRelic: buyRelic, retry: retry,
+  items: function () { return S.items.map(function (it) { return { id: it.id, kind: it.kind, mimic: it.mimic, lane: it.lane, x: Math.round(it.x), y: Math.round(it.y), shield: it.shield }; }); }
+};
+</script>
+</body>
+</html>

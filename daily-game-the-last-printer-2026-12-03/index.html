@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Daily Game - The Last Printer (2026-12-03)</title>
+<style>
+  :root{
+    --paper:#F7F3E8;
+    --ink:#141210;
+    --bg:#8FE3D0;
+    --bg2:#FFD9E8;
+    --gold:#FFC400;
+    --gold-deep:#B8860B;
+    --red:#A3001F;
+    --teal:#0E9F8A;
+    --pink:#D6336C;
+    --yellow:#E9B800;
+    --soot:#2B2B2B;
+    --grey:#5A564E;
+    --btn:#FFD23F;
+    --card-shadow:#141210;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#191C26;
+      --bg2:#232838;
+      --card-shadow:#000000;
+    }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    font-family:Verdana, Geneva, Tahoma, sans-serif;
+    background:var(--bg);
+    background-image:radial-gradient(var(--bg2) 2.2px, transparent 2.3px);
+    background-size:26px 26px;
+    color:var(--ink);
+    overflow:hidden;
+  }
+  button{ font-family:inherit; cursor:pointer; }
+  button, [role="button"]{ min-height:2rem; }
+
+  #app{
+    position:relative;
+    height:100dvh;
+    width:100%;
+    max-width:620px;
+    margin:0 auto;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+  }
+  #app.shake{ animation:shake .32s linear; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-9px) rotate(-.4deg); }
+    40%{ transform:translateX(8px); }
+    60%{ transform:translateX(-6px) rotate(.4deg); }
+    80%{ transform:translateX(5px); }
+  }
+
+  /* ---------- mute ---------- */
+  #muteBtn{
+    position:absolute; top:8px; right:8px; z-index:60;
+    height:40px; padding:4px 6px;
+    background:var(--paper); color:var(--ink);
+    border:3px solid var(--ink);
+    box-shadow:3px 3px 0 var(--card-shadow);
+    font-weight:900; font-size:10px; letter-spacing:.3px;
+    display:flex; align-items:center; gap:5px; justify-content:center;
+  }
+  #muteBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--card-shadow); }
+  #muteBtn svg{ flex:0 0 auto; }
+
+  /* ---------- generic full screens ---------- */
+  .screen{
+    position:absolute; inset:0;
+    display:none;
+    align-items:center; justify-content:center;
+    padding:64px 16px 16px;
+  }
+  .screen.on{ display:flex; }
+  .sheet{
+    background:var(--paper); color:var(--ink);
+    border:4px solid var(--ink);
+    box-shadow:8px 8px 0 var(--card-shadow);
+    width:100%; max-width:440px;
+    padding:22px 20px 20px;
+    text-align:center;
+  }
+  .sheet .kicker{
+    display:inline-block; background:var(--ink); color:var(--paper);
+    font-size:11px; font-weight:900; letter-spacing:1.5px;
+    padding:4px 10px; margin-bottom:14px;
+  }
+  .sheet h1{
+    margin:0 0 12px; font-size:30px; line-height:1.08; font-weight:900;
+    letter-spacing:.5px; text-transform:uppercase;
+  }
+  .sheet .line{
+    font-size:16px; line-height:1.45; font-weight:700; margin:0 0 20px;
+  }
+  .bigbtn{
+    background:var(--btn); color:var(--ink);
+    border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--card-shadow);
+    font-size:16px; font-weight:900; letter-spacing:1px;
+    padding:12px 26px; min-height:48px; text-transform:uppercase;
+  }
+  .bigbtn:hover{ animation:wiggle .3s ease-in-out; }
+  .bigbtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--card-shadow); }
+  @keyframes wiggle{
+    0%,100%{ transform:rotate(0); } 25%{ transform:rotate(-2deg); } 75%{ transform:rotate(2deg); }
+  }
+  .ghostrow{ display:flex; justify-content:center; margin-bottom:10px; }
+
+  /* ---------- play screen ---------- */
+  #play{
+    position:absolute; inset:0; display:none; flex-direction:column;
+    padding:6px 10px 8px;
+  }
+  #play.on{ display:flex; }
+
+  /* HUD */
+  #hud{
+    flex:0 0 54px;
+    background:var(--paper); color:var(--ink);
+    border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--card-shadow);
+    display:flex; align-items:center; gap:8px;
+    padding:5px 84px 5px 10px;
+    position:relative; overflow:hidden;
+  }
+  .hudgroup{ display:flex; align-items:center; gap:4px; flex:0 0 auto; }
+  .hudlabel{ font-size:10px; font-weight:900; letter-spacing:.4px; }
+  #pips{ display:flex; gap:3px; }
+  .pip{
+    width:11px; height:11px; border:2.5px solid var(--ink); background:var(--paper);
+  }
+  .pip.done{ background:var(--gold); }
+  .pip.now{ background:var(--paper); outline:2px solid var(--ink); outline-offset:1.5px; }
+  #hearts{ display:flex; gap:3px; align-items:center; }
+  #inkbox{ margin-left:auto; text-align:right; flex:0 0 auto; }
+  #inkChip{
+    display:inline-block; background:var(--ink); color:var(--paper);
+    font-size:11px; font-weight:900; padding:2px 6px; letter-spacing:.4px; white-space:nowrap;
+  }
+  #inkBarWrap{
+    width:56px; height:7px; border:2px solid var(--ink); background:var(--paper);
+    margin-top:3px; overflow:hidden;
+  }
+  #inkBar{ height:100%; background:var(--teal); width:100%; transition:width .25s; }
+
+  /* laws strip */
+  #laws{
+    flex:0 0 30px; margin-top:7px;
+    display:flex; align-items:center; gap:6px; overflow:hidden;
+  }
+  .lawchip{
+    background:var(--ink); color:var(--gold);
+    font-size:10.5px; font-weight:900; letter-spacing:.6px;
+    padding:4px 8px; border:2.5px solid var(--ink); white-space:nowrap;
+  }
+  .lawchip.plain{ background:var(--paper); color:var(--grey); border-color:var(--grey); }
+
+  /* stage */
+  #stage{
+    flex:1 1 auto; min-height:0;
+    display:flex; align-items:center; justify-content:center; gap:14px;
+    padding:4px 2px; position:relative; overflow:hidden;
+  }
+  /* target sheet */
+  #sheetWrap{ flex:0 0 auto; text-align:center; }
+  #targetSheet{
+    width:126px; height:158px;
+    background:var(--paper); color:var(--ink);
+    border:3.5px solid var(--ink);
+    box-shadow:5px 5px 0 var(--card-shadow);
+    transform:rotate(-3deg);
+    padding:8px 8px 6px;
+    display:flex; flex-direction:column; align-items:center;
+    position:relative; overflow:hidden;
+  }
+  #targetSheet .perfs{
+    position:absolute; left:0; right:0; top:38px; height:0;
+    border-top:3px dotted var(--grey);
+  }
+  #swatchLabel{ font-size:9.5px; font-weight:900; letter-spacing:.5px; white-space:nowrap; }
+  #orderLabel{ font-size:10px; font-weight:900; color:var(--grey); margin-top:1px; }
+  #swatch{
+    width:82px; height:74px; margin-top:16px;
+    border:3px solid var(--ink);
+    background:#fff;
+  }
+  #swatch.faded{ background:transparent; border-style:dashed; border-color:var(--grey); }
+  #sheetGhost{ margin-top:6px; }
+
+  /* vat */
+  #vatWrap{ flex:0 0 auto; text-align:center; }
+  #vatBtn{
+    background:none; border:none; padding:0; display:block; margin:0 auto;
+    width:216px; height:196px; position:relative;
+  }
+  #vatBtn:hover{ animation:wiggle .3s ease-in-out; }
+  #vatBtn:active{ transform:scale(.97); }
+  #vatLabel{ font-size:11px; font-weight:900; letter-spacing:1px; margin-top:2px; color:var(--ink);
+    background:var(--paper); display:inline-block; padding:2px 8px; border:2.5px solid var(--ink); }
+  #dropDots{
+    height:16px; display:flex; gap:4px; justify-content:center; align-items:center; margin-top:5px;
+  }
+  .ddot{ width:11px; height:11px; border:2px solid var(--ink); border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
+
+  /* feedback line */
+  #feedback{
+    flex:0 0 28px; display:flex; align-items:center; justify-content:center;
+  }
+  #feedbackTxt{
+    font-size:14px; font-weight:900; letter-spacing:1px; text-transform:uppercase;
+    background:var(--paper); color:var(--ink); padding:2px 12px;
+    border:2.5px solid var(--ink); visibility:hidden;
+  }
+  #feedbackTxt.show{ visibility:visible; animation:pop .25s ease-out; }
+  #feedbackTxt.good{ background:var(--gold); }
+  #feedbackTxt.bad{ background:var(--pink); color:#FFFFFF; }
+  @keyframes pop{ 0%{ transform:scale(.6); } 100%{ transform:scale(1); } }
+
+  /* meter */
+  #meterBox{
+    flex:0 0 66px;
+    background:var(--paper); color:var(--ink);
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--card-shadow);
+    padding:6px 12px 7px; overflow:hidden;
+  }
+  #meterTop{ display:flex; justify-content:space-between; align-items:center; height:16px; }
+  .mlabel{ font-size:10.5px; font-weight:900; letter-spacing:.8px; }
+  #meterState{ font-size:10.5px; font-weight:900; letter-spacing:.8px; padding:1px 7px; border:2px solid var(--ink); background:var(--paper); }
+  #meterState.gold{ background:var(--gold); }
+  #meterState.perfect{ background:var(--teal); color:#FFFFFF; }
+  #track{
+    position:relative; height:20px; margin-top:5px;
+    border:3px solid var(--ink); background:#FFFFFF; overflow:visible;
+  }
+  #goldZone{
+    position:absolute; top:0; bottom:0; left:0; background:var(--gold);
+    border-right:3px solid var(--ink);
+  }
+  #needle{
+    position:absolute; top:0; width:6px; height:20px; background:var(--ink);
+    left:100%; transform:translateX(-50%);
+    transition:left .18s ease-out;
+  }
+  #needle::after{
+    content:""; position:absolute; bottom:-7px; left:50%; transform:translateX(-50%);
+    border:5px solid transparent; border-bottom:7px solid var(--ink);
+  }
+
+  /* pots */
+  #pots{
+    flex:0 0 138px; margin-top:8px;
+    display:flex; gap:8px; justify-content:center; align-items:stretch;
+  }
+  .pot{
+    flex:1 1 0; max-width:128px;
+    background:var(--paper); color:var(--ink);
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--card-shadow);
+    padding:5px 2px 4px; display:flex; flex-direction:column; align-items:center;
+    position:relative;
+  }
+  .pot:hover{ animation:wiggle .3s ease-in-out; }
+  .pot:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--card-shadow); }
+  .pot .key{
+    position:absolute; top:3px; left:4px; font-size:9.5px; font-weight:900;
+    border:2px solid var(--ink); background:var(--paper); width:15px; height:15px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .pot .plabel{ font-size:12.5px; font-weight:900; letter-spacing:.8px; margin-top:1px; color:var(--ink); }
+  .pot .plock{ font-size:9px; font-weight:900; letter-spacing:.6px; color:var(--grey); height:11px; }
+  .pot.locked{ opacity:.45; }
+  .pot.locked:hover{ animation:none; }
+
+  /* tour overlay */
+  #tourBox{
+    position:absolute; z-index:40; display:none;
+    background:var(--paper); color:var(--ink);
+    border:3.5px solid var(--ink); box-shadow:6px 6px 0 var(--card-shadow);
+    padding:12px 14px; width:250px; text-align:center;
+  }
+  #tourBox.on{ display:block; }
+  #tourTxt{ font-size:14.5px; font-weight:800; line-height:1.35; margin:0 0 10px; }
+  .spot{ outline:4px solid var(--gold-deep); outline-offset:3px; }
+  .spotbg{ background:#FFE98A !important; }
+
+  /* fx layer */
+  #fx{ position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:50; }
+  .particle{
+    position:absolute; width:9px; height:9px; border:2px solid var(--ink);
+    animation:burst .6s ease-out forwards;
+  }
+  @keyframes burst{
+    0%{ transform:translate(0,0) rotate(0); opacity:1; }
+    100%{ transform:translate(var(--dx),var(--dy)) rotate(200deg); opacity:0; }
+  }
+
+  @media (max-height:640px){
+    #targetSheet{ width:116px; height:148px; }
+    #swatch{ width:70px; height:56px; }
+    #vatBtn{ width:188px; height:172px; }
+    #pots{ flex-basis:126px; }
+    .screen{ padding-top:56px; }
+    .sheet h1{ font-size:25px; }
+    .sheet .line{ font-size:14.5px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    #app.shake{ animation:none; }
+    .pot:hover,.bigbtn:hover,#vatBtn:hover{ animation:none; }
+    #needle{ transition:none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <button id="muteBtn" aria-label="Toggle sound">
+    <svg id="spkOn" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9H3z" fill="#141210"/><path d="M16 8.5c1.2 1 1.2 6 0 7M18.5 6c2 1.8 2 10.2 0 12" stroke="#141210" stroke-width="2.2" fill="none"/></svg>
+    <svg id="spkOff" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M3 9v6h4l6 5V4L7 9H3z" fill="#141210"/><path d="M16 9l6 6M22 9l-6 6" stroke="#A3001F" stroke-width="2.4" fill="none"/></svg>
+    <span id="muteTxt">SOUND ON</span>
+  </button>
+
+  <!-- STORY / HOWTO -->
+  <section class="screen on" id="screenMsg">
+    <div class="sheet">
+      <div class="ghostrow" aria-hidden="true">
+        <svg width="52" height="58" viewBox="0 0 52 58"><path d="M8 54 V28 a18 18 0 0 1 36 0 V54 l-6-5-6 5-6-5-6 5-6-5z" fill="#FFFFFF" stroke="#141210" stroke-width="3.5"/><circle cx="19" cy="26" r="3.2" fill="#141210"/><circle cx="33" cy="26" r="3.2" fill="#141210"/><path d="M21 38 q5 4 10 0" stroke="#141210" stroke-width="3" fill="none"/></svg>
+      </div>
+      <span class="kicker" id="msgKicker">THE LAST PRINTER</span>
+      <div class="line" id="msgText"></div>
+      <button class="bigbtn" id="msgBtn">NEXT</button>
+    </div>
+  </section>
+
+  <!-- PLAY -->
+  <section id="play">
+    <div id="hud">
+      <div class="hudgroup">
+        <span class="hudlabel">ORDERS</span>
+        <div id="pips"></div>
+      </div>
+      <div class="hudgroup">
+        <div id="hearts"></div>
+      </div>
+      <div id="inkbox">
+        <span id="inkChip">INK 26</span>
+        <div id="inkBarWrap"><div id="inkBar"></div></div>
+      </div>
+    </div>
+
+    <div id="laws"><span class="lawchip plain">NO LAWS YET</span></div>
+
+    <div id="stage">
+      <div id="sheetWrap">
+        <div id="targetSheet">
+          <div id="swatchLabel">TARGET SWATCH</div>
+          <div id="orderLabel">ORDER 1 OF 6</div>
+          <div class="perfs"></div>
+          <div id="swatch"></div>
+          <div id="sheetGhost" aria-hidden="true">
+            <svg width="22" height="24" viewBox="0 0 52 58"><path d="M8 54 V28 a18 18 0 0 1 36 0 V54 l-6-5-6 5-6-5-6 5-6-5z" fill="#FFFFFF" stroke="#141210" stroke-width="4"/><circle cx="19" cy="26" r="3.4" fill="#141210"/><circle cx="33" cy="26" r="3.4" fill="#141210"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div id="vatWrap">
+        <button id="vatBtn" aria-label="The press vat">
+          <svg width="216" height="196" viewBox="0 0 216 196" aria-hidden="true">
+            <!-- press frame -->
+            <rect x="14" y="8" width="188" height="14" fill="#141210"/>
+            <rect x="26" y="22" width="12" height="34" fill="#141210"/>
+            <rect x="178" y="22" width="12" height="34" fill="#141210"/>
+            <!-- screw plate -->
+            <rect x="88" y="22" width="40" height="26" fill="#FFD23F" stroke="#141210" stroke-width="3.5"/>
+            <rect x="104" y="48" width="8" height="18" fill="#141210"/>
+            <!-- vat body -->
+            <path d="M28 84 L188 84 L176 176 a6 6 0 0 1 -6 5 H46 a6 6 0 0 1 -6-5 Z" fill="#C9CFD6" stroke="#141210" stroke-width="4"/>
+            <!-- liquid -->
+            <path id="liquid" d="M34 96 L182 96 L176 172 a4 4 0 0 1 -4 3 H44 a4 4 0 0 1 -4-3 Z" fill="#F7F3E8"/>
+            <ellipse id="liquidTop" cx="108" cy="96" rx="74" ry="8" fill="#F7F3E8" stroke="#141210" stroke-width="3"/>
+            <!-- rim -->
+            <rect x="20" y="76" width="176" height="12" fill="#8E979F" stroke="#141210" stroke-width="3.5"/>
+            <!-- bolts -->
+            <circle cx="48" cy="140" r="5" fill="#141210"/>
+            <circle cx="168" cy="140" r="5" fill="#141210"/>
+            <circle cx="108" cy="160" r="5" fill="#141210"/>
+            <!-- crank -->
+            <circle cx="196" cy="120" r="11" fill="#FFD23F" stroke="#141210" stroke-width="3.5"/>
+            <rect x="184" y="116" width="12" height="7" fill="#141210"/>
+          </svg>
+        </button>
+        <div><span id="vatLabel">TAP VAT TO PRINT</span></div>
+        <div id="dropDots"></div>
+      </div>
+    </div>
+
+    <div id="feedback"><span id="feedbackTxt"></span></div>
+
+    <div id="meterBox">
+      <div id="meterTop">
+        <span class="mlabel">MATCH</span>
+        <span id="meterState">KEEP MIXING</span>
+        <span class="mlabel">FAR</span>
+      </div>
+      <div id="track">
+        <div id="goldZone"></div>
+        <div id="needle"></div>
+      </div>
+    </div>
+
+    <div id="pots"></div>
+
+    <div id="tourBox">
+      <div id="tourTxt"></div>
+      <button class="bigbtn" id="tourBtn">NEXT</button>
+    </div>
+  </section>
+
+  <!-- LAW -->
+  <section class="screen" id="screenLaw">
+    <div class="sheet">
+      <span class="kicker">NEW LAW OF THE PRESS</span>
+      <h1 id="lawTitle"></h1>
+      <div class="line" id="lawText"></div>
+      <button class="bigbtn" id="lawBtn">BACK TO PRESS</button>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section class="screen" id="screenEnd">
+    <div class="sheet">
+      <div class="ghostrow" aria-hidden="true">
+        <svg width="52" height="58" viewBox="0 0 52 58"><path d="M8 54 V28 a18 18 0 0 1 36 0 V54 l-6-5-6 5-6-5-6 5-6-5z" fill="#FFFFFF" stroke="#141210" stroke-width="3.5"/><circle cx="19" cy="26" r="3.2" fill="#141210"/><circle cx="33" cy="26" r="3.2" fill="#141210"/><path d="M21 38 q5 4 10 0" stroke="#141210" stroke-width="3" fill="none"/></svg>
+      </div>
+      <h1 id="endTitle"></h1>
+      <div class="line" id="endLine"></div>
+      <button class="bigbtn" id="retryBtn">RETRY</button>
+    </div>
+  </section>
+
+  <div id="fx"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var PAPER = "#F7F3E8";
+  var INKS = { TEAL:"#0E9F8A", PINK:"#D6336C", YELLOW:"#E9B800", SOOT:"#2B2B2B" };
+  var INK_ORDER = ["TEAL","PINK","YELLOW","SOOT"];
+  var RECIPES = [
+    {TEAL:2,PINK:1},
+    {TEAL:1,YELLOW:2},
+    {PINK:2,YELLOW:1},
+    {TEAL:2,SOOT:1},
+    {TEAL:1,PINK:1,YELLOW:1},
+    {YELLOW:2,PINK:1,SOOT:1}
+  ];
+  var STORY = [
+    "The Starlight Printworks died when the town did. You are the last printer left, and the ghosts still bring their orders.",
+    "They pay in ink, and ink is all you have. Match their colours, or the press goes quiet for good."
+  ];
+  var HOWTO = "Tap ink pots to mix the vat colour, then tap the vat to print when the meter sits in the gold band.";
+  var TOUR = [
+    "Tap an ink pot to add a drop.",
+    "The meter shows how close the vat is to the target.",
+    "Tap the vat to print. Ink and hearts up top."
+  ];
+  var LAWS = {
+    3:{name:"FADED SAMPLE", text:"The target swatch fades once you start mixing. Mix from memory."},
+    4:{name:"SOOT INK", text:"A fourth pot joins the press: SOOT. It darkens every mix."},
+    6:{name:"NARROW BAND", text:"The gold band shrinks. Print only when the meter is dead centre."}
+  };
+  var MAXINK = 26;
+
+  var S;
+  function freshRun(phase){
+    S = {
+      phase: phase, storyStep:0, tourStep:0,
+      order:1, printed:0, ink:MAXINK, hearts:3,
+      laws:[], vat:[], soot:false, endKind:null, pendingLaw:null
+    };
+  }
+  freshRun("story");
+  var muted = false;
+
+  /* ---------- colour math ---------- */
+  function hexRgb(h){
+    return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+  }
+  function rgbHex(c){
+    function p(n){ var s = Math.round(n).toString(16); return s.length<2 ? "0"+s : s; }
+    return ("#"+p(c[0])+p(c[1])+p(c[2])).toUpperCase();
+  }
+  function targetColor(){
+    var r = RECIPES[S.order-1], sum=[0,0,0], n=0, k;
+    for (k in r){ var c = hexRgb(INKS[k]); for (var i=0;i<3;i++) sum[i]+=c[i]*r[k]; n+=r[k]; }
+    return rgbHex([sum[0]/n, sum[1]/n, sum[2]/n]);
+  }
+  function vatColor(){
+    if (!S.vat.length) return PAPER;
+    var sum=[0,0,0];
+    S.vat.forEach(function(name){ var c=hexRgb(INKS[name]); for (var i=0;i<3;i++) sum[i]+=c[i]; });
+    var n=S.vat.length;
+    return rgbHex([sum[0]/n, sum[1]/n, sum[2]/n]);
+  }
+  function distance(){
+    var a=hexRgb(vatColor()), b=hexRgb(targetColor()), s=0;
+    for (var i=0;i<3;i++){ var d=(a[i]-b[i])/255; s+=d*d; }
+    return Math.sqrt(s)/Math.sqrt(3);
+  }
+  function goldThreshold(){ return S.order===6 && S.laws.indexOf("NARROW BAND")>=0 ? 0.05 : 0.07; }
+  function perfectThreshold(){ return S.order===6 && S.laws.indexOf("NARROW BAND")>=0 ? 0.02 : 0.03; }
+
+  /* ---------- audio ---------- */
+  var AC = null;
+  function beep(freq, dur, type, vol, when){
+    if (muted) return;
+    try{
+      if (!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+      if (AC.state === "suspended") AC.resume();
+      var t = AC.currentTime + (when||0);
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = type||"square"; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol||0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(t); o.stop(t+dur);
+    }catch(e){}
+  }
+  function sDrop(name){
+    var f = {TEAL:520, PINK:660, YELLOW:780, SOOT:240}[name]||500;
+    beep(f, .12, "sine", .12); beep(f*1.5, .08, "sine", .06, .03);
+  }
+  function sGood(){ beep(523,.12,"square",.07); beep(659,.12,"square",.07,.09); beep(784,.2,"square",.07,.18); }
+  function sPerfect(){ sGood(); beep(1046,.25,"square",.07,.3); }
+  function sBad(){ beep(160,.3,"sawtooth",.1); beep(110,.35,"sawtooth",.1,.05); }
+  function sLaw(){ beep(392,.14,"square",.08); beep(392,.14,"square",.08,.18); beep(587,.22,"square",.08,.36); }
+
+  /* ---------- DOM ---------- */
+  function $(id){ return document.getElementById(id); }
+  var app=$("app"), screenMsg=$("screenMsg"), msgKicker=$("msgKicker"), msgText=$("msgText"), msgBtn=$("msgBtn"),
+      play=$("play"), pipsEl=$("pips"), heartsEl=$("hearts"), inkChip=$("inkChip"), inkBar=$("inkBar"),
+      lawsEl=$("laws"), swatchEl=$("swatch"), orderLabel=$("orderLabel"),
+      liquidEl=$("liquid"), liquidTopEl=$("liquidTop"), dropDots=$("dropDots"),
+      fbTxt=$("feedbackTxt"), goldZone=$("goldZone"), needle=$("needle"), meterState=$("meterState"),
+      potsEl=$("pots"), vatBtn=$("vatBtn"),
+      tourBox=$("tourBox"), tourTxt=$("tourTxt"), tourBtn=$("tourBtn"),
+      screenLaw=$("screenLaw"), lawTitle=$("lawTitle"), lawText=$("lawText"),
+      screenEnd=$("screenEnd"), endTitle=$("endTitle"), endLine=$("endLine"),
+      fx=$("fx");
+
+  function potSVG(color, locked){
+    var fill = locked ? "#9a958a" : color;
+    return '<svg width="52" height="62" viewBox="0 0 52 62" aria-hidden="true">'
+      + '<rect x="14" y="2" width="24" height="8" fill="#141210"/>'
+      + '<path d="M12 10 h28 l4 14 v30 a6 6 0 0 1 -6 6 H14 a6 6 0 0 1 -6-6 V24 Z" fill="#FFFFFF" stroke="#141210" stroke-width="3.5"/>'
+      + '<path d="M11.5 26 h29 l2.5 10 v18 a3.5 3.5 0 0 1 -3.5 3.5 H12.5 A3.5 3.5 0 0 1 9 54 V36 Z" fill="'+fill+'"/>'
+      + '<ellipse cx="26" cy="26" rx="14.5" ry="3.6" fill="'+fill+'" stroke="#141210" stroke-width="2.5"/>'
+      + '<path d="M16 34 q-2 8 1 14" stroke="#FFFFFF" stroke-width="3.5" fill="none" opacity="0.55"/>'
+      + (locked ? '<rect x="19" y="38" width="14" height="11" fill="#141210"/><path d="M21.5 38 v-4 a4.5 4.5 0 0 1 9 0 v4" stroke="#141210" stroke-width="3" fill="none"/>' : '')
+      + '</svg>';
+  }
+  INK_ORDER.forEach(function(name, i){
+    var b = document.createElement("button");
+    b.className = "pot"; b.id = "pot-"+name;
+    b.setAttribute("aria-label", "Add "+name+" ink");
+    b.innerHTML = '<span class="key">'+(i+1)+'</span>' + potSVG(INKS[name], name==="SOOT")
+      + '<span class="plabel">'+name+'</span>'
+      + '<span class="plock">'+(name==="SOOT" ? "LOCKED" : "")+'</span>';
+    b.addEventListener("click", function(){ addInk(name); });
+    potsEl.appendChild(b);
+  });
+
+  function heartSVG(full){
+    if (full) return '<svg width="20" height="19" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20 C5 14 2 10.5 2 6.8 A4.8 4.8 0 0 1 11 4 a4.8 4.8 0 0 1 10 2.8 C22 10.5 19 14 12 20Z" fill="#A3001F" stroke="#141210" stroke-width="2"/></svg>';
+    return '<svg width="20" height="19" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20 C5 14 2 10.5 2 6.8 A4.8 4.8 0 0 1 11 4 a4.8 4.8 0 0 1 10 2.8 C22 10.5 19 14 12 20Z" fill="#F7F3E8" stroke="#5A564E" stroke-width="2"/></svg>';
+  }
+
+  var fbTimer = null;
+  function feedback(txt, cls){
+    fbTxt.textContent = txt;
+    fbTxt.className = "show "+(cls||"");
+    if (fbTimer) clearTimeout(fbTimer);
+    fbTimer = setTimeout(function(){ fbTxt.className=""; fbTxt.style.visibility=""; }, 1400);
+  }
+
+  function particles(x, y, colors){
+    try{
+      var rect = app.getBoundingClientRect();
+      for (var i=0;i<12;i++){
+        var p = document.createElement("div");
+        p.className = "particle";
+        p.style.left = (x-rect.left-4)+"px";
+        p.style.top = (y-rect.top-4)+"px";
+        p.style.background = colors[i%colors.length];
+        p.style.setProperty("--dx", (Math.random()*140-70)+"px");
+        p.style.setProperty("--dy", (Math.random()*-110-20)+"px");
+        fx.appendChild(p);
+        (function(el){ setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 700); })(p);
+      }
+    }catch(e){}
+  }
+  function vatCenter(){
+    var r = vatBtn.getBoundingClientRect();
+    return { x:r.left+r.width/2, y:r.top+r.height/3 };
+  }
+
+  /* ---------- render ---------- */
+  function render(){
+    // screens
+    screenMsg.classList.toggle("on", S.phase==="story" || S.phase==="howto");
+    play.classList.toggle("on", S.phase==="playing" || S.phase==="tour" || S.phase==="law");
+    screenLaw.classList.toggle("on", S.phase==="law");
+    screenEnd.classList.toggle("on", S.phase==="won" || S.phase==="lost");
+
+    if (S.phase==="story"){
+      msgKicker.textContent = S.storyStep===0 ? "THE LAST PRINTER" : "THE LAST PRINTER";
+      msgText.textContent = STORY[S.storyStep];
+      msgBtn.textContent = "NEXT";
+    } else if (S.phase==="howto"){
+      msgKicker.textContent = "HOW TO PRINT";
+      msgText.textContent = HOWTO;
+      msgBtn.textContent = "NEXT";
+    }
+
+    // HUD
+    var pipsHtml = "";
+    for (var i=1;i<=6;i++){
+      var cls = "pip" + (i<=S.printed ? " done" : (i===S.order && S.phase!=="won" ? " now" : ""));
+      pipsHtml += '<span class="'+cls+'"></span>';
+    }
+    pipsEl.innerHTML = pipsHtml;
+    var hHtml = "";
+    for (var j=0;j<3;j++) hHtml += heartSVG(j < S.hearts);
+    heartsEl.innerHTML = hHtml;
+    inkChip.textContent = "INK " + S.ink;
+    inkBar.style.width = (S.ink/MAXINK*100) + "%";
+    inkBar.style.background = S.ink<=5 ? "#D6336C" : "#0E9F8A";
+
+    // laws strip, newest first
+    if (!S.laws.length){
+      lawsEl.innerHTML = '<span class="lawchip plain">NO LAWS YET</span>';
+    } else {
+      lawsEl.innerHTML = S.laws.slice().reverse().map(function(l){
+        return '<span class="lawchip">'+l+'</span>';
+      }).join("");
+    }
+
+    // swatch
+    var faded = S.laws.indexOf("FADED SAMPLE")>=0 && S.vat.length>0;
+    swatchEl.classList.toggle("faded", faded);
+    swatchEl.style.background = faded ? "transparent" : targetColor();
+    orderLabel.textContent = "ORDER " + Math.min(S.order,6) + " OF 6";
+
+    // vat
+    var vc = vatColor();
+    liquidEl.setAttribute("fill", vc);
+    liquidTopEl.setAttribute("fill", vc);
+    dropDots.innerHTML = S.vat.map(function(n){
+      return '<span class="ddot" style="background:'+INKS[n]+'"></span>';
+    }).join("");
+
+    // meter
+    var d = distance(), gt = goldThreshold(), pt = perfectThreshold();
+    goldZone.style.width = (gt/0.30*100) + "%";
+    needle.style.left = (Math.min(d,0.30)/0.30*100) + "%";
+    if (!S.vat.length){ meterState.textContent = "VAT EMPTY"; meterState.className = ""; meterState.id="meterState"; }
+    else if (d <= pt){ meterState.textContent = "PERFECT MATCH"; meterState.className = "perfect"; }
+    else if (d <= gt){ meterState.textContent = "IN GOLD BAND"; meterState.className = "gold"; }
+    else { meterState.textContent = "KEEP MIXING"; meterState.className = ""; }
+
+    // pots
+    INK_ORDER.forEach(function(name){
+      var el = $("pot-"+name);
+      var locked = name==="SOOT" && !S.soot;
+      el.classList.toggle("locked", locked);
+    });
+
+    // tour
+    renderTour();
+  }
+
+  var tourTargets = [
+    { els:["pots"], box:{ left:"50%", top:"auto", bottom:"158px", transform:"translateX(-50%)" } },
+    { els:["meterBox"], box:{ left:"50%", top:"auto", bottom:"228px", transform:"translateX(-50%)" } },
+    { els:["stage","hud"], box:{ left:"50%", top:"96px", bottom:"auto", transform:"translateX(-50%)" } }
+  ];
+  function clearSpot(){
+    ["pots","meterBox","stage","hud"].forEach(function(id){ $(id).classList.remove("spot","spotbg"); });
+  }
+  function renderTour(){
+    clearSpot();
+    if (S.phase!=="tour"){ tourBox.classList.remove("on"); return; }
+    var step = tourTargets[S.tourStep];
+    tourTxt.textContent = TOUR[S.tourStep];
+    tourBtn.textContent = S.tourStep===2 ? "START" : "NEXT";
+    step.els.forEach(function(id){ $(id).classList.add("spot"); });
+    tourBox.style.left = step.box.left;
+    tourBox.style.top = step.box.top;
+    tourBox.style.bottom = step.box.bottom;
+    tourBox.style.transform = step.box.transform;
+    tourBox.classList.add("on");
+  }
+
+  /* ---------- game actions ---------- */
+  function loseCheckAfterEmptyVat(){
+    if (S.printed < 6 && S.ink <= 0){
+      S.phase = "lost"; S.endKind = "ink";
+      endTitle.textContent = "OUT OF INK";
+      endLine.textContent = "The press runs dry before the last order.";
+      return true;
+    }
+    return false;
+  }
+
+  function addInk(name){
+    if (S.phase !== "playing") return;
+    if (!INKS[name]) return;
+    if (name === "SOOT" && !S.soot) return;
+    if (S.ink <= 0) return;
+    S.ink -= 1;
+    S.vat.push(name);
+    sDrop(name);
+    var c = vatCenter();
+    particles(c.x, c.y, [INKS[name], "#141210"]);
+    render();
+    if (S.ink <= 0 && distance() > goldThreshold()){
+      S.phase = "lost"; S.endKind = "ink";
+      endTitle.textContent = "OUT OF INK";
+      endLine.textContent = "The press runs dry before the last order.";
+      sBad();
+      render();
+    }
+  }
+
+  function printVat(){
+    if (S.phase !== "playing") return;
+    var d = distance(), gt = goldThreshold(), pt = perfectThreshold();
+    var c = vatCenter();
+    if (d <= gt){
+      var perfect = d <= pt;
+      if (perfect) S.ink += 1;
+      S.printed += 1;
+      S.vat = [];
+      if (perfect){ sPerfect(); feedback("PERFECT! +1 INK", "good"); }
+      else { sGood(); feedback("GOOD PRINT!", "good"); }
+      particles(c.x, c.y, ["#FFC400","#0E9F8A","#D6336C","#F7F3E8"]);
+      if (S.printed >= 6){
+        S.phase = "won"; S.endKind = "win";
+        endTitle.textContent = "ALL ORDERS PRINTED";
+        endLine.textContent = "The ghosts take their colours home.";
+        render();
+        return;
+      }
+      S.order += 1;
+      if (loseCheckAfterEmptyVat()){ sBad(); render(); return; }
+      var law = LAWS[S.order];
+      if (law){
+        S.laws.push(law.name);
+        if (law.name === "SOOT INK") S.soot = true;
+        S.pendingLaw = law;
+        S.phase = "law";
+        lawTitle.textContent = law.name;
+        lawText.textContent = law.text;
+        sLaw();
+      }
+      render();
+    } else {
+      S.hearts -= 1;
+      S.vat = [];
+      sBad();
+      feedback("MISPRINT!", "bad");
+      app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+      particles(c.x, c.y, ["#D6336C","#2B2B2B"]);
+      if (S.hearts <= 0){
+        S.phase = "lost"; S.endKind = "hearts";
+        endTitle.textContent = "THE PRESS GOES QUIET";
+        endLine.textContent = "Too many misprints. The ghosts stop coming.";
+      } else if (loseCheckAfterEmptyVat()){
+        sBad();
+      }
+      render();
+    }
+  }
+
+  function retry(){
+    var keepMuted = muted;
+    freshRun("playing");
+    muted = keepMuted;
+    fbTxt.className = "";
+    render();
+  }
+
+  /* ---------- flow controls ---------- */
+  msgBtn.addEventListener("click", function(){
+    beep(440,.06,"square",.05);
+    if (S.phase === "story"){
+      if (S.storyStep === 0){ S.storyStep = 1; }
+      else { S.phase = "howto"; }
+    } else if (S.phase === "howto"){
+      S.phase = "tour"; S.tourStep = 0;
+    }
+    render();
+  });
+  tourBtn.addEventListener("click", function(){
+    beep(440,.06,"square",.05);
+    if (S.phase !== "tour") return;
+    if (S.tourStep < 2){ S.tourStep += 1; }
+    else { S.phase = "playing"; }
+    render();
+  });
+  $("lawBtn").addEventListener("click", function(){
+    if (S.phase !== "law") return;
+    beep(440,.06,"square",.05);
+    S.phase = "playing"; S.pendingLaw = null;
+    render();
+  });
+  $("retryBtn").addEventListener("click", retry);
+  vatBtn.addEventListener("click", printVat);
+
+  var muteBtn = $("muteBtn");
+  function setMute(m){
+    muted = m;
+    $("muteTxt").textContent = muted ? "MUTED" : "SOUND ON";
+    $("spkOn").style.display = muted ? "none" : "";
+    $("spkOff").style.display = muted ? "" : "none";
+  }
+  muteBtn.addEventListener("click", function(){ setMute(!muted); if (!muted) beep(660,.08,"sine",.08); });
+
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    if (k === "m" || k === "M"){ setMute(!muted); return; }
+    if (S.phase === "playing"){
+      if (k === "1") addInk("TEAL");
+      else if (k === "2") addInk("PINK");
+      else if (k === "3") addInk("YELLOW");
+      else if (k === "4") addInk("SOOT");
+      else if (k === " " || k === "Enter"){ e.preventDefault(); printVat(); }
+    } else if (S.phase === "won" || S.phase === "lost"){
+      if (k === "r" || k === "R") retry();
+    } else if (k === " " || k === "Enter"){
+      e.preventDefault();
+      if (S.phase === "story" || S.phase === "howto") msgBtn.click();
+      else if (S.phase === "tour") tourBtn.click();
+      else if (S.phase === "law") $("lawBtn").click();
+    }
+  });
+
+  /* ---------- test hooks ---------- */
+  window.PRINT = {
+    getState: function(){
+      var d = distance(), gt = goldThreshold();
+      var recipe = {};
+      var src = RECIPES[Math.min(S.order,6)-1];
+      for (var k in src) recipe[k] = src[k];
+      return {
+        phase: S.phase,
+        order: S.order,
+        printed: S.printed,
+        ink: S.ink,
+        hearts: S.hearts,
+        laws: S.laws.slice(),
+        vatDrops: S.vat.slice(),
+        vatColor: vatColor(),
+        targetColor: targetColor(),
+        targetRecipe: recipe,
+        distance: d,
+        inGold: d <= gt,
+        perfect: d <= perfectThreshold(),
+        goldThreshold: gt
+      };
+    },
+    addInk: addInk,
+    printVat: printVat
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
