@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Daily Game — The Last Glazier (2026-12-16)</title>
+<style>
+  :root{
+    --bg:#b8e6f5; --dot:#8fd0ea; --panel:#fff7e0; --ink:#141414;
+    --teal:#12b5a5; --pink:#ff7eb6; --amber:#ffb020; --violet:#9b7bff;
+    --lead:#3a3a44; --heart:#a3001f; --grey:#bdbdbd;
+    --board:min(94vw, calc(100dvh - 242px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))), 500px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#22303d; --dot:#355064; }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100dvh; overflow:hidden;}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif;
+    background-color:var(--bg);
+    background-image:radial-gradient(circle, var(--dot) 2px, transparent 2.6px);
+    background-size:22px 22px;
+  }
+  button{font:inherit; cursor:pointer; color:var(--ink);}
+  button:focus-visible{outline:4px solid #141414; outline-offset:2px;}
+  main{
+    position:relative; height:100dvh; max-width:600px; margin:0 auto;
+    padding:8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; overflow:hidden;
+  }
+  .row{width:min(100%,560px); flex:none;}
+
+  /* HUD */
+  #hud{
+    height:52px; background:var(--panel); border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink);
+    display:flex; align-items:center; gap:8px; padding:4px 8px;
+  }
+  #titleBlock{flex:1 1 auto; min-width:0; line-height:1.05;}
+  #titleBlock h1{margin:0; font-size:17px; font-weight:900; letter-spacing:.4px; white-space:nowrap;}
+  #winLabel{font-size:11px; font-weight:800; letter-spacing:1px;}
+  #hearts{font-size:22px; letter-spacing:2px; line-height:1; white-space:nowrap;}
+  #hearts .full{color:var(--heart);}
+  #hearts .lost{color:var(--ink);}
+  #soundBtn{
+    height:38px; min-height:38px; padding:0 8px; background:var(--amber);
+    border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+    font-size:11px; font-weight:900; letter-spacing:.5px; white-space:nowrap;
+  }
+  #soundBtn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink);}
+
+  /* Laws strip — height reserved from load */
+  #lawsStrip{
+    height:30px; display:flex; align-items:center; gap:5px; padding:0 2px;
+    overflow:hidden;
+  }
+  #lawsLabel{font-size:10px; font-weight:900; letter-spacing:1px; background:var(--panel);
+    border:2px solid var(--ink); padding:2px 5px; flex:none;}
+  #lawsChips{flex:1 1 auto; display:flex; gap:5px; overflow:hidden; min-width:0;}
+  .chip{
+    background:var(--violet); border:2px solid var(--ink); box-shadow:2px 2px 0 var(--ink);
+    font-size:10px; font-weight:900; letter-spacing:.4px; padding:2px 6px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .chip:nth-child(2){background:var(--pink);}
+  .chip:nth-child(3){background:var(--teal);}
+  #lawsEmpty{font-size:11px; font-weight:800; background:var(--panel);
+    border:2px dashed var(--ink); padding:1px 8px;}
+  #retryBtn{
+    height:30px; min-height:30px; padding:0 10px; flex:none;
+    background:var(--panel); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+    font-size:11px; font-weight:900; letter-spacing:.5px;
+  }
+  #retryBtn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink);}
+  #retryBtn[disabled]{background:var(--grey); cursor:default;}
+
+  /* Board */
+  #boardWrap{display:flex; justify-content:center; flex:none;}
+  #board{
+    width:var(--board); height:var(--board);
+    background:var(--ink); border:4px solid var(--ink);
+    box-shadow:6px 6px 0 var(--ink);
+    display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
+    gap:4px; padding:4px;
+  }
+  .pane{position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  .pane svg{width:52%; height:52%; display:block;}
+  .pane.owned{box-shadow:inset 0 0 0 3px #ffffff, inset 0 0 0 5px rgba(20,20,20,.55);}
+  .pane.lead{background:var(--lead); color:#fff7e0; font-size:clamp(16px,5vw,26px); font-weight:900;}
+  .sun{
+    position:absolute; top:1px; left:1px; width:42%; height:42%;
+    background:#fff7e0; border:2px solid var(--ink); border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(10px,3.4vw,17px); line-height:1; color:var(--ink); z-index:2;
+  }
+  .sun svg{width:86%; height:86%;}
+  .pane.pop{animation:pop .38s ease; z-index:3;}
+  @keyframes pop{0%{transform:scale(1);}40%{transform:scale(1.16);}100%{transform:scale(1);}}
+  #board.shake{animation:shake .4s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}20%{transform:translateX(-7px);}
+    40%{transform:translateX(7px);}60%{transform:translateX(-5px);}80%{transform:translateX(5px);}
+  }
+
+  /* Status bar */
+  #statusBar{
+    height:34px; background:var(--panel); border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink);
+    display:flex; align-items:center; gap:8px; padding:3px 8px;
+  }
+  #statusText{flex:1 1 auto; min-width:0; font-size:13px; font-weight:900; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;}
+  #progress{flex:1 1 90px; height:14px; background:#ffffff; border:3px solid var(--ink); overflow:hidden;}
+  #progressFill{height:100%; width:0%; background:var(--teal); transition:width .3s ease;}
+  #movesLabel{flex:none; font-size:13px; font-weight:900; background:var(--amber);
+    border:2px solid var(--ink); padding:1px 7px; white-space:nowrap;}
+  #movesLabel.low{background:var(--heart); color:#ffffff;}
+
+  /* Controls */
+  #controls{height:76px; display:flex; gap:8px;}
+  .colourBtn{
+    flex:1 1 0; height:76px; min-height:76px; min-width:0;
+    border:4px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:13px; font-weight:900; letter-spacing:.6px; padding:2px;
+  }
+  .colourBtn svg{width:27px; height:27px; display:block;}
+  .colourBtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink);}
+  .colourBtn.current{outline:4px solid var(--ink); outline-offset:3px;
+    box-shadow:inset 0 0 0 3px #ffffff, 4px 4px 0 var(--ink);}
+  .colourBtn.locked{background:var(--grey) !important; cursor:not-allowed; font-size:11px;}
+  .colourBtn.locked .q{font-size:26px; font-weight:900; line-height:1;}
+
+  /* Spotlight highlight for tour */
+  .spot{position:relative; z-index:25; outline:5px solid #ff2e88; outline-offset:3px;}
+
+  /* Overlay card + shade */
+  #shade{position:fixed; inset:0; background:rgba(20,20,20,.5); z-index:20;}
+  #shade[hidden],#card[hidden],#tour[hidden]{display:none;}
+  #card{
+    position:absolute; z-index:40; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(92%,430px); background:var(--panel); border:4px solid var(--ink);
+    box-shadow:8px 8px 0 var(--ink); padding:20px 20px 18px; text-align:center;
+  }
+  #cardGlass{display:flex; justify-content:center; gap:5px; margin-bottom:12px;}
+  #cardGlass span{width:34px; height:34px; border:3px solid var(--ink);
+    display:flex; align-items:center; justify-content:center;}
+  #cardGlass svg{width:18px; height:18px;}
+  #cardTitle{margin:0 0 10px; font-size:26px; font-weight:900; letter-spacing:.5px; line-height:1.1;}
+  #cardText{margin:0 0 16px; font-size:16px; font-weight:700; line-height:1.45;}
+  #cardBtn,#tourBtn{
+    min-height:48px; padding:10px 26px; background:var(--teal);
+    border:4px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    font-size:16px; font-weight:900; letter-spacing:1px;
+  }
+  #cardBtn:active,#tourBtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink);}
+
+  /* Tour message */
+  #tour{
+    position:absolute; z-index:40; left:50%; transform:translateX(-50%);
+    width:min(92%,430px); background:var(--panel); border:4px solid var(--ink);
+    box-shadow:8px 8px 0 var(--ink); padding:14px 16px; text-align:center;
+  }
+  #tour.atBottom{bottom:calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
+  #tour.atTop{top:104px;}
+  #tourText{margin:0 0 12px; font-size:16px; font-weight:800; line-height:1.4;}
+  #tourBtn{min-height:44px; padding:8px 24px; font-size:15px;}
+
+  /* Confetti */
+  #confetti{position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:50;}
+  .confettiPiece{position:absolute; top:-18px; width:10px; height:15px; border:2px solid var(--ink);
+    animation:fall linear forwards;}
+  @keyframes fall{to{transform:translateY(108dvh) rotate(720deg);}}
+
+  @media (max-width:480px){
+    .chip{font-size:9px; padding:2px 4px; letter-spacing:0; flex:none;}
+    #retryBtn{padding:0 7px;}
+    #lawsLabel{padding:2px 4px;}
+  }
+  @media (max-width:360px){
+    #lawsLabel{display:none;}
+    #titleBlock h1{font-size:15px;}
+    #hearts{font-size:19px;}
+    .chip{font-size:9px; padding:2px 4px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .pane.pop,#board.shake,.confettiPiece{animation:none;}
+    #progressFill{transition:none;}
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <header id="hud" class="row">
+    <div id="titleBlock">
+      <h1>THE LAST GLAZIER</h1>
+      <div id="winLabel">WINDOW 1 OF 6</div>
+    </div>
+    <div id="hearts" aria-label="Hearts"></div>
+    <button id="soundBtn" type="button">SOUND ON</button>
+  </header>
+
+  <div id="lawsStrip" class="row">
+    <span id="lawsLabel">LAWS</span>
+    <div id="lawsChips"></div>
+    <button id="retryBtn" type="button" aria-label="Restart run">RESTART</button>
+  </div>
+
+  <section id="boardWrap" class="row" aria-label="Stained glass window">
+    <div id="board"></div>
+  </section>
+
+  <div id="statusBar" class="row">
+    <div id="statusText">Pick a colour</div>
+    <div id="progress" aria-hidden="true"><div id="progressFill"></div></div>
+    <div id="movesLabel">MOVES 9</div>
+  </div>
+
+  <div id="controls" class="row" aria-label="Colour buttons"></div>
+
+  <div id="shade"></div>
+
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div id="cardGlass" aria-hidden="true"></div>
+    <h2 id="cardTitle"></h2>
+    <p id="cardText"></p>
+    <button id="cardBtn" type="button">NEXT</button>
+  </div>
+
+  <div id="tour" role="dialog" aria-modal="true">
+    <p id="tourText"></p>
+    <button id="tourBtn" type="button">NEXT</button>
+  </div>
+
+  <div id="confetti" aria-hidden="true"></div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var COLOURS = [
+    { name:"TEAL",   hex:"#12b5a5", shape:"circle"  },
+    { name:"PINK",   hex:"#ff7eb6", shape:"triangle"},
+    { name:"AMBER",  hex:"#ffb020", shape:"square"  },
+    { name:"VIOLET", hex:"#9b7bff", shape:"diamond" }
+  ];
+  var WINDOWS = [
+    { moves:9,  colors:3, board:[0,2,2,2,1,2,0,0,2,1,0,2,2,0,1,2,1,1,0,1,2,0,0,0,0,2,1,2,0,1,0,0,2,0,0,2] },
+    { moves:9,  colors:3, board:[0,2,1,2,1,0,1,2,2,1,0,2,1,1,0,2,0,0,0,1,0,1,0,1,2,2,2,0,2,0,0,0,0,2,2,1] },
+    { moves:10, colors:4, board:[3,2,0,1,3,1,0,2,1,2,1,1,2,0,1,0,1,0,3,2,2,3,3,3,2,1,3,2,1,1,1,1,3,3,2,3] },
+    { moves:10, colors:4, board:[3,1,3,3,2,2,1,9,1,2,2,2,9,9,3,2,2,1,1,2,2,3,1,1,1,1,2,1,1,0,0,9,0,3,3,2] },
+    { moves:11, colors:4, board:[3,1,3,1,0,2,0,9,1,3,1,0,1,3,3,2,2,9,3,2,3,2,1,2,2,2,0,2,9,0,0,9,1,1,9,1] },
+    { moves:11, colors:4, board:[2,1,9,0,3,2,1,0,1,2,9,3,2,3,1,3,3,9,1,0,2,3,0,9,1,2,9,3,2,1,2,9,3,2,3,2] }
+  ];
+  var LAWS_AFTER = {
+    2:{ title:"FOURTH COLOUR", text:"Violet glass joins the bench." },
+    3:{ title:"LEAD CAME",     text:"Black lead panes never change." },
+    4:{ title:"TIGHT GLAZE",   text:"Almost no spare moves now." }
+  };
+  var TOUR = [
+    { target:"board",     text:"Your flood starts at the sunny corner. White-edged panes are yours." },
+    { target:"controls",  text:"Tap a colour. Your panes turn that colour and swallow touching panes of it." },
+    { target:"statusBar", text:"Make the whole window one colour before moves run out." }
+  ];
+
+  function shapeSVG(shape){
+    if(shape==="circle")   return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="#141414"/></svg>';
+    if(shape==="triangle") return '<svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,6 35,33 5,33" fill="#141414"/></svg>';
+    if(shape==="square")   return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="7" width="26" height="26" fill="#141414"/></svg>';
+    return '<svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,4 35,20 20,36 5,20" fill="#141414"/></svg>';
+  }
+
+  var els = {
+    winLabel: document.getElementById("winLabel"),
+    hearts: document.getElementById("hearts"),
+    soundBtn: document.getElementById("soundBtn"),
+    lawsChips: document.getElementById("lawsChips"),
+    retryBtn: document.getElementById("retryBtn"),
+    board: document.getElementById("board"),
+    statusBar: document.getElementById("statusBar"),
+    statusText: document.getElementById("statusText"),
+    progressFill: document.getElementById("progressFill"),
+    movesLabel: document.getElementById("movesLabel"),
+    controls: document.getElementById("controls"),
+    shade: document.getElementById("shade"),
+    card: document.getElementById("card"),
+    cardGlass: document.getElementById("cardGlass"),
+    cardTitle: document.getElementById("cardTitle"),
+    cardText: document.getElementById("cardText"),
+    cardBtn: document.getElementById("cardBtn"),
+    tour: document.getElementById("tour"),
+    tourText: document.getElementById("tourText"),
+    tourBtn: document.getElementById("tourBtn"),
+    confetti: document.getElementById("confetti")
+  };
+
+  var state = {
+    phase:"story1", win:1, hearts:3, movesLeft:9,
+    board:[], region:{}, laws:[], cleared:0, muted:false,
+    status:"Pick a colour", tourStep:0
+  };
+  var cardAction = null;
+  var audioCtx = null;
+
+  /* ---------- audio ---------- */
+  function blip(freq, dur, delay){
+    if(state.muted) return;
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      if(!audioCtx) audioCtx = new AC();
+      if(audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime + (delay || 0);
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.18));
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + (dur || 0.18) + 0.05);
+    }catch(e){ /* audio is optional */ }
+  }
+
+  /* ---------- board logic ---------- */
+  function neighbours(i){
+    var r = Math.floor(i/6), c = i%6, out = [];
+    if(r>0) out.push(i-6);
+    if(r<5) out.push(i+6);
+    if(c>0) out.push(i-1);
+    if(c<5) out.push(i+1);
+    return out;
+  }
+  function computeRegion(board){
+    var colour = board[0], region = {}, stack = [0];
+    region[0] = true;
+    while(stack.length){
+      var i = stack.pop(), ns = neighbours(i);
+      for(var k=0;k<ns.length;k++){
+        var j = ns[k];
+        if(!region[j] && board[j] === colour){ region[j] = true; stack.push(j); }
+      }
+    }
+    return region;
+  }
+  function regionSize(){
+    var n = 0; for(var k in state.region) n++; return n;
+  }
+  function nonLeadCount(){
+    var n = 0;
+    for(var i=0;i<36;i++) if(state.board[i] !== 9) n++;
+    return n;
+  }
+  function setupWindow(n){
+    var w = WINDOWS[n-1];
+    state.win = n;
+    state.board = w.board.slice();
+    state.movesLeft = w.moves;
+    state.region = computeRegion(state.board);
+  }
+
+  /* ---------- rendering ---------- */
+  function renderBoard(popSet){
+    var html = "";
+    for(var i=0;i<36;i++){
+      var v = state.board[i];
+      var cls = "pane" + (state.region[i] ? " owned" : "") + (popSet && popSet[i] ? " pop" : "");
+      if(v === 9){
+        html += '<div class="'+cls+' lead" aria-label="Lead pane">&#10005;</div>';
+      }else{
+        html += '<div class="'+cls+'" style="background:'+COLOURS[v].hex+'">'
+              + shapeSVG(COLOURS[v].shape)
+              + (i===0 ? '<span class="sun" aria-label="Sun start"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#141414" stroke-width="3.4" stroke-linecap="round"><path d="M20 3v6M20 31v6M3 20h6M31 20h6M8 8l4 4M28 28l4 4M32 8l-4 4M12 28l-4 4"/></g><circle cx="20" cy="20" r="6.5" fill="#ffb020" stroke="#141414" stroke-width="2.6"/></svg></span>' : "")
+              + '</div>';
+      }
+    }
+    els.board.innerHTML = html;
+  }
+  function renderControls(){
+    var avail = WINDOWS[state.win-1].colors;
+    var current = state.board[0];
+    for(var i=0;i<4;i++){
+      var btn = els.controls.children[i];
+      if(i >= avail){
+        btn.className = "colourBtn locked";
+        btn.disabled = true;
+        btn.innerHTML = '<span class="q">?</span><span>? LOCKED</span>';
+        btn.setAttribute("aria-label", "Violet locked");
+      }else{
+        btn.className = "colourBtn" + (i===current ? " current" : "");
+        btn.disabled = false;
+        btn.style.background = COLOURS[i].hex;
+        btn.innerHTML = shapeSVG(COLOURS[i].shape) + "<span>" + COLOURS[i].name + "</span>";
+        btn.setAttribute("aria-label", COLOURS[i].name + (i===current ? " (current colour)" : ""));
+      }
+    }
+  }
+  function render(popSet){
+    els.winLabel.textContent = "WINDOW " + state.win + " OF 6";
+    var hearts = "";
+    for(var i=0;i<3;i++){
+      hearts += i < state.hearts
+        ? '<span class="full">&#10084;</span>'
+        : '<span class="lost">&#9825;</span>';
+    }
+    els.hearts.innerHTML = hearts;
+    els.hearts.setAttribute("aria-label", state.hearts + " of 3 hearts");
+    els.soundBtn.textContent = state.muted ? "SOUND OFF" : "SOUND ON";
+
+    if(state.laws.length === 0){
+      els.lawsChips.innerHTML = '<span id="lawsEmpty">&mdash;</span>';
+    }else{
+      var chips = "";
+      for(var j=state.laws.length-1;j>=0;j--){
+        chips += '<span class="chip">' + state.laws[j] + "</span>";
+      }
+      els.lawsChips.innerHTML = chips;
+    }
+    els.retryBtn.disabled = !(state.phase==="play" || state.phase==="won" || state.phase==="lost");
+
+    renderBoard(popSet);
+    els.statusText.textContent = state.status;
+    var total = nonLeadCount();
+    els.progressFill.style.width = (total ? Math.round(regionSize()/total*100) : 0) + "%";
+    els.movesLabel.textContent = "MOVES " + state.movesLeft;
+    els.movesLabel.className = state.movesLeft <= 2 ? "low" : "";
+    els.movesLabel.id = "movesLabel";
+    renderControls();
+  }
+  function shakeBoard(){
+    els.board.classList.remove("shake");
+    void els.board.offsetWidth;
+    els.board.classList.add("shake");
+  }
+  function confetti(count){
+    var hexes = ["#12b5a5","#ff7eb6","#ffb020","#9b7bff","#fff7e0"];
+    for(var i=0;i<count;i++){
+      var p = document.createElement("div");
+      p.className = "confettiPiece";
+      p.style.left = (Math.random()*96) + "%";
+      p.style.background = hexes[i % hexes.length];
+      p.style.animationDuration = (1.1 + Math.random()*0.9) + "s";
+      p.style.animationDelay = (Math.random()*0.25) + "s";
+      els.confetti.appendChild(p);
+      (function(el){ setTimeout(function(){ el.remove(); }, 2600); })(p);
+    }
+  }
+
+  /* ---------- cards / tour ---------- */
+  function showCard(title, text, btnLabel, action){
+    els.cardTitle.textContent = title;
+    els.cardText.textContent = text;
+    els.cardBtn.textContent = btnLabel;
+    cardAction = action;
+    els.tour.hidden = true;
+    clearSpot();
+    els.shade.hidden = false;
+    els.card.hidden = false;
+    try{ els.cardBtn.focus({preventScroll:true}); }catch(e){}
+  }
+  function hideCard(){
+    els.card.hidden = true;
+    els.tour.hidden = true;
+    els.shade.hidden = true;
+    clearSpot();
+    cardAction = null;
+  }
+  function clearSpot(){
+    var spots = document.querySelectorAll(".spot");
+    for(var i=0;i<spots.length;i++) spots[i].classList.remove("spot");
+  }
+  function showTourStep(){
+    var step = TOUR[state.tourStep];
+    clearSpot();
+    document.getElementById(step.target).classList.add("spot");
+    els.tourText.textContent = step.text;
+    els.tourBtn.textContent = state.tourStep === TOUR.length-1 ? "PLAY" : "NEXT";
+    els.tour.className = state.tourStep === 0 ? "atBottom" : "atTop";
+    els.card.hidden = true;
+    els.shade.hidden = false;
+    els.tour.hidden = false;
+    try{ els.tourBtn.focus({preventScroll:true}); }catch(e){}
+  }
+
+  function showStory1(){
+    state.phase = "story1";
+    render();
+    showCard("THE LAST GLAZIER",
+      "The glassworks went dark years ago, but its great windows still remember the dawn.",
+      "NEXT", showStory2);
+  }
+  function showStory2(){
+    state.phase = "story2";
+    render();
+    showCard("THE LAST GLAZIER",
+      "Glaze each window one colour, and the morning will find its way back in.",
+      "NEXT", showHowto);
+  }
+  function showHowto(){
+    state.phase = "howto";
+    render();
+    showCard("HOW TO PLAY",
+      "Tap a colour to flood the glowing corner panes into that colour, spreading into touching panes of the same colour, and make each whole window one colour before your moves run out to bring back the dawn.",
+      "NEXT", function(){
+        state.phase = "tour";
+        state.tourStep = 0;
+        render();
+        showTourStep();
+      });
+  }
+  function nextWindow(){
+    setupWindow(state.win + 1);
+    state.phase = "play";
+    state.status = "Pick a colour";
+    hideCard();
+    render();
+  }
+  function retry(){
+    state.hearts = 3;
+    state.cleared = 0;
+    state.laws = [];
+    setupWindow(1);
+    state.phase = "play";
+    state.status = "Pick a colour";
+    hideCard();
+    render();
+  }
+
+  /* ---------- core move ---------- */
+  function pick(c){
+    if(state.phase !== "play") return;
+    if(c >= WINDOWS[state.win-1].colors) return;
+    var current = state.board[0];
+    if(c === current){
+      state.status = "Already that colour";
+      render();
+      shakeBoard();
+      blip(180, 0.16);
+      return;
+    }
+    state.movesLeft--;
+    var i, k;
+    for(k in state.region) state.board[k] = c;
+    var newly = {}, stack = [];
+    for(k in state.region) stack.push(Number(k));
+    var seen = {};
+    for(k in state.region) seen[k] = true;
+    while(stack.length){
+      i = stack.pop();
+      var ns = neighbours(i);
+      for(var n=0;n<ns.length;n++){
+        var j = ns[n];
+        if(!seen[j] && state.board[j] === c){
+          seen[j] = true;
+          state.region[j] = true;
+          newly[j] = true;
+          stack.push(j);
+        }
+      }
+    }
+    var spread = 0; for(k in newly) spread++;
+
+    if(regionSize() >= nonLeadCount()){
+      state.cleared++;
+      state.status = "Window glazed!";
+      blip(420 + c*80, 0.2);
+      blip(630 + c*80, 0.24, 0.12);
+      confetti(state.win === 6 ? 90 : 55);
+      if(state.win === 6){
+        state.phase = "won";
+        render(newly);
+        showCard("THE DAWN RETURNS",
+          "All six windows glow. The glassworks wakes.", "RETRY", retry);
+      }else if(LAWS_AFTER[state.win]){
+        var law = LAWS_AFTER[state.win];
+        if(state.laws.indexOf(law.title) === -1) state.laws.push(law.title);
+        state.phase = "law";
+        render(newly);
+        showCard(law.title, law.text, "NEXT WINDOW", nextWindow);
+      }else{
+        state.phase = "between";
+        render(newly);
+        showCard("WINDOW GLAZED!", "The dawn creeps closer.", "NEXT WINDOW", nextWindow);
+      }
+      return;
+    }
+
+    if(state.movesLeft <= 0){
+      state.hearts--;
+      state.status = "Out of moves!";
+      blip(150, 0.3);
+      if(state.hearts <= 0){
+        state.phase = "lost";
+        render(newly);
+        shakeBoard();
+        showCard("THE GLASS STAYS DARK",
+          "The last window never caught the dawn.", "RETRY", retry);
+      }else{
+        setupWindow(state.win);
+        state.status = "Out of moves!";
+        render();
+        shakeBoard();
+      }
+      return;
+    }
+
+    state.status = spread > 0 ? "It spreads!" : "No spread";
+    blip(320 + c*80 + Math.min(spread,12)*22, 0.18);
+    render(newly);
+  }
+
+  /* ---------- build controls + card glass ---------- */
+  for(var b=0;b<4;b++){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "colourBtn";
+    (function(idx){
+      btn.addEventListener("click", function(){ pick(idx); });
+    })(b);
+    els.controls.appendChild(btn);
+  }
+  var glass = "";
+  for(var g=0;g<4;g++){
+    glass += '<span style="background:'+COLOURS[g].hex+'">' + shapeSVG(COLOURS[g].shape) + "</span>";
+  }
+  els.cardGlass.innerHTML = glass;
+
+  els.cardBtn.addEventListener("click", function(){
+    blip(520, 0.12);
+    if(cardAction) cardAction();
+  });
+  els.tourBtn.addEventListener("click", function(){
+    blip(520, 0.12);
+    if(state.tourStep < TOUR.length-1){
+      state.tourStep++;
+      showTourStep();
+    }else{
+      state.phase = "play";
+      state.status = "Pick a colour";
+      hideCard();
+      render();
+    }
+  });
+  els.soundBtn.addEventListener("click", function(){
+    state.muted = !state.muted;
+    render();
+    if(!state.muted) blip(560, 0.12);
+  });
+  els.retryBtn.addEventListener("click", function(){
+    if(state.phase==="play" || state.phase==="won" || state.phase==="lost") retry();
+  });
+
+  document.addEventListener("keydown", function(e){
+    var key = (e.key || "").toLowerCase();
+    if(key === "m"){
+      state.muted = !state.muted;
+      render();
+      if(!state.muted) blip(560, 0.12);
+    }else if(key === "r"){
+      if(state.phase==="play" || state.phase==="won" || state.phase==="lost") retry();
+    }else if(key >= "1" && key <= "4"){
+      pick(Number(key) - 1);
+    }
+  });
+
+  /* ---------- test / inspection surface ---------- */
+  var GLAZIER = {};
+  Object.defineProperties(GLAZIER, {
+    phase:      { enumerable:true, get:function(){ return state.phase; } },
+    win:        { enumerable:true, get:function(){ return state.win; } },
+    hearts:     { enumerable:true, get:function(){ return state.hearts; } },
+    movesLeft:  { enumerable:true, get:function(){ return state.movesLeft; } },
+    board:      { enumerable:true, get:function(){ return state.board.slice(); } },
+    laws:       { enumerable:true, get:function(){ return state.laws.slice(); } },
+    cleared:    { enumerable:true, get:function(){ return state.cleared; } },
+    muted:      { enumerable:true, get:function(){ return state.muted; } },
+    regionSize: { enumerable:true, get:function(){ return regionSize(); } },
+    colors:     { enumerable:true, get:function(){ return WINDOWS[state.win-1].colors; } }
+  });
+  window.GLAZIER = GLAZIER;
+
+  /* ---------- start ---------- */
+  setupWindow(1);
+  showStory1();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Game — The Last Safe (2026-12-10)</title>
+    <style>
+      :root{
+        color-scheme: light dark;
+        --bg:#ffe9a3;
+        --panel:#fffdf4;
+        --panel2:#ffd9ec;
+        --ink:#141414;
+        --gold:#ffb700;
+        --gold-deep:#f5a300;
+        --brass:#e3a82e;
+        --brass-hi:#f7cd6a;
+        --teal:#37c8bc;
+        --red:#d21f3c;
+        --heart:#a3001f;
+        --track:#ffffff;
+        --shadow:#141414;
+        --overlay:rgba(20,16,0,.62);
+        --decoy:#f3d67c;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#171724;
+          --panel:#262640;
+          --panel2:#33244d;
+          --ink:#f7f2e2;
+          --gold:#ffc61a;
+          --gold-deep:#f5a300;
+          --brass:#c98f1f;
+          --brass-hi:#e9bc55;
+          --teal:#2aa79c;
+          --red:#ff5d78;
+          --heart:#ff8fa3;
+          --track:#10101c;
+          --shadow:#000000;
+          --overlay:rgba(0,0,0,.72);
+          --decoy:#f3d67c;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        overflow:hidden;
+      }
+      button{
+        font-family:inherit;
+        color:var(--ink);
+        min-height:2.25rem;
+        cursor:pointer;
+      }
+      #app{
+        position:relative;
+        display:flex;
+        flex-direction:column;
+        height:100dvh;
+        max-width:680px;
+        margin:0 auto;
+        overflow:hidden;
+        background:var(--bg);
+        padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      #app.shake{ animation:shake .38s linear; }
+      @keyframes shake{
+        0%,100%{ transform:translateX(0); }
+        20%{ transform:translateX(-9px); }
+        40%{ transform:translateX(8px); }
+        60%{ transform:translateX(-6px); }
+        80%{ transform:translateX(5px); }
+      }
+      /* ---------- top bar ---------- */
+      #topbar{
+        flex:0 0 48px;
+        display:flex;
+        align-items:center;
+        gap:10px;
+        padding:0 10px;
+        background:var(--panel2);
+        border-bottom:3px solid var(--ink);
+      }
+      #topbar .title{
+        font-weight:900;
+        font-size:19px;
+        letter-spacing:.5px;
+        white-space:nowrap;
+      }
+      #hearts{
+        margin-left:auto;
+        font-size:22px;
+        letter-spacing:3px;
+        color:var(--heart);
+        line-height:1;
+        white-space:nowrap;
+      }
+      #muteBtn{
+        flex:0 0 auto;
+        width:40px; height:40px;
+        min-height:40px;
+        display:flex; align-items:center; justify-content:center;
+        background:var(--gold);
+        border:3px solid var(--ink);
+        box-shadow:3px 3px 0 var(--shadow);
+        padding:0;
+      }
+      #muteBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
+      #muteBtn svg{ width:22px; height:22px; display:block; }
+      /* ---------- laws strip ---------- */
+      #lawsStrip{
+        flex:0 0 30px;
+        display:flex;
+        align-items:center;
+        gap:6px;
+        padding:3px 10px;
+        overflow:hidden;
+        visibility:hidden;
+      }
+      #lawsStrip.on{ visibility:visible; }
+      .chip{
+        font-size:11px;
+        font-weight:800;
+        letter-spacing:.4px;
+        background:var(--teal);
+        color:var(--ink);
+        border:2px solid var(--ink);
+        padding:2px 7px;
+        white-space:nowrap;
+        box-shadow:2px 2px 0 var(--shadow);
+      }
+      @media (prefers-color-scheme: dark){
+        .chip{ color:#0d2b28; background:#5fe0d4; }
+      }
+      /* ---------- scene ---------- */
+      #scene{
+        flex:1 1 auto;
+        position:relative;
+        margin:6px 10px 0;
+        background:var(--panel);
+        border:3px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        overflow:hidden;
+        display:flex;
+        flex-direction:column;
+      }
+      #sceneHead{
+        flex:0 0 34px;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        padding:0 10px;
+        border-bottom:3px solid var(--ink);
+        background:var(--gold);
+        color:#141414;
+      }
+      #safeLabel{ font-weight:900; font-size:15px; letter-spacing:.6px; }
+      #pips{ display:flex; gap:5px; }
+      .pip{
+        width:15px; height:15px;
+        border:2px solid #141414;
+        background:#fffdf4;
+      }
+      .pip.done{ background:#141414; }
+      .pip.now{ background:#d21f3c; }
+      #dialsRow{
+        flex:1 1 auto;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:8px;
+        padding:8px 6px;
+        overflow:hidden;
+      }
+      .dialBtn{
+        flex:0 1 auto;
+        width:min(30vw, 196px);
+        background:transparent;
+        border:none;
+        padding:0;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        gap:2px;
+      }
+      .dialBtn svg{ width:100%; height:auto; display:block; }
+      .dialBtn:focus-visible{ outline:3px solid var(--ink); outline-offset:2px; }
+      .keyHint{
+        font-size:11px;
+        font-weight:800;
+        border:2px solid var(--ink);
+        background:var(--panel);
+        color:var(--ink);
+        padding:0 6px;
+        line-height:1.5;
+      }
+      #burst{
+        position:absolute; inset:0;
+        display:none;
+        align-items:center; justify-content:center;
+        pointer-events:none;
+        font-size:64px;
+        color:var(--gold-deep);
+        text-shadow:3px 3px 0 var(--ink);
+      }
+      #burst.on{ display:flex; animation:burstA .7s ease-out; }
+      @keyframes burstA{
+        0%{ transform:scale(.3); opacity:1; }
+        100%{ transform:scale(1.6); opacity:0; }
+      }
+      /* ---------- patrol ---------- */
+      #patrolPanel{
+        flex:0 0 54px;
+        margin:8px 10px 0;
+        background:var(--panel);
+        border:3px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        display:flex;
+        align-items:center;
+        gap:10px;
+        padding:0 12px;
+        overflow:hidden;
+      }
+      #patrolPanel .plabel{ font-weight:900; font-size:14px; letter-spacing:1px; }
+      #patrolTrack{
+        flex:1 1 auto;
+        height:20px;
+        background:var(--track);
+        border:3px solid var(--ink);
+        overflow:hidden;
+      }
+      #patrolFill{
+        height:100%;
+        width:100%;
+        background:var(--red);
+      }
+      /* ---------- message bar ---------- */
+      #msgBar{
+        flex:0 0 72px;
+        margin:8px 10px 10px;
+        background:var(--ink);
+        border:3px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:6px 12px;
+        overflow:hidden;
+      }
+      #msgText{
+        color:var(--bg);
+        font-weight:800;
+        font-size:15px;
+        line-height:1.3;
+        text-align:center;
+      }
+      @media (prefers-color-scheme: light){
+        #msgText{ color:#ffe9a3; }
+      }
+      @media (prefers-color-scheme: dark){
+        #msgBar{ background:#f7f2e2; }
+        #msgText{ color:#141414; }
+      }
+      /* ---------- overlays ---------- */
+      .sheet{
+        position:absolute; inset:0;
+        display:none;
+        align-items:center; justify-content:center;
+        padding:18px;
+        background:var(--overlay);
+        z-index:20;
+      }
+      .sheet.on{ display:flex; }
+      .card{
+        width:100%;
+        max-width:430px;
+        background:var(--panel);
+        color:var(--ink);
+        border:4px solid var(--ink);
+        box-shadow:8px 8px 0 var(--shadow);
+        padding:22px 20px;
+        text-align:center;
+      }
+      .card .kicker{
+        font-size:12px; font-weight:900; letter-spacing:2px;
+        background:var(--ink); color:var(--bg);
+        display:inline-block; padding:3px 10px; margin-bottom:14px;
+      }
+      @media (prefers-color-scheme: dark){
+        .card .kicker{ background:#f7f2e2; color:#141414; }
+      }
+      .card .big{
+        font-size:21px; font-weight:700; line-height:1.45; margin:0 0 20px;
+      }
+      .card .lawTitle{
+        font-size:27px; font-weight:900; line-height:1.15; margin:0 0 12px;
+        letter-spacing:.5px;
+      }
+      .card .endTitle{
+        font-size:28px; font-weight:900; line-height:1.2; margin:0 0 12px;
+      }
+      .bigBtn{
+        font-size:17px; font-weight:900; letter-spacing:1px;
+        background:var(--gold);
+        color:#141414;
+        border:3px solid var(--ink);
+        box-shadow:4px 4px 0 var(--shadow);
+        padding:10px 26px;
+        min-height:48px;
+      }
+      .bigBtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+      /* ---------- tour ---------- */
+      #tourLayer{
+        position:absolute; inset:0;
+        display:none;
+        z-index:15;
+      }
+      #tourLayer.on{ display:block; }
+      #spot{
+        position:absolute;
+        border:4px solid var(--gold);
+        box-shadow:0 0 0 9999px var(--overlay);
+        pointer-events:none;
+      }
+      #tourCard{
+        position:absolute;
+        left:50%;
+        transform:translateX(-50%);
+        width:min(86vw, 400px);
+        background:var(--panel);
+        color:var(--ink);
+        border:3px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        padding:12px 14px;
+        text-align:center;
+      }
+      #tourText{ font-size:16px; font-weight:700; line-height:1.4; margin:0 0 10px; }
+      /* ---------- flash ---------- */
+      #flash{
+        position:absolute; inset:0;
+        background:#e8102e;
+        opacity:0;
+        pointer-events:none;
+        z-index:30;
+      }
+      #flash.on{ animation:flashA .35s ease-out; }
+      @keyframes flashA{ 0%{ opacity:.45; } 100%{ opacity:0; } }
+      @media (prefers-reduced-motion: reduce){
+        #app.shake, #burst.on, #flash.on{ animation:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <div class="title">THE LAST SAFE</div>
+        <div id="hearts" aria-label="Hearts">♥♥♥</div>
+        <button id="muteBtn" aria-label="Mute sound"></button>
+      </header>
+
+      <div id="lawsStrip" aria-label="Active laws"></div>
+
+      <section id="scene">
+        <div id="sceneHead">
+          <div id="safeLabel">SAFE 1 OF 6</div>
+          <div id="pips"></div>
+        </div>
+        <div id="dialsRow"></div>
+        <div id="burst">✦</div>
+      </section>
+
+      <section id="patrolPanel">
+        <div class="plabel">PATROL</div>
+        <div id="patrolTrack"><div id="patrolFill"></div></div>
+      </section>
+
+      <div id="msgBar"><div id="msgText"></div></div>
+
+      <div class="sheet" id="storySheet">
+        <div class="card">
+          <div class="kicker">THE LAST SAFE</div>
+          <p class="big" id="storyText"></p>
+          <button class="bigBtn" id="storyBtn">NEXT</button>
+        </div>
+      </div>
+
+      <div class="sheet" id="lawSheet">
+        <div class="card">
+          <div class="kicker">NEW LAW</div>
+          <p class="lawTitle" id="lawTitle"></p>
+          <p class="big" id="lawText"></p>
+          <button class="bigBtn" id="lawBtn">CONTINUE</button>
+        </div>
+      </div>
+
+      <div class="sheet" id="endSheet">
+        <div class="card">
+          <p class="endTitle" id="endTitle"></p>
+          <p class="big" id="endLine"></p>
+          <button class="bigBtn" id="retryBtn">RETRY</button>
+        </div>
+      </div>
+
+      <div id="tourLayer">
+        <div id="spot"></div>
+        <div id="tourCard">
+          <p id="tourText"></p>
+          <button class="bigBtn" id="tourBtn">NEXT</button>
+        </div>
+      </div>
+
+      <div id="flash"></div>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+
+      var STRINGS = {
+        story: [
+          "The Starlight Bank died at midnight. Six safes hold the pieces of the dawn deed.",
+          "You are the last safecracker alive. Crack all six before dawn, or the deed burns with the dark."
+        ],
+        howto: "Tap a dial to stop its needle inside the gold arc — lock all three dials to crack the safe.",
+        tour: [
+          "Each dial spins on its own. Tap one to stop it.",
+          "Stop the needle inside the gold arc to lock it in.",
+          "Beat the patrol bar — it empties every safe, and a timeout costs a heart."
+        ],
+        laws: [
+          { title: "FASTER DIALS", text: "The dials spin faster now." },
+          { title: "REVERSE DIAL", text: "One dial turns backwards now. Watch which way it spins." },
+          { title: "DECOY ARC", text: "A hollow gold arc appears on one dial. Only solid gold locks." },
+          { title: "SHORT PATROL", text: "The guard patrols faster now. Twenty seconds a safe." }
+        ],
+        win: { title: "THE DAWN DEED", line: "Six safes cracked. The deed is yours." },
+        lose: { title: "THE VAULT KEEPS ITS SECRETS", line: "The locks outlasted you." }
+      };
+      var LAW_AFTER = { 2:0, 3:1, 4:2, 5:3 }; /* safe number -> law index */
+      var GOLD_WIDTH = 36;
+
+      var G = {
+        phase: "story",
+        storyIdx: 0,
+        tourStep: 0,
+        safe: 1,
+        hearts: 3,
+        laws: [],
+        muted: false,
+        patrol: 30,
+        patrolMax: 30,
+        message: "",
+        dials: []
+      };
+
+      /* ---------- audio ---------- */
+      var AC = null;
+      function beep(freq, dur, type, when){
+        if (G.muted) return;
+        try {
+          if (!AC) { var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return; AC = new Ctx(); }
+          if (AC.state === "suspended") AC.resume();
+          var t = AC.currentTime + (when || 0);
+          var o = AC.createOscillator(), g = AC.createGain();
+          o.type = type || "square"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.08, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(AC.destination);
+          o.start(t); o.stop(t + dur);
+        } catch (e) { /* no audio */ }
+      }
+      function sndLock(){ beep(880, .09, "square"); beep(1320, .12, "square", .07); }
+      function sndJam(){ beep(140, .2, "sawtooth"); }
+      function sndCrack(){ beep(660, .09, "square"); beep(880, .09, "square", .09); beep(1180, .16, "square", .18); }
+      function sndPatrol(){ beep(220, .15, "sawtooth"); beep(180, .2, "sawtooth", .14); }
+
+      /* ---------- dom ---------- */
+      function el(id){ return document.getElementById(id); }
+      var appEl = el("app"), heartsEl = el("hearts"), lawsEl = el("lawsStrip"),
+          safeLabelEl = el("safeLabel"), pipsEl = el("pips"), dialsRowEl = el("dialsRow"),
+          patrolFillEl = el("patrolFill"), msgTextEl = el("msgText"),
+          storySheet = el("storySheet"), storyText = el("storyText"), storyBtn = el("storyBtn"),
+          lawSheet = el("lawSheet"), lawTitleEl = el("lawTitle"), lawTextEl = el("lawText"), lawBtn = el("lawBtn"),
+          endSheet = el("endSheet"), endTitleEl = el("endTitle"), endLineEl = el("endLine"), retryBtn = el("retryBtn"),
+          tourLayer = el("tourLayer"), spotEl = el("spot"), tourCardEl = el("tourCard"), tourTextEl = el("tourText"), tourBtn = el("tourBtn"),
+          burstEl = el("burst"), flashEl = el("flash"), muteBtn = el("muteBtn"),
+          patrolPanelEl = el("patrolPanel"), sceneEl = el("scene");
+
+      var SVGNS = "http://www.w3.org/2000/svg";
+      function polar(cx, cy, r, deg){
+        var rad = deg * Math.PI / 180;
+        return [cx + r * Math.sin(rad), cy - r * Math.cos(rad)];
+      }
+      function bandPath(cx, cy, rO, rI, a0, a1){
+        var p1 = polar(cx, cy, rO, a0), p2 = polar(cx, cy, rO, a1),
+            p3 = polar(cx, cy, rI, a1), p4 = polar(cx, cy, rI, a0);
+        return "M" + p1[0].toFixed(1) + " " + p1[1].toFixed(1) +
+               " A" + rO + " " + rO + " 0 0 1 " + p2[0].toFixed(1) + " " + p2[1].toFixed(1) +
+               " L" + p3[0].toFixed(1) + " " + p3[1].toFixed(1) +
+               " A" + rI + " " + rI + " 0 0 0 " + p4[0].toFixed(1) + " " + p4[1].toFixed(1) + " Z";
+      }
+      function mk(tag, attrs){
+        var n = document.createElementNS(SVGNS, tag);
+        for (var k in attrs) n.setAttribute(k, attrs[k]);
+        return n;
+      }
+
+      var dialEls = [];
+      function buildDials(){
+        dialsRowEl.innerHTML = "";
+        dialEls = [];
+        for (var i = 0; i < 3; i++){
+          (function(idx){
+            var btn = document.createElement("button");
+            btn.className = "dialBtn";
+            btn.setAttribute("aria-label", "Dial " + (idx + 1));
+            var svg = mk("svg", { viewBox: "0 0 120 120", "aria-hidden": "true" });
+            var face = mk("circle", { cx:60, cy:60, r:55, fill:"var(--brass)", stroke:"var(--ink)", "stroke-width":4 });
+            var inner = mk("circle", { cx:60, cy:60, r:44, fill:"var(--brass-hi)", stroke:"var(--ink)", "stroke-width":2 });
+            svg.appendChild(face); svg.appendChild(inner);
+            for (var t = 0; t < 24; t++){
+              var a = t * 15, big = (t % 6 === 0);
+              var p1 = polar(60, 60, big ? 47 : 49.5, a), p2 = polar(60, 60, 53, a);
+              svg.appendChild(mk("line", { x1:p1[0], y1:p1[1], x2:p2[0], y2:p2[1], stroke:"var(--ink)", "stroke-width": big ? 2.6 : 1.4 }));
+            }
+            var goldEdge = mk("path", { fill:"var(--ink)", d:"" });
+            var goldArc = mk("path", { fill:"var(--gold)", d:"" });
+            var decoyArc = mk("path", { fill:"none", stroke:"var(--decoy)", "stroke-width":2.6, d:"", style:"display:none" });
+            svg.appendChild(goldEdge); svg.appendChild(goldArc); svg.appendChild(decoyArc);
+            var needleG = mk("g", {});
+            var needle = mk("line", { x1:60, y1:60, x2:60, y2:22, stroke:"#c2102e", "stroke-width":4.5, "stroke-linecap":"square" });
+            var tail = mk("line", { x1:60, y1:60, x2:60, y2:72, stroke:"#c2102e", "stroke-width":4.5 });
+            needleG.appendChild(tail); needleG.appendChild(needle);
+            svg.appendChild(needleG);
+            svg.appendChild(mk("circle", { cx:60, cy:60, r:7, fill:"var(--ink)" }));
+            svg.appendChild(mk("circle", { cx:60, cy:60, r:3, fill:"var(--gold)" }));
+            var arrow = mk("text", { x:60, y:104, "text-anchor":"middle", "font-size":"17", "font-weight":"900", fill:"#141414", style:"display:none" });
+            arrow.textContent = "↺";
+            svg.appendChild(arrow);
+            btn.appendChild(svg);
+            var hint = document.createElement("span");
+            hint.className = "keyHint"; hint.textContent = "KEY " + (idx + 1);
+            btn.appendChild(hint);
+            btn.addEventListener("click", function(){ stopDial(idx); btn.blur(); });
+            dialsRowEl.appendChild(btn);
+            dialEls.push({ btn:btn, face:face, inner:inner, goldEdge:goldEdge, goldArc:goldArc, decoyArc:decoyArc, needleG:needleG, arrow:arrow });
+          })(i);
+        }
+      }
+
+      function paintDial(i){
+        var d = G.dials[i], e = dialEls[i];
+        e.goldEdge.setAttribute("d", bandPath(60, 60, 46.5, 33.5, d.goldStart - 2.5, d.goldStart + d.goldWidth + 2.5));
+        e.goldArc.setAttribute("d", bandPath(60, 60, 44, 36, d.goldStart, d.goldStart + d.goldWidth));
+        if (d.decoyStart === null || d.decoyStart === undefined){
+          e.decoyArc.style.display = "none";
+        } else {
+          e.decoyArc.setAttribute("d", bandPath(60, 60, 44, 36, d.decoyStart, d.decoyStart + d.goldWidth));
+          e.decoyArc.style.display = "";
+        }
+        e.arrow.style.display = (d.dir < 0) ? "" : "none";
+        e.face.setAttribute("fill", d.locked ? "var(--gold)" : "var(--brass)");
+        e.inner.setAttribute("fill", d.locked ? "var(--gold-deep)" : "var(--brass-hi)");
+        e.needleG.setAttribute("transform", "rotate(" + d.angle.toFixed(1) + " 60 60)");
+      }
+
+      /* ---------- render helpers ---------- */
+      function setMessage(t){
+        G.message = t;
+        msgTextEl.textContent = t;
+      }
+      function renderHearts(){
+        var s = "";
+        for (var i = 0; i < 3; i++) s += (i < G.hearts) ? "♥" : "♡";
+        heartsEl.textContent = s;
+      }
+      function renderLaws(){
+        lawsEl.innerHTML = "";
+        for (var i = 0; i < G.laws.length; i++){
+          var c = document.createElement("span");
+          c.className = "chip"; c.textContent = G.laws[i];
+          lawsEl.appendChild(c);
+        }
+        lawsEl.classList.toggle("on", G.laws.length > 0);
+      }
+      function renderPips(){
+        pipsEl.innerHTML = "";
+        for (var i = 1; i <= 6; i++){
+          var p = document.createElement("span");
+          p.className = "pip" + (i < G.safe ? " done" : (i === G.safe ? " now" : ""));
+          pipsEl.appendChild(p);
+        }
+        safeLabelEl.textContent = "SAFE " + G.safe + " OF 6";
+      }
+      function renderPatrol(){
+        var pct = G.patrolMax > 0 ? Math.max(0, G.patrol / G.patrolMax) * 100 : 0;
+        patrolFillEl.style.width = pct.toFixed(1) + "%";
+      }
+      var ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="square"><path d="M3 9v6h4l6 5V4L7 9H3z" fill="#141414"/><path d="M16 9c1.2 1.6 1.2 4.4 0 6"/><path d="M18.5 6.5c2.4 3 2.4 8 0 11"/></svg>';
+      var ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="square"><path d="M3 9v6h4l6 5V4L7 9H3z" fill="#141414"/><path d="M16 9l6 6M22 9l-6 6"/></svg>';
+      function renderMute(){
+        muteBtn.innerHTML = G.muted ? ICON_OFF : ICON_ON;
+        muteBtn.setAttribute("aria-label", G.muted ? "Unmute sound" : "Mute sound");
+      }
+
+      /* ---------- game setup ---------- */
+      function hasLaw(title){ return G.laws.indexOf(title) >= 0; }
+      function setupSafe(){
+        var n = G.safe;
+        G.patrolMax = hasLaw("SHORT PATROL") ? 20 : 30;
+        G.patrol = G.patrolMax;
+        var mult = (1 + 0.07 * (n - 1)) * (hasLaw("FASTER DIALS") ? 1.35 : 1);
+        var nominal = [90, 130, 180];
+        var revIdx = hasLaw("REVERSE DIAL") ? Math.floor(Math.random() * 3) : -1;
+        var decoyIdx = hasLaw("DECOY ARC") ? Math.floor(Math.random() * 3) : -1;
+        G.dials = [];
+        for (var i = 0; i < 3; i++){
+          var speed = nominal[i] * mult * (0.88 + Math.random() * 0.24);
+          var goldStart = Math.floor(Math.random() * 360);
+          var decoyStart = null;
+          if (i === decoyIdx){
+            decoyStart = (goldStart + 130 + Math.floor(Math.random() * 120)) % 360;
+          }
+          G.dials.push({
+            angle: Math.floor(Math.random() * 360),
+            speed: Math.round(speed * 10) / 10,
+            dir: (i === revIdx) ? -1 : 1,
+            goldStart: goldStart,
+            goldWidth: GOLD_WIDTH,
+            decoyStart: decoyStart,
+            stopped: false,
+            locked: false,
+            jammed: false,
+            jamAt: 0
+          });
+        }
+        for (var j = 0; j < 3; j++) paintDial(j);
+        renderPips();
+        renderPatrol();
+      }
+
+      function flashRed(){
+        flashEl.classList.remove("on");
+        void flashEl.offsetWidth;
+        flashEl.classList.add("on");
+        appEl.classList.remove("shake");
+        void appEl.offsetWidth;
+        appEl.classList.add("shake");
+      }
+      function burst(){
+        burstEl.classList.remove("on");
+        void burstEl.offsetWidth;
+        burstEl.classList.add("on");
+      }
+
+      function loseHeart(){
+        G.hearts = Math.max(0, G.hearts - 1);
+        renderHearts();
+        if (G.hearts <= 0){
+          G.phase = "lose";
+          endTitleEl.textContent = STRINGS.lose.title;
+          endLineEl.textContent = STRINGS.lose.line;
+          endSheet.classList.add("on");
+          return true;
+        }
+        return false;
+      }
+
+      function inArc(d, start){
+        if (start === null || start === undefined) return false;
+        var rel = ((d.angle - start) % 360 + 360) % 360;
+        return rel <= d.goldWidth;
+      }
+
+      function stopDial(i){
+        if (G.phase !== "play") return;
+        var d = G.dials[i];
+        if (!d || d.stopped || d.locked) return;
+        d.stopped = true;
+        paintDial(i);
+        if (inArc(d, d.goldStart)){
+          d.locked = true;
+          paintDial(i);
+          sndLock();
+          if (G.dials.every(function(x){ return x.locked; })){
+            crackSafe();
+          } else {
+            setMessage("LOCKED!");
+          }
+        } else {
+          d.jammed = true;
+          d.jamAt = performance.now();
+          sndJam();
+          flashRed();
+          setMessage("JAMMED!");
+          loseHeart();
+        }
+      }
+
+      function crackSafe(){
+        sndCrack();
+        burst();
+        setMessage("SAFE " + G.safe + " CRACKED");
+        var cracked = G.safe;
+        if (cracked >= 6){
+          G.phase = "win";
+          endTitleEl.textContent = STRINGS.win.title;
+          endLineEl.textContent = STRINGS.win.line;
+          endSheet.classList.add("on");
+          return;
+        }
+        var lawIdx = LAW_AFTER[cracked];
+        if (lawIdx !== undefined){
+          var law = STRINGS.laws[lawIdx];
+          G.laws.unshift(law.title);
+          renderLaws();
+          G.phase = "law";
+          lawTitleEl.textContent = law.title;
+          lawTextEl.textContent = law.text;
+          lawSheet.classList.add("on");
+          return;
+        }
+        G.safe += 1;
+        setupSafe();
+      }
+
+      function patrolTimeout(){
+        sndPatrol();
+        flashRed();
+        setMessage("PATROL!");
+        if (loseHeart()) return;
+        G.patrol = G.patrolMax;
+        for (var i = 0; i < 3; i++){
+          var d = G.dials[i];
+          if (!d.locked){
+            d.angle = Math.floor(Math.random() * 360);
+            d.stopped = false;
+            d.jammed = false;
+            paintDial(i);
+          }
+        }
+        renderPatrol();
+      }
+
+      /* ---------- flow ---------- */
+      function showStory(){
+        G.phase = "story";
+        storyText.textContent = STRINGS.story[G.storyIdx];
+        storyBtn.textContent = (G.storyIdx === STRINGS.story.length - 1) ? "BEGIN" : "NEXT";
+        storySheet.classList.add("on");
+      }
+      function advanceStory(){
+        if (G.phase !== "story") return;
+        beep(520, .06, "square");
+        if (G.storyIdx < STRINGS.story.length - 1){
+          G.storyIdx += 1;
+          showStory();
+        } else {
+          storySheet.classList.remove("on");
+          startTour();
+        }
+      }
+      var tourTargets = [];
+      function startTour(){
+        G.phase = "tour";
+        G.tourStep = 0;
+        tourTargets = [dialsRowEl, dialEls[0].btn, patrolPanelEl];
+        tourLayer.classList.add("on");
+        msgTextEl.textContent = "";
+        showTourStep();
+      }
+      function showTourStep(){
+        tourTextEl.textContent = STRINGS.tour[G.tourStep];
+        tourBtn.textContent = (G.tourStep === STRINGS.tour.length - 1) ? "START" : "NEXT";
+        positionSpot();
+      }
+      function positionSpot(){
+        var t = tourTargets[G.tourStep];
+        if (!t) return;
+        var r = t.getBoundingClientRect(), ar = appEl.getBoundingClientRect();
+        var x = r.left - ar.left - 5, y = r.top - ar.top - 5,
+            w = r.width + 10, h = r.height + 10;
+        spotEl.style.left = x + "px"; spotEl.style.top = y + "px";
+        spotEl.style.width = w + "px"; spotEl.style.height = h + "px";
+        var cardH = 120;
+        var below = y + h + 12;
+        var top = (below + cardH < ar.height) ? below : Math.max(8, y - cardH - 12);
+        tourCardEl.style.top = top + "px";
+      }
+      function advanceTour(){
+        if (G.phase !== "tour") return;
+        beep(520, .06, "square");
+        if (G.tourStep < STRINGS.tour.length - 1){
+          G.tourStep += 1;
+          showTourStep();
+        } else {
+          tourLayer.classList.remove("on");
+          beginPlay();
+        }
+      }
+      function beginPlay(){
+        G.phase = "play";
+        setMessage(STRINGS.howto);
+      }
+      function resetRun(skipIntro){
+        G.safe = 1;
+        G.hearts = 3;
+        G.laws = [];
+        G.storyIdx = 0;
+        G.tourStep = 0;
+        endSheet.classList.remove("on");
+        lawSheet.classList.remove("on");
+        storySheet.classList.remove("on");
+        tourLayer.classList.remove("on");
+        renderHearts();
+        renderLaws();
+        setupSafe();
+        if (skipIntro){
+          beginPlay();
+        } else {
+          showStory();
+        }
+      }
+
+      storyBtn.addEventListener("click", function(){ advanceStory(); storyBtn.blur(); });
+      lawBtn.addEventListener("click", function(){
+        if (G.phase !== "law") return;
+        beep(520, .06, "square");
+        lawSheet.classList.remove("on");
+        G.safe += 1;
+        setupSafe();
+        G.phase = "play";
+        lawBtn.blur();
+      });
+      retryBtn.addEventListener("click", function(){ resetRun(true); retryBtn.blur(); });
+      tourBtn.addEventListener("click", function(ev){ ev.stopPropagation(); advanceTour(); tourBtn.blur(); });
+      tourLayer.addEventListener("click", function(){ advanceTour(); });
+      muteBtn.addEventListener("click", function(){
+        G.muted = !G.muted;
+        renderMute();
+        if (!G.muted) beep(660, .07, "square");
+        muteBtn.blur();
+      });
+
+      document.addEventListener("keydown", function(ev){
+        var k = ev.key;
+        if (k === "m" || k === "M"){ G.muted = !G.muted; renderMute(); return; }
+        if (k === "r" || k === "R"){
+          if (G.phase === "win" || G.phase === "lose") resetRun(true);
+          return;
+        }
+        if (k === " "){
+          ev.preventDefault();
+          if (G.phase === "play"){
+            for (var i = 0; i < 3; i++){
+              if (!G.dials[i].stopped && !G.dials[i].locked){ stopDial(i); break; }
+            }
+          } else if (G.phase === "story"){ advanceStory(); }
+          else if (G.phase === "tour"){ advanceTour(); }
+          return;
+        }
+        if (k === "Enter"){
+          if (G.phase === "story") advanceStory();
+          else if (G.phase === "tour") advanceTour();
+          else if (G.phase === "law") lawBtn.click();
+          return;
+        }
+        if (G.phase === "play" && (k === "1" || k === "2" || k === "3")){
+          stopDial(parseInt(k, 10) - 1);
+        }
+      });
+
+      window.addEventListener("resize", function(){
+        if (G.phase === "tour") positionSpot();
+      });
+
+      /* ---------- main loop ---------- */
+      var lastT = 0;
+      function tick(t){
+        requestAnimationFrame(tick);
+        if (!lastT) lastT = t;
+        var dt = Math.min(0.05, (t - lastT) / 1000);
+        lastT = t;
+        if (G.phase !== "play") return;
+        var now = performance.now();
+        for (var i = 0; i < 3; i++){
+          var d = G.dials[i];
+          if (d.jammed && now - d.jamAt >= 650){
+            d.jammed = false;
+            d.stopped = false;
+          }
+          if (!d.stopped && !d.locked){
+            d.angle = ((d.angle + d.speed * d.dir * dt) % 360 + 360) % 360;
+            dialEls[i].needleG.setAttribute("transform", "rotate(" + d.angle.toFixed(1) + " 60 60)");
+          }
+        }
+        G.patrol -= dt;
+        if (G.patrol <= 0){
+          patrolTimeout();
+        } else {
+          renderPatrol();
+        }
+      }
+
+      /* ---------- probe hooks ---------- */
+      var S = {};
+      Object.defineProperties(S, {
+        phase: { get: function(){ return G.phase; } },
+        storyIdx: { get: function(){ return G.storyIdx; } },
+        tourStep: { get: function(){ return G.tourStep; } },
+        safe: { get: function(){ return G.safe; } },
+        locked: { get: function(){ return G.dials.map(function(d){ return d.locked; }); } },
+        hearts: { get: function(){ return G.hearts; } },
+        laws: { get: function(){ return G.laws.slice(); } },
+        muted: { get: function(){ return G.muted; } },
+        patrol: { get: function(){ return Math.round(G.patrol * 100) / 100; } },
+        patrolMax: { get: function(){ return G.patrolMax; } },
+        dials: { get: function(){
+          return G.dials.map(function(d){
+            return { angle: Math.round(d.angle * 100) / 100, speed: d.speed, dir: d.dir,
+                     goldStart: d.goldStart, goldWidth: d.goldWidth,
+                     decoyStart: d.decoyStart, stopped: d.stopped, locked: d.locked };
+          });
+        } },
+        message: { get: function(){ return G.message; } },
+        strings: { get: function(){ return STRINGS; } }
+      });
+      window.S = S;
+
+      /* ---------- init ---------- */
+      buildDials();
+      renderHearts();
+      renderLaws();
+      renderMute();
+      setupSafe();
+      setMessage("");
+      showStory();
+      requestAnimationFrame(tick);
+    })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Daily Game — The Last Trapeze (2026-12-12)</title>
+<style>
+  :root{
+    --ink:#141414;
+    --paper:#FFF3D6;
+    --pink:#FFB3D1;
+    --sky:#7FD8FF;
+    --gold:#FFC400;
+    --gold-dark:#8a6100;
+    --red:#FF4D5E;
+    --purple:#8B5CFF;
+    --teal:#00C2A8;
+    --white:#FFFFFF;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--pink); color:var(--ink);
+    font-family:"Arial Black","Segoe UI",system-ui,sans-serif;
+    overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{font-family:inherit; cursor:pointer; min-height:44px;}
+  #app{
+    height:100dvh; display:flex; flex-direction:column;
+    max-width:560px; margin:0 auto; padding:8px 10px 10px; gap:8px;
+    overflow:hidden;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    height:48px; flex:0 0 48px; display:flex; align-items:center; gap:8px;
+  }
+  .hud-box{
+    background:var(--white); border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink); height:44px;
+    display:flex; align-items:center; padding:0 10px; gap:6px;
+  }
+  #hearts{font-size:22px; letter-spacing:2px; line-height:1;}
+  #hearts .h-on{color:var(--red);}
+  #hearts .h-off{color:#B9B9B9;}
+  #pipsWrap{flex:1; justify-content:center;}
+  .pip{
+    width:20px; height:20px; border:3px solid var(--ink); background:var(--white);
+    display:inline-block;
+  }
+  .pip.done{background:var(--gold);}
+  .pip.next{background:var(--teal);}
+  #muteBtn{
+    background:var(--purple); color:var(--white); border:3px solid var(--ink);
+    box-shadow:4px 4px 0 var(--ink); font-size:12px; padding:0 10px; height:44px;
+  }
+  #muteBtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink);}
+
+  /* ---------- LAWS STRIP ---------- */
+  #lawsStrip{
+    height:38px; flex:0 0 38px; display:flex; align-items:center; gap:8px;
+    overflow:hidden;
+  }
+  .laws-label{
+    background:var(--ink); color:var(--white); font-size:11px; padding:6px 8px;
+    flex:0 0 auto; letter-spacing:1px;
+  }
+  #laws{display:flex; gap:6px; overflow:hidden; flex-wrap:nowrap;}
+  .law-chip{
+    background:var(--gold); border:3px solid var(--ink); font-size:11px;
+    padding:4px 8px; white-space:nowrap; box-shadow:3px 3px 0 var(--ink);
+  }
+  .law-none{font-size:11px; background:var(--white); border:3px solid var(--ink); padding:4px 8px;}
+
+  /* ---------- MESSAGE BAR ---------- */
+  #msgBar{
+    height:44px; flex:0 0 44px; background:var(--ink); color:var(--white);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:14px; padding:0 10px; border:3px solid var(--ink);
+    box-shadow:4px 4px 0 rgba(20,20,20,.35);
+  }
+  #msgBar.hot{background:var(--gold); color:var(--ink);}
+
+  /* ---------- STAGE ---------- */
+  #stage{
+    flex:1 1 auto; min-height:0; position:relative;
+    border:4px solid var(--ink); box-shadow:6px 6px 0 var(--ink);
+    background:var(--sky); overflow:hidden; touch-action:manipulation;
+  }
+  #stage.shake{animation:shake .4s linear;}
+  @keyframes shake{
+    0%,100%{transform:translate(0,0);}
+    20%{transform:translate(-7px,3px);}
+    40%{transform:translate(6px,-4px);}
+    60%{transform:translate(-5px,-3px);}
+    80%{transform:translate(5px,3px);}
+  }
+  #scene{width:100%; height:100%; display:block;}
+  .confetti{position:absolute; width:10px; height:14px; pointer-events:none; z-index:5;}
+
+  /* ---------- RELEASE ---------- */
+  #releaseBtn{
+    flex:0 0 78px; height:78px; width:100%;
+    background:var(--gold); color:var(--ink);
+    border:4px solid var(--ink); box-shadow:6px 6px 0 var(--ink);
+    font-size:30px; letter-spacing:3px;
+  }
+  #releaseBtn:active{transform:translate(3px,3px); box-shadow:3px 3px 0 var(--ink);}
+  #releaseBtn.hot{animation:pulse .45s infinite alternate;}
+  @keyframes pulse{
+    from{transform:scale(1);}
+    to{transform:scale(1.035);}
+  }
+  #releaseBtn:disabled{opacity:.55;}
+
+  /* ---------- OVERLAYS ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center;
+    background:rgba(20,20,20,.72); padding:16px;
+  }
+  .hidden{display:none !important;}
+  .card{
+    background:var(--paper); border:4px solid var(--ink); box-shadow:8px 8px 0 var(--ink);
+    max-width:420px; width:100%; padding:22px 20px; text-align:center;
+  }
+  .card .kicker{
+    display:inline-block; background:var(--red); color:var(--white);
+    font-size:11px; letter-spacing:2px; padding:5px 10px; border:3px solid var(--ink);
+    margin-bottom:14px;
+  }
+  .card h1{font-size:30px; margin:0 0 12px; line-height:1.1;}
+  .card h2{font-size:24px; margin:0 0 12px; line-height:1.15;}
+  .card p{font-family:system-ui,sans-serif; font-weight:700; font-size:16px; margin:0 0 18px; line-height:1.45;}
+  .big-btn{
+    background:var(--gold); color:var(--ink); border:4px solid var(--ink);
+    box-shadow:5px 5px 0 var(--ink); font-size:18px; letter-spacing:2px;
+    padding:12px 26px; min-height:52px; width:100%;
+  }
+  .big-btn:active{transform:translate(3px,3px); box-shadow:2px 2px 0 var(--ink);}
+  .teal-btn{background:var(--teal);}
+  .stars{font-size:26px; letter-spacing:6px; color:var(--gold-dark); margin-bottom:10px;}
+
+  /* ---------- TOUR ---------- */
+  #tourShade{position:fixed; inset:0; background:rgba(20,20,20,.66); z-index:40;}
+  .lifted{position:relative; z-index:60 !important; outline:5px solid var(--gold); outline-offset:3px;}
+  #tourSheet{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:14px; z-index:70;
+    width:min(92vw,440px); background:var(--paper); border:4px solid var(--ink);
+    box-shadow:7px 7px 0 var(--ink); padding:14px 16px; text-align:center;
+  }
+  #tourSheet .t-step{
+    display:inline-block; background:var(--purple); color:var(--white); font-size:11px;
+    letter-spacing:2px; padding:4px 9px; border:3px solid var(--ink); margin-bottom:8px;
+  }
+  #tourSheet p{font-family:system-ui,sans-serif; font-weight:700; font-size:16px; margin:0 0 12px; line-height:1.4;}
+  #tourSheet button{width:100%;}
+
+  @media (prefers-reduced-motion: reduce){
+    #releaseBtn.hot{animation:none;}
+    #stage.shake{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-box" id="hearts" aria-label="Hearts"></div>
+    <div class="hud-box" id="pipsWrap" aria-label="Bars caught">
+      <span id="pips"></span>
+    </div>
+    <button id="muteBtn" aria-label="Toggle sound">SOUND ON</button>
+  </header>
+
+  <div id="lawsStrip">
+    <span class="laws-label">LAWS</span>
+    <div id="laws"><span class="law-none">NONE YET</span></div>
+  </div>
+
+  <div id="msgBar" role="status">THE LAST TRAPEZE</div>
+
+  <div id="stage" role="button" aria-label="Stage — tap to release">
+    <svg id="scene" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <!-- tent stripes -->
+      <rect x="0" y="0" width="360" height="300" fill="#7FD8FF"/>
+      <polygon points="0,0 60,0 30,300 0,300" fill="#FF8FA8" opacity="0.55"/>
+      <polygon points="120,0 180,0 150,300 90,300" fill="#FF8FA8" opacity="0.55"/>
+      <polygon points="240,0 300,0 270,300 210,300" fill="#FF8FA8" opacity="0.55"/>
+      <polygon points="180,0 360,0 360,26 180,26" fill="#FF4D5E"/>
+      <polygon points="0,0 180,0 180,26 0,26" fill="#FFFFFF"/>
+      <!-- rigging beam -->
+      <rect x="0" y="24" width="360" height="8" fill="#141414"/>
+      <circle cx="90" cy="28" r="6" fill="#FFC400" stroke="#141414" stroke-width="3"/>
+      <circle cx="270" cy="28" r="6" fill="#FFC400" stroke="#141414" stroke-width="3"/>
+      <!-- string lights -->
+      <g stroke="#141414" stroke-width="2" fill="#FFE45E">
+        <path d="M0,44 Q90,70 180,44" fill="none"/>
+        <path d="M180,44 Q270,70 360,44" fill="none"/>
+        <circle cx="45" cy="55" r="4"/><circle cx="90" cy="60" r="4"/><circle cx="135" cy="55" r="4"/>
+        <circle cx="225" cy="55" r="4"/><circle cx="270" cy="60" r="4"/><circle cx="315" cy="55" r="4"/>
+      </g>
+      <!-- wind streaks -->
+      <g id="wind" class="hidden" stroke="#FFFFFF" stroke-width="4" stroke-linecap="square" opacity="0.9">
+        <line x1="20" y1="110" x2="70" y2="110"/>
+        <line x1="280" y1="90" x2="340" y2="90"/>
+        <line x1="30" y1="170" x2="90" y2="170"/>
+      </g>
+      <!-- gold catch arc -->
+      <path id="goldArc" fill="none" stroke="#FFC400" stroke-width="11" stroke-linecap="butt"/>
+      <path id="goldArcEdge" fill="none" stroke="#141414" stroke-width="15" stroke-linecap="butt" opacity="0"/>
+      <!-- target bar -->
+      <g id="targetBar">
+        <line id="tRopeL" stroke="#141414" stroke-width="3"/>
+        <line id="tRopeR" stroke="#141414" stroke-width="3"/>
+        <rect id="tBar" height="8" fill="#00C2A8" stroke="#141414" stroke-width="3"/>
+      </g>
+      <!-- swinging trapeze -->
+      <g id="swingGroup">
+        <line id="sRopeL" stroke="#141414" stroke-width="3"/>
+        <line id="sRopeR" stroke="#141414" stroke-width="3"/>
+        <rect id="sBar" height="8" fill="#FF4D5E" stroke="#141414" stroke-width="3"/>
+        <g id="aerialist">
+          <line id="armL" stroke="#141414" stroke-width="5"/>
+          <line id="armR" stroke="#141414" stroke-width="5"/>
+          <circle id="figHead" r="10" fill="#FFD9B3" stroke="#141414" stroke-width="3"/>
+          <path id="figBody" fill="#8B5CFF" stroke="#141414" stroke-width="3"/>
+          <line id="legL" stroke="#141414" stroke-width="5"/>
+          <line id="legR" stroke="#141414" stroke-width="5"/>
+        </g>
+      </g>
+      <!-- flying / falling figure -->
+      <g id="flyer" class="hidden">
+        <circle r="10" fill="#FFD9B3" stroke="#141414" stroke-width="3" id="flyHead"/>
+        <rect x="-7" y="8" width="14" height="26" fill="#8B5CFF" stroke="#141414" stroke-width="3"/>
+        <line x1="-6" y1="14" x2="-20" y2="2" stroke="#141414" stroke-width="5"/>
+        <line x1="6" y1="14" x2="20" y2="2" stroke="#141414" stroke-width="5"/>
+        <line x1="-4" y1="34" x2="-13" y2="48" stroke="#141414" stroke-width="5"/>
+        <line x1="4" y1="34" x2="13" y2="48" stroke="#141414" stroke-width="5"/>
+      </g>
+      <!-- safety net -->
+      <path d="M20,282 Q180,258 340,282 L340,300 L20,300 Z" fill="#FFFFFF" stroke="#141414" stroke-width="3"/>
+      <path d="M20,282 Q110,270 180,274 Q250,270 340,282" fill="none" stroke="#141414" stroke-width="2"/>
+      <!-- crowd -->
+      <g fill="#141414">
+        <circle cx="30" cy="296" r="9"/><circle cx="62" cy="298" r="9"/><circle cx="330" cy="296" r="9"/>
+        <circle cx="298" cy="298" r="9"/><circle cx="150" cy="299" r="9"/><circle cx="212" cy="299" r="9"/>
+      </g>
+    </svg>
+  </div>
+
+  <button id="releaseBtn">RELEASE</button>
+</div>
+
+<!-- STORY -->
+<div class="overlay" id="storyOverlay">
+  <div class="card">
+    <div class="stars" id="storyStars">★ ★ ★</div>
+    <span class="kicker" id="storyKicker">STARLIGHT CIRCUS</span>
+    <h1 id="storyTitle">THE TENT IS DARK</h1>
+    <p id="storyText">The Starlight Circus closed forever. Its troupe is gone, its lights are cold.</p>
+    <button class="big-btn" id="storyBtn">NEXT</button>
+  </div>
+</div>
+
+<!-- TOUR -->
+<div id="tourShade" class="hidden"></div>
+<div id="tourSheet" class="hidden">
+  <span class="t-step" id="tourStep">TOUR 1 / 3</span>
+  <p id="tourText">This is your trapeze. It never stops swinging.</p>
+  <button class="big-btn teal-btn" id="tourBtn">NEXT</button>
+</div>
+
+<!-- LAW SHEET -->
+<div class="overlay hidden" id="lawOverlay">
+  <div class="card">
+    <span class="kicker">NEW LAW</span>
+    <h2 id="lawTitle">FASTER SWING</h2>
+    <p id="lawText">The swing quickens. Time your release.</p>
+    <button class="big-btn" id="lawBtn">FLY ON</button>
+  </div>
+</div>
+
+<!-- END -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="card">
+    <div class="stars">★ ★ ★</div>
+    <h1 id="endTitle">THE TENT ROARS</h1>
+    <p id="endText">All six bars caught before dawn.</p>
+    <button class="big-btn" id="retryBtn">RETRY</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------- DOM ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var stage=$("stage"), msgBar=$("msgBar"), releaseBtn=$("releaseBtn"),
+      heartsEl=$("hearts"), pipsEl=$("pips"), lawsEl=$("laws"),
+      muteBtn=$("muteBtn"), windEl=$("wind");
+
+  // ---------- AUDIO ----------
+  var audioCtx=null, muted=false;
+  function ac(){
+    if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    if(audioCtx && audioCtx.state==="suspended"){ audioCtx.resume(); }
+    return audioCtx;
+  }
+  function beep(freq, dur, type, when, slideTo){
+    if(muted) return; var c=ac(); if(!c) return;
+    var t=c.currentTime+(when||0);
+    var o=c.createOscillator(), g=c.createGain();
+    o.type=type||"square"; o.frequency.setValueAtTime(freq,t);
+    if(slideTo){ o.frequency.exponentialRampToValueAtTime(slideTo, t+dur); }
+    g.gain.setValueAtTime(0.14,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  }
+  function sndClick(){ beep(660,0.07,"square"); }
+  function sndRelease(){ beep(300,0.28,"sawtooth",0,900); }
+  function sndCatch(){ beep(523,0.1,"square"); beep(659,0.1,"square",0.09); beep(784,0.16,"square",0.18); beep(1046,0.22,"square",0.28); }
+  function sndFall(){ beep(500,0.5,"sawtooth",0,80); }
+  function sndLaw(){ beep(392,0.12,"square"); beep(392,0.12,"square",0.14); beep(587,0.2,"square",0.28); }
+  muteBtn.addEventListener("click", function(e){
+    e.stopPropagation(); muted=!muted;
+    muteBtn.textContent = muted ? "SOUND OFF" : "SOUND ON";
+    if(!muted) sndClick();
+  });
+
+  // ---------- GAME STATE ----------
+  var ANCHORS=[{x:90,y:28},{x:270,y:28}];
+  var ROPE=148, AMP=0.95; // radians
+  var side=0;              // anchor the aerialist hangs from (0 left, 1 right)
+  var caught=0, hearts=3;
+  var phase="story";       // story | tour | swing | fly | fall | law | end
+  var swingT=0, lastTs=null;
+  var fly=null;            // {t, dur, from, to, ok}
+  var msgCache="";
+
+  function speed(){ return caught>=5 ? 2.45 : (caught>=2 ? 1.9 : 1.5); }
+  function winWidth(){ return caught>=5 ? 0.16 : (caught>=3 ? 0.22 : 0.30); }
+  function gustsOn(){ return caught>=4; }
+  function gustOffset(t){ return gustsOn() ? 0.11*Math.sin(t*1.25) : 0; }
+  function targetSide(){ return 1-side; }
+  function windowCenter(t){
+    var s = targetSide()===1 ? 1 : -1;
+    return s*(AMP - winWidth()/2) + gustOffset(t);
+  }
+  function inWindow(angle, t){
+    return Math.abs(angle - windowCenter(t)) < winWidth()/2;
+  }
+  function hangPoint(anchorIdx, angle){
+    var a=ANCHORS[anchorIdx];
+    return { x:a.x + ROPE*Math.sin(angle), y:a.y + ROPE*Math.cos(angle) };
+  }
+
+  // ---------- SVG HELP ----------
+  function setLine(el,x1,y1,x2,y2){ el.setAttribute("x1",x1); el.setAttribute("y1",y1); el.setAttribute("x2",x2); el.setAttribute("y2",y2); }
+  function arcPath(cx,cy,r,a1,a2){
+    var x1=cx+r*Math.sin(a1), y1=cy+r*Math.cos(a1);
+    var x2=cx+r*Math.sin(a2), y2=cy+r*Math.cos(a2);
+    var large = Math.abs(a2-a1)>Math.PI ? 1 : 0;
+    var sweep = a2>a1 ? 1 : 0;
+    return "M "+x1.toFixed(1)+" "+y1.toFixed(1)+" A "+r+" "+r+" 0 "+large+" "+sweep+" "+x2.toFixed(1)+" "+y2.toFixed(1);
+  }
+
+  var sRopeL=$("sRopeL"), sRopeR=$("sRopeR"), sBar=$("sBar"),
+      armL=$("armL"), armR=$("armR"), head=$("figHead"),
+      body=$("figBody"), legL=$("legL"), legR=$("legR"),
+      tRopeL=$("tRopeL"), tRopeR=$("tRopeR"), tBar=$("tBar"),
+      goldArc=$("goldArc"), flyer=$("flyer"), swingGroup=$("swingGroup");
+
+  function drawSwing(angle){
+    var a=ANCHORS[side];
+    var p=hangPoint(side, angle);
+    var perp={x:Math.cos(angle), y:-Math.sin(angle)};
+    var bl={x:p.x-16*perp.x, y:p.y-16*perp.y}, br={x:p.x+16*perp.x, y:p.y+16*perp.y};
+    setLine(sRopeL, a.x-14, a.y, bl.x, bl.y);
+    setLine(sRopeR, a.x+14, a.y, br.x, br.y);
+    sBar.setAttribute("x", p.x-19); sBar.setAttribute("y", p.y-4);
+    sBar.setAttribute("width", 38);
+    sBar.setAttribute("transform","rotate("+(angle*57.2958).toFixed(1)+" "+p.x+" "+p.y+")");
+    // aerialist hanging from bar, body below
+    var hx=p.x, hy=p.y;
+    head.setAttribute("cx",hx); head.setAttribute("cy",hy+34);
+    setLine(armL, hx-3, hy+26, bl.x+6*perp.x, bl.y+2);
+    setLine(armR, hx+3, hy+26, br.x-6*perp.x, br.y+2);
+    body.setAttribute("d","M "+(hx-8)+" "+(hy+42)+" L "+(hx+8)+" "+(hy+42)+" L "+(hx+5)+" "+(hy+66)+" L "+(hx-5)+" "+(hy+66)+" Z");
+    var kick=Math.sin(swingT*2)*5;
+    setLine(legL, hx-3, hy+66, hx-10-kick, hy+88);
+    setLine(legR, hx+3, hy+66, hx+10+kick, hy+88);
+  }
+  function drawTarget(t){
+    var idx=targetSide(), a=ANCHORS[idx];
+    var sway = gustsOn() ? 0.16*Math.sin(t*1.25) : 0.05*Math.sin(t*1.1);
+    var len=104;
+    var p={x:a.x+len*Math.sin(sway), y:a.y+len*Math.cos(sway)};
+    setLine(tRopeL, a.x-14, a.y, p.x-16, p.y);
+    setLine(tRopeR, a.x+14, a.y, p.x+16, p.y);
+    tBar.setAttribute("x", p.x-19); tBar.setAttribute("y", p.y-4); tBar.setAttribute("width",38);
+    tBar.setAttribute("transform","rotate("+(sway*57.2958).toFixed(1)+" "+p.x+" "+p.y+")");
+    return p;
+  }
+  function drawArc(t){
+    var a=ANCHORS[side], wc=windowCenter(t), w=winWidth();
+    goldArc.setAttribute("d", arcPath(a.x, a.y, ROPE, wc-w/2, wc+w/2));
+  }
+
+  // ---------- UI ----------
+  function setMsg(txt, hot){
+    if(txt===msgCache && !!hot===msgBar.classList.contains("hot")) return;
+    msgCache=txt; msgBar.textContent=txt;
+    msgBar.classList.toggle("hot", !!hot);
+  }
+  function renderHud(){
+    var h="";
+    for(var i=0;i<3;i++){ h+='<span class="'+(i<hearts?"h-on":"h-off")+'">♥</span>'; }
+    heartsEl.innerHTML=h;
+    var p="";
+    for(var j=0;j<6;j++){
+      var cls = j<caught ? "pip done" : (j===caught ? "pip next" : "pip");
+      p+='<span class="'+cls+'"></span>';
+    }
+    pipsEl.innerHTML=p;
+    pipsEl.style.display="flex"; pipsEl.style.gap="5px";
+  }
+  function addLawChip(name){
+    var none=lawsEl.querySelector(".law-none"); if(none) none.remove();
+    var chip=document.createElement("span"); chip.className="law-chip"; chip.textContent=name;
+    lawsEl.insertBefore(chip, lawsEl.firstChild);
+  }
+  function confetti(xPct){
+    var colors=["#FFC400","#FF4D5E","#00C2A8","#8B5CFF","#FFFFFF"];
+    for(var i=0;i<22;i++){
+      var d=document.createElement("div"); d.className="confetti";
+      d.style.background=colors[i%colors.length];
+      d.style.left=(xPct+ (Math.random()*30-15))+"%";
+      d.style.top="30%";
+      stage.appendChild(d);
+      var dx=(Math.random()*160-80), dy=120+Math.random()*160, rot=Math.random()*540-270;
+      d.animate([
+        {transform:"translate(0,0) rotate(0deg)", opacity:1},
+        {transform:"translate("+dx+"px,"+dy+"px) rotate("+rot+"deg)", opacity:0}
+      ],{duration:750+Math.random()*450, easing:"cubic-bezier(.2,.7,.3,1)"}).onfinish=(function(el){return function(){el.remove();};})(d);
+    }
+  }
+  function shake(){
+    stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+  }
+
+  // ---------- FLOW: STORY ----------
+  var storyCards=[
+    {k:"STARLIGHT CIRCUS", t:"THE TENT IS DARK", x:"The Starlight Circus closed forever. Its troupe is gone, its lights are cold.", b:"NEXT"},
+    {k:"ONE ACT LEFT", t:"THE LAST AERIALIST", x:"One aerialist remains. Catch all six bars before dawn and the tent lives again.", b:"BEGIN"}
+  ];
+  var storyIdx=0;
+  $("storyBtn").addEventListener("click", function(){
+    sndClick();
+    storyIdx++;
+    if(storyIdx<storyCards.length){
+      var c=storyCards[storyIdx];
+      $("storyKicker").textContent=c.k; $("storyTitle").textContent=c.t;
+      $("storyText").textContent=c.x; $("storyBtn").textContent=c.b;
+    } else {
+      $("storyOverlay").classList.add("hidden");
+      startTour();
+    }
+  });
+
+  // ---------- FLOW: TOUR ----------
+  var tourSteps=[
+    {el:"stage", step:"TOUR 1 / 3", text:"This is your trapeze. It never stops swinging.", btn:"NEXT"},
+    {el:"releaseBtn", step:"TOUR 2 / 3", text:"This is RELEASE. It lets go of the bar.", btn:"NEXT"},
+    {el:"pipsWrap", step:"TOUR 3 / 3", text:"Six pips, six bars. Fill every pip gold.", btn:"START"}
+  ];
+  var tourIdx=0, liftedEl=null;
+  function startTour(){
+    phase="tour"; tourIdx=0; showTourStep();
+    $("tourShade").classList.remove("hidden");
+    $("tourSheet").classList.remove("hidden");
+  }
+  function showTourStep(){
+    if(liftedEl){ liftedEl.classList.remove("lifted"); liftedEl=null; }
+    var s=tourSteps[tourIdx];
+    liftedEl=$(s.el); liftedEl.classList.add("lifted");
+    $("tourStep").textContent=s.step; $("tourText").textContent=s.text; $("tourBtn").textContent=s.btn;
+  }
+  $("tourBtn").addEventListener("click", function(){
+    sndClick(); tourIdx++;
+    if(tourIdx<tourSteps.length){ showTourStep(); }
+    else{
+      if(liftedEl) liftedEl.classList.remove("lifted");
+      $("tourShade").classList.add("hidden");
+      $("tourSheet").classList.add("hidden");
+      startPlay();
+    }
+  });
+
+  // ---------- PLAY ----------
+  var HOWTO="Tap RELEASE when the swing peaks on the bar's side to fly across and catch the next bar.";
+  function startPlay(){
+    phase="swing"; swingT=0;
+    setMsg(HOWTO,false);
+  }
+  function resetGame(){
+    caught=0; hearts=3; side=0; swingT=0; fly=null;
+    lawsEl.innerHTML='<span class="law-none">NONE YET</span>';
+    windEl.classList.add("hidden");
+    swingGroup.classList.remove("hidden");
+    flyer.classList.add("hidden");
+    renderHud();
+    phase="swing";
+    setMsg(HOWTO,false);
+  }
+  $("retryBtn").addEventListener("click", function(){
+    sndClick(); $("endOverlay").classList.add("hidden"); resetGame();
+  });
+
+  var LAWS={
+    2:{name:"FASTER SWING", text:"The swing quickens. Time your release."},
+    3:{name:"SMALLER BAR", text:"The gold window shrinks. Be precise."},
+    4:{name:"GUSTS", text:"Wind sways the bar. The window drifts."},
+    5:{name:"QUICKER STILL", text:"Faster swing, smaller window. Breathe."}
+  };
+  function showLaw(n){
+    var law=LAWS[n]; if(!law) return false;
+    phase="law";
+    $("lawTitle").textContent=law.name;
+    $("lawText").textContent=law.text;
+    $("lawOverlay").classList.remove("hidden");
+    addLawChip(law.name);
+    if(n===4) windEl.classList.remove("hidden");
+    sndLaw();
+    return true;
+  }
+  $("lawBtn").addEventListener("click", function(){
+    sndClick(); $("lawOverlay").classList.add("hidden");
+    phase="swing"; swingT=0;
+    setMsg("BAR "+(caught+1)+" OF 6 — SWING!", false);
+  });
+
+  function endGame(win){
+    phase="end";
+    $("endTitle").textContent = win ? "THE TENT ROARS" : "THE RING GOES DARK";
+    $("endText").textContent = win ? "All six bars caught before dawn. The Starlight Circus lives." : "Three falls. Dawn breaks over an empty ring.";
+    $("endOverlay").classList.remove("hidden");
+    if(win){ sndCatch(); confetti(50); setTimeout(function(){confetti(30);},250); setTimeout(function(){confetti(70);},500); }
+    else { sndFall(); }
+  }
+
+  function doRelease(){
+    if(phase!=="swing") return;
+    ac();
+    var angle=AMP*Math.sin(swingT);
+    var now=performance.now()/1000;
+    var ok=inWindow(angle, now);
+    var from=hangPoint(side, angle);
+    var tp=drawTarget(now);
+    sndRelease();
+    swingGroup.classList.add("hidden");
+    flyer.classList.remove("hidden");
+    if(ok){
+      fly={t:0, dur:0.55, from:from, to:{x:tp.x, y:tp.y-4}, ok:true};
+      phase="fly";
+    } else {
+      fly={t:0, dur:0.7, from:from, to:{x:from.x, y:268}, ok:false};
+      phase="fall";
+      setMsg(angle* (targetSide()===1?1:-1) > 0 ? "WRONG SIDE!" : "TOO EARLY!", false);
+    }
+  }
+  releaseBtn.addEventListener("click", doRelease);
+  stage.addEventListener("pointerdown", function(){ doRelease(); });
+  document.addEventListener("keydown", function(e){
+    if(e.code==="Space"){ e.preventDefault(); doRelease(); }
+  });
+
+  function onCatch(){
+    caught++;
+    renderHud();
+    sndCatch();
+    confetti(targetSide()===1 ? 78 : 22);
+    side=targetSide();
+    swingGroup.classList.remove("hidden");
+    flyer.classList.add("hidden");
+    if(caught>=6){ endGame(true); return; }
+    if(showLaw(caught)){ setMsg("CAUGHT! BAR "+caught+" OF 6", false); return; }
+    phase="swing"; swingT=0;
+    setMsg("CAUGHT! BAR "+caught+" OF 6", false);
+  }
+  function onFallDone(){
+    hearts--;
+    renderHud();
+    shake(); sndFall();
+    flyer.classList.add("hidden");
+    if(hearts<=0){ endGame(false); return; }
+    swingGroup.classList.remove("hidden");
+    phase="swing"; swingT=0;
+    setMsg(hearts===1 ? "ONE HEART LEFT!" : "MISSED! TRY AGAIN", false);
+  }
+
+  // ---------- MAIN LOOP ----------
+  function frame(ts){
+    if(lastTs===null) lastTs=ts;
+    var dt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts;
+    var now=ts/1000;
+
+    if(phase==="swing" || phase==="tour" || phase==="story"){
+      swingT += dt*speed();
+      var angle=AMP*Math.sin(swingT);
+      drawSwing(angle); drawTarget(now); drawArc(now);
+      if(phase==="swing"){
+        var hot=inWindow(angle, now);
+        releaseBtn.classList.toggle("hot", hot);
+        goldArc.setAttribute("stroke", hot ? "#FFFFFF" : "#FFC400");
+        if(hot) setMsg("NOW! LET GO!", true);
+        else if(msgCache==="NOW! LET GO!") setMsg("SWING… WAIT FOR GOLD", false);
+      }
+    } else if(phase==="fly" || phase==="fall"){
+      fly.t += dt;
+      var k=Math.min(1, fly.t/fly.dur);
+      var x=fly.from.x + (fly.to.x-fly.from.x)*k;
+      var y=fly.from.y + (fly.to.y-fly.from.y)*k - (fly.ok ? Math.sin(k*Math.PI)*46 : 0);
+      flyer.setAttribute("transform","translate("+x.toFixed(1)+" "+y.toFixed(1)+") rotate("+((fly.ok? (targetSide()===1?18:-18)*Math.sin(k*Math.PI) : k*160)).toFixed(1)+")");
+      drawTarget(now); drawArc(now);
+      if(k>=1){ if(fly.ok) onCatch(); else onFallDone(); }
+    } else {
+      drawTarget(now);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  renderHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

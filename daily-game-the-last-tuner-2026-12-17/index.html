@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Daily Game — The Last Tuner (2026-12-17)</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#8fd8ff; --dot:rgba(20,16,40,.16);
+    --panel:#fffdf4; --panel2:#ffe3f1; --mint:#c9f7df; --yellow:#ffd23f;
+    --pink:#ff6b9d; --teal:#0e9b8f; --ink:#171321; --muted:#3d3752;
+    --line:#171321; --shadow:#171321;
+    --flat:#0057b8; --sharp:#b0003a; --tuned:#0b6e2f; --close:#5b21b6;
+    --chip-ink:#171321;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14142e; --dot:rgba(255,255,255,.14);
+      --panel:#23234a; --panel2:#2d2150; --mint:#c9f7df; --yellow:#ffd23f;
+      --pink:#ff6b9d; --teal:#19c2b8; --ink:#ffffff; --muted:#dcd8f7;
+      --line:#f2efff; --shadow:#ff6b9d;
+      --flat:#8fd0ff; --sharp:#ff9ec0; --tuned:#7ee8a2; --close:#d3b8ff;
+    }
+  }
+  html,body{ height:100%; }
+  body{
+    margin:0; height:100dvh; overflow:hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(var(--dot) 2px, transparent 2.5px) 0 0/22px 22px,
+      var(--bg);
+  }
+  main{
+    height:100%; width:min(640px,100%); margin:0 auto;
+    display:grid; gap:8px; padding:10px 12px;
+    padding-bottom:max(10px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    grid-template-rows:44px 34px minmax(140px,1fr) 118px 72px 64px;
+    overflow:hidden;
+  }
+  .panel{
+    background:var(--panel); border:3px solid var(--line);
+    box-shadow:5px 5px 0 var(--shadow); overflow:hidden; position:relative;
+  }
+  button{ font:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible{ outline:4px solid var(--yellow); outline-offset:2px; }
+
+  /* ---------- top bar ---------- */
+  #topbar{ display:flex; align-items:center; justify-content:space-between; padding:0 10px; gap:8px; }
+  #hearts{ font-size:26px; line-height:1; letter-spacing:3px; color:#c4002f; min-width:96px; }
+  @media (prefers-color-scheme: dark){ #hearts{ color:#ff7d9c; } }
+  #hearts .lost{ color:var(--muted); opacity:.75; }
+  #hearts.shake{ animation:shake .45s; }
+  #pianoPips{ display:flex; gap:6px; align-items:center; }
+  .ppip{
+    width:27px; height:21px; border:2.5px solid var(--line); background:var(--panel2);
+    color:var(--muted); font-size:13px; font-weight:900; line-height:17px; text-align:center;
+    background-image:repeating-linear-gradient(90deg, transparent 0 4px, rgba(20,16,40,.35) 4px 5px);
+  }
+  .ppip.done{ background-color:var(--yellow); color:#171321; }
+  .ppip.now{ background-color:var(--pink); color:#171321; animation:pulse 1.1s infinite alternate; }
+  @keyframes pulse{ from{ transform:translateY(0);} to{ transform:translateY(-3px);} }
+  #muteBtn{
+    width:46px; height:36px; min-height:36px; flex:0 0 auto;
+    background:var(--yellow); color:#171321; border:3px solid #171321;
+    box-shadow:3px 3px 0 #171321; display:grid; place-items:center; padding:0;
+  }
+  #muteBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 #171321; }
+  #muteBtn svg{ width:24px; height:24px; }
+  #muteSlash{ display:none; }
+  #muteBtn.muted #muteSlash{ display:block; }
+  #muteBtn.muted .waves{ display:none; }
+
+  /* ---------- laws strip (space always reserved) ---------- */
+  #laws{ display:flex; align-items:center; gap:6px; padding:0 8px; background:var(--panel2); }
+  #laws .lawLabel{ font-size:11px; font-weight:900; letter-spacing:1.5px; color:var(--ink); flex:0 0 auto; }
+  #laws .none{ color:var(--muted); font-weight:900; }
+  .lawChip{
+    font-size:11px; font-weight:900; letter-spacing:.5px; color:var(--chip-ink);
+    border:2.5px solid #171321; padding:3px 7px; white-space:nowrap;
+    box-shadow:2px 2px 0 #171321; animation:pop .35s;
+  }
+  .lawChip.c0{ background:var(--yellow); } .lawChip.c1{ background:var(--pink); } .lawChip.c2{ background:var(--mint); }
+  @keyframes pop{ 0%{ transform:scale(.6);} 60%{ transform:scale(1.15);} 100%{ transform:scale(1);} }
+
+  /* ---------- scene ---------- */
+  #scene{
+    background:
+      radial-gradient(rgba(255,233,168,.85) 1.6px, transparent 2.2px) 12px 8px/74px 58px,
+      radial-gradient(rgba(255,255,255,.55) 1.2px, transparent 1.8px) 44px 30px/96px 72px,
+      linear-gradient(180deg,#241b4d 0%,#33235f 58%,#1c1438 100%);
+  }
+  #scene svg.stage{ position:absolute; inset:0; width:100%; height:100%; }
+  #pianoBadge{
+    position:absolute; top:8px; left:8px; z-index:3;
+    background:var(--yellow); color:#171321; border:3px solid #171321;
+    box-shadow:3px 3px 0 #171321; font-weight:900; font-size:13px;
+    letter-spacing:1px; padding:3px 9px;
+  }
+  #flash{ position:absolute; inset:0; background:radial-gradient(circle at 50% 55%, rgba(255,210,63,.95), rgba(255,210,63,0) 70%); opacity:0; pointer-events:none; z-index:2; }
+  #scene.flash #flash{ animation:flash .9s ease-out; }
+  @keyframes flash{ 0%{opacity:0;} 18%{opacity:1;} 100%{opacity:0;} }
+  #notesLayer{ position:absolute; inset:0; pointer-events:none; z-index:4; overflow:hidden; }
+  .floatNote{ position:absolute; bottom:26%; font-weight:900; color:var(--yellow);
+    text-shadow:2px 2px 0 #171321; animation:floatUp 1.25s ease-out forwards; }
+  @keyframes floatUp{ 0%{ transform:translateY(0) rotate(-8deg); opacity:0;}
+    15%{opacity:1;} 100%{ transform:translateY(-130px) rotate(14deg); opacity:0;} }
+  .shakeIt{ animation:shake .4s; }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-4px);}
+    55%{transform:translateX(4px);} 80%{transform:translateX(-2px);} }
+  #ghost{ animation:bob 2.6s ease-in-out infinite alternate; }
+  @keyframes bob{ from{ transform:translateY(0);} to{ transform:translateY(-7px);} }
+  #ghost .eyesOpen,#ghost .smile{ display:none; }
+  #scene.happy #ghost .eyesOpen,#scene.happy #ghost .smile{ display:block; }
+  #scene.happy #ghost .eyesClosed,#scene.happy #ghost .mouthO{ display:none; }
+  #strings.vibrate{ animation:vibe .35s linear; }
+  @keyframes vibe{ 0%,100%{transform:translateY(0);} 20%{transform:translateY(-2px);}
+    45%{transform:translateY(2px);} 70%{transform:translateY(-1px);} }
+  .flame{ transform-origin:center bottom; animation:flick .5s ease-in-out infinite alternate; }
+  @keyframes flick{ from{ transform:scaleY(.88) rotate(-2deg);} to{ transform:scaleY(1.12) rotate(2deg);} }
+  #pegWrench.spin{ animation:wspin .38s ease-in-out; transform-origin:432px 176px; }
+  @keyframes wspin{ 0%{transform:rotate(0);} 60%{transform:rotate(-38deg);} 100%{transform:rotate(0);} }
+
+  /* ---------- feedback / gauge ---------- */
+  #feedback{ display:flex; align-items:center; gap:6px; padding:6px 12px 6px 6px; }
+  #gaugeWrap{ flex:0 0 152px; height:106px; }
+  #gaugeWrap svg{ width:100%; height:100%; display:block; }
+  .gaugeLab{ font-size:13px; font-weight:900; letter-spacing:1px; }
+  .gaugeLab.flat{ fill:var(--flat); } .gaugeLab.sharp{ fill:var(--sharp); }
+  #feedInfo{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:1px; }
+  #needleLabel{ font-size:34px; font-weight:900; letter-spacing:1px; line-height:1.02; color:var(--muted); }
+  #needleLabel.flat{ color:var(--flat); } #needleLabel.sharp{ color:var(--sharp); }
+  #needleLabel.tuned{ color:var(--tuned); }
+  #closeRow{ display:flex; align-items:center; gap:10px; min-height:30px; }
+  #closeLabel{ font-size:22px; font-weight:900; letter-spacing:2px; color:var(--close); min-width:74px; }
+  #closePips{ display:flex; gap:5px; }
+  #closePips i{ width:16px; height:16px; border:2.5px solid var(--line); background:transparent; display:block; }
+  #closePips i.on{ background:var(--pink); border-color:#171321; }
+  #closePips.hidden{ visibility:hidden; }
+  #hint{ font-size:13px; font-weight:900; letter-spacing:1.5px; color:var(--muted); min-height:17px; }
+  #strikeRow{ display:flex; align-items:center; gap:8px; margin-top:2px; }
+  #strikeRow .sLab{ font-size:11px; font-weight:900; letter-spacing:1.5px; color:var(--ink); }
+  #strikes{ display:flex; gap:5px; }
+  .spip{ width:17px; height:17px; border-radius:50%; border:2.5px solid var(--line); background:transparent; }
+  .spip.on{ background:var(--teal); border-color:#171321; box-shadow:2px 2px 0 rgba(0,0,0,.45); }
+  .spip.spent{ animation:pop .3s; }
+
+  /* ---------- slider ---------- */
+  #sliderPanel{ padding:5px 14px 0; background:var(--mint); }
+  @media (prefers-color-scheme: dark){ #sliderPanel{ background:#173f3a; } }
+  #sliderHead{ display:flex; justify-content:space-between; align-items:center; height:22px; }
+  #sliderHead .sLab{ font-size:12px; font-weight:900; letter-spacing:2px; color:var(--ink); }
+  @media (prefers-color-scheme: light){ #sliderHead .sLab{ color:#123c33; } }
+  #pegVal{
+    background:#171321; color:var(--yellow); font-weight:900; font-size:16px;
+    padding:1px 10px; border:2.5px solid #171321; min-width:52px; text-align:center;
+  }
+  #trackWrap{ position:relative; height:42px; }
+  #pegSlider{
+    -webkit-appearance:none; appearance:none; width:100%; height:42px; margin:0;
+    background:transparent; cursor:pointer; display:block; --p:50%;
+  }
+  #pegSlider::-webkit-slider-runnable-track{
+    height:20px; border:3px solid #171321;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 9.6%, rgba(23,19,33,.55) 9.6% 10%),
+      linear-gradient(90deg, #19c2b8 var(--p), #fffdf4 var(--p));
+  }
+  #pegSlider::-webkit-slider-thumb{
+    -webkit-appearance:none; width:46px; height:42px; margin-top:-14px;
+    background:transparent; border:none;
+  }
+  #pegSlider::-moz-range-track{
+    height:14px; border:3px solid #171321; background:#fffdf4;
+  }
+  #pegSlider::-moz-range-progress{ height:14px; background:#19c2b8; }
+  #pegSlider::-moz-range-thumb{ width:44px; height:40px; background:transparent; border:none; border-radius:0; }
+  #pegHandle{
+    position:absolute; top:50%; left:50%; width:46px; height:46px; margin:0;
+    background:var(--yellow); border:3px solid #171321; box-shadow:3px 3px 0 #171321;
+    display:grid; place-items:center; pointer-events:none; z-index:2;
+    transform:translate(-50%,-50%);
+  }
+  #pegHandle svg{ width:30px; height:30px; }
+
+  /* ---------- strike ---------- */
+  #strikeBtn{
+    background:var(--yellow); color:#171321; border:4px solid #171321;
+    box-shadow:6px 6px 0 var(--shadow);
+    font-size:30px; font-weight:900; letter-spacing:5px;
+    display:flex; align-items:center; justify-content:center; gap:14px; padding:0;
+    min-height:64px;
+  }
+  #strikeBtn svg{ width:34px; height:34px; }
+  #strikeBtn:active{ transform:translate(4px,4px); box-shadow:2px 2px 0 var(--shadow); }
+  #strikeBtn:disabled{ background:#ffe89a; cursor:default; }
+
+  /* ---------- overlay / sheets / tour ---------- */
+  #overlay{
+    position:fixed; inset:0; z-index:50; display:none; overflow:hidden;
+    background:rgba(12,8,32,.62); place-items:center; padding:16px;
+  }
+  #overlay.show{ display:grid; }
+  #overlay.tour{ background:transparent; pointer-events:none; padding:0; display:block; }
+  .card{
+    width:min(430px,100%); background:var(--panel); color:var(--ink);
+    border:4px solid var(--line); box-shadow:8px 8px 0 var(--shadow);
+    padding:26px 24px 22px; text-align:center; animation:cardIn .3s ease-out;
+  }
+  @keyframes cardIn{ from{ transform:translateY(16px) scale(.96); opacity:0;} to{ transform:none; opacity:1;} }
+  .card .kicker{ font-size:12px; font-weight:900; letter-spacing:3px; color:var(--muted); margin-bottom:10px; }
+  .card .big{ font-size:27px; font-weight:900; line-height:1.25; margin:0 0 8px; }
+  .card .story{ font-size:23px; font-weight:800; line-height:1.4; margin:0 0 6px; }
+  .card .sub{ font-size:15px; font-weight:800; color:var(--muted); margin:0 0 6px; letter-spacing:1px; }
+  .card .moon{ font-size:40px; line-height:1; margin-bottom:12px; color:var(--yellow);
+    text-shadow:3px 3px 0 #171321; }
+  .cardBtn{
+    margin-top:16px; background:var(--yellow); color:#171321; border:3.5px solid #171321;
+    box-shadow:5px 5px 0 #171321; font-size:20px; font-weight:900; letter-spacing:3px;
+    padding:12px 38px; min-height:52px;
+  }
+  .cardBtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 #171321; }
+  .card.lawCard{ background:var(--pink); color:#171321; border-color:#171321; box-shadow:8px 8px 0 #171321; }
+  .card.lawCard .kicker{ color:#4a1030; }
+  .card.winCard{ background:var(--yellow); color:#171321; border-color:#171321; box-shadow:8px 8px 0 #171321; }
+  .card.winCard .kicker,.card.winCard .sub{ color:#5a4300; }
+  .card.loseCard{ background:#2b2350; color:#fff; border-color:#f2efff; box-shadow:8px 8px 0 var(--pink); }
+  .card.loseCard .kicker,.card.loseCard .sub{ color:#dcd8f7; }
+  #spotHole{
+    position:absolute; border:4px solid var(--yellow); pointer-events:none;
+    box-shadow:0 0 0 9999px rgba(12,8,32,.66), 0 0 0 7px #171321;
+  }
+  #tourTip{
+    position:absolute; width:262px; max-width:calc(100vw - 24px);
+    background:var(--yellow); color:#171321; border:4px solid #171321;
+    box-shadow:6px 6px 0 #171321; padding:14px 16px 12px; text-align:center;
+    pointer-events:auto; animation:cardIn .25s ease-out;
+  }
+  #tourTip .tText{ font-size:21px; font-weight:900; margin:0 0 4px; }
+  #tourTip .dots{ font-size:13px; letter-spacing:5px; color:#5a4300; font-weight:900; }
+  #tourTip .cardBtn{ margin-top:10px; padding:9px 30px; font-size:17px; min-height:46px;
+    background:#fffdf4; }
+
+  @media (max-height:560px){
+    main{ grid-template-rows:38px 30px minmax(105px,1fr) 102px 64px 54px; gap:6px; padding-top:7px; }
+    #strikeBtn{ min-height:54px; font-size:25px; }
+    #gaugeWrap{ flex-basis:132px; height:92px; }
+    #needleLabel{ font-size:28px; }
+  }
+  @media (max-width:360px){
+    #gaugeWrap{ flex-basis:128px; }
+    #needleLabel{ font-size:27px; }
+    #closeLabel{ font-size:18px; min-width:62px; }
+    .ppip{ width:23px; }
+    #hearts{ min-width:82px; font-size:22px; }
+    .lawChip{ font-size:10px; padding:3px 5px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.001s !important; animation-iteration-count:1 !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <!-- top bar -->
+  <div class="panel" id="topbar">
+    <div id="hearts" aria-label="Hearts"></div>
+    <div id="pianoPips" aria-label="Pianos tuned"></div>
+    <button id="muteBtn" aria-label="Mute sound" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#171321" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+        <path d="M3 9v6h4l6 5V4L7 9H3z" fill="#171321"/>
+        <path class="waves" d="M16 9c1.4 1.6 1.4 4.4 0 6M18.6 6.6c2.6 3 2.6 7.8 0 10.8"/>
+        <path id="muteSlash" d="M4 4l16 16" stroke="#b0003a" stroke-width="3"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- laws strip -->
+  <div class="panel" id="laws" aria-label="Laws in effect"></div>
+
+  <!-- scene -->
+  <section class="panel" id="scene" aria-label="Haunted grand piano">
+    <div id="pianoBadge">PIANO 1 / 6</div>
+    <svg class="stage" id="stageSvg" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <pattern id="wk" width="16" height="24" patternUnits="userSpaceOnUse">
+          <rect width="16" height="24" fill="#fffdf4"/>
+          <path d="M0 0v24" stroke="#171321" stroke-width="1.6"/>
+        </pattern>
+        <pattern id="bk" width="112" height="15" patternUnits="userSpaceOnUse">
+          <rect x="11" width="10" height="15" fill="#171321"/>
+          <rect x="27" width="10" height="15" fill="#171321"/>
+          <rect x="59" width="10" height="15" fill="#171321"/>
+          <rect x="75" width="10" height="15" fill="#171321"/>
+          <rect x="91" width="10" height="15" fill="#171321"/>
+        </pattern>
+        <symbol id="wrenchSym" viewBox="0 0 24 24">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-8 8l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 8-8l-3.8 3.8z"
+            fill="#ffd23f" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>
+        </symbol>
+      </defs>
+
+      <!-- burned hall backdrop -->
+      <g stroke="rgba(255,255,255,.09)" stroke-width="2">
+        <path d="M0 44h560M0 88h560M0 132h560"/>
+        <path d="M70 0v44M190 0v44M310 0v44M430 0v44M130 44v44M250 44v44M370 44v44M490 44v44M70 88v44M190 88v44M310 88v44M430 88v44"/>
+      </g>
+      <!-- arched moon window -->
+      <g>
+        <path d="M36 148V74a34 34 0 0 1 68 0v74z" fill="#101736" stroke="#ffd23f" stroke-width="4"/>
+        <circle cx="82" cy="66" r="15" fill="#ffd23f"/>
+        <circle cx="74" cy="60" r="13" fill="#101736"/>
+        <g fill="#fffdf4"><circle cx="52" cy="52" r="2.4"/><circle cx="62" cy="96" r="2"/><circle cx="90" cy="112" r="2.2"/><circle cx="50" cy="126" r="1.8"/></g>
+        <path d="M70 40v108M36 96h68" stroke="#ffd23f" stroke-width="3"/>
+      </g>
+      <!-- torn curtains -->
+      <path d="M0 0h44l-8 92 10 40-16-14-8 34L12 118 0 150z" fill="#a4134f" stroke="#171321" stroke-width="3"/>
+      <path d="M560 0h-44l8 92-10 40 16-14 8 34 10-34 12 32z" fill="#a4134f" stroke="#171321" stroke-width="3"/>
+      <!-- floor + rug -->
+      <rect x="0" y="258" width="560" height="42" fill="#3a2418"/>
+      <g stroke="#241408" stroke-width="3"><path d="M0 272h560M0 288h560M90 258l-24 42M220 258l-10 42M350 258l6 42M470 258l20 42"/></g>
+      <ellipse cx="290" cy="282" rx="215" ry="15" fill="#a4134f" stroke="#ffd23f" stroke-width="3"/>
+
+      <g id="pianoAll">
+        <!-- open lid -->
+        <path d="M205 158 L296 40 C386 8 498 28 526 86 C544 124 502 154 428 160 L248 168 Z"
+              fill="#241b3a" stroke="#171321" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M228 150 L306 56 C384 30 478 44 504 90 C518 118 486 140 424 146 L262 154 Z"
+              fill="#7b2d8b" stroke="#ffd23f" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M420 196 L462 92" stroke="#c98a2d" stroke-width="7" stroke-linecap="round"/>
+        <!-- sheet music -->
+        <g transform="rotate(-5 348 118)">
+          <rect x="316" y="84" width="64" height="70" fill="#fffdf4" stroke="#171321" stroke-width="3"/>
+          <g stroke="#171321" stroke-width="1.6"><path d="M324 102h48M324 110h48M324 118h48M324 134h48M324 142h48"/></g>
+          <text x="330" y="128" font-size="24" font-weight="900" fill="#171321">♪</text>
+          <text x="352" y="148" font-size="20" font-weight="900" fill="#a4134f">♫</text>
+        </g>
+
+        <!-- ghost pianist -->
+        <g id="ghost">
+          <path d="M118 172 C92 190 80 200 74 214" fill="none" stroke="#dffcf2" stroke-width="17" stroke-linecap="round"/>
+          <path d="M232 172 C262 186 288 198 304 210" fill="none" stroke="#dffcf2" stroke-width="17" stroke-linecap="round"/>
+          <path d="M110 216 L110 142 C110 96 142 68 176 68 C210 68 242 96 242 142 L242 216 L224 197 L206 216 L188 197 L170 216 L152 197 L134 216 L120 200 Z"
+                fill="#dffcf2" fill-opacity=".94" stroke="#173b3a" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="140" cy="132" r="10" fill="#ff9ec0" opacity=".8"/>
+          <circle cx="212" cy="132" r="10" fill="#ff9ec0" opacity=".8"/>
+          <g class="eyesClosed" fill="none" stroke="#173b3a" stroke-width="4.5" stroke-linecap="round">
+            <path d="M138 116 q10 8 20 0"/><path d="M194 116 q10 8 20 0"/>
+          </g>
+          <g class="eyesOpen" fill="#173b3a"><circle cx="148" cy="114" r="5.5"/><circle cx="204" cy="114" r="5.5"/></g>
+          <ellipse class="mouthO" cx="176" cy="140" rx="7" ry="9" fill="#173b3a"/>
+          <path class="smile" d="M160 136 q16 14 32 0" fill="none" stroke="#173b3a" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M176 168 L150 156 L150 182 Z M176 168 L202 156 L202 182 Z" fill="#ff6b9d" stroke="#171321" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="176" cy="169" r="6" fill="#ffd23f" stroke="#171321" stroke-width="3"/>
+        </g>
+
+        <!-- piano body -->
+        <path d="M72 170 L468 152 C520 154 538 180 516 204 C494 228 428 234 356 234 L108 236 C72 234 54 194 72 170 Z"
+              fill="#241b3a" stroke="#171321" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M92 176 L452 160 C492 162 506 180 490 196 C472 214 420 218 356 218 L122 220 C96 218 82 192 92 176 Z"
+              fill="#f2a541" stroke="#171321" stroke-width="3" stroke-linejoin="round"/>
+        <g id="strings" stroke="#ffe9a8" stroke-width="2.2" opacity=".9">
+          <path d="M150 214 L452 168"/><path d="M180 215 L466 178"/><path d="M215 216 L472 190"/>
+          <path d="M255 217 L462 202"/><path d="M300 217 L438 210"/><path d="M150 214 L330 166"/>
+          <path d="M215 216 L380 164"/><path d="M300 217 L420 166"/>
+        </g>
+        <g fill="#171321">
+          <circle cx="150" cy="214" r="4"/><circle cx="180" cy="215" r="4"/><circle cx="215" cy="216" r="4"/>
+          <circle cx="255" cy="217" r="4"/><circle cx="300" cy="217" r="4"/><circle cx="345" cy="216" r="4"/>
+        </g>
+        <!-- candelabra -->
+        <g>
+          <path d="M470 206 v-34 M446 190 q0-14 12-16 M494 190 q0-14-12-16" fill="none" stroke="#c98a2d" stroke-width="5"/>
+          <rect x="440" y="156" width="11" height="24" fill="#fffdf4" stroke="#171321" stroke-width="2.5"/>
+          <rect x="464" y="146" width="11" height="28" fill="#fffdf4" stroke="#171321" stroke-width="2.5"/>
+          <rect x="488" y="156" width="11" height="24" fill="#fffdf4" stroke="#171321" stroke-width="2.5"/>
+          <path class="flame" d="M445 142 q6-12 0-20 q-6 8 0 20" fill="#ffd23f" stroke="#e07b00" stroke-width="2"/>
+          <path class="flame" d="M469 132 q6-12 0-20 q-6 8 0 20" fill="#ffd23f" stroke="#e07b00" stroke-width="2"/>
+          <path class="flame" d="M493 142 q6-12 0-20 q-6 8 0 20" fill="#ffd23f" stroke="#e07b00" stroke-width="2"/>
+        </g>
+        <!-- wrench on the peg -->
+        <g id="pegWrench">
+          <circle cx="432" cy="188" r="7" fill="#171321"/>
+          <use href="#wrenchSym" x="414" y="140" width="40" height="40" transform="rotate(24 434 160)"/>
+        </g>
+        <!-- keys -->
+        <rect x="56" y="228" width="412" height="26" fill="#241b3a" stroke="#171321" stroke-width="4"/>
+        <rect x="64" y="206" width="396" height="24" fill="url(#wk)" stroke="#171321" stroke-width="3"/>
+        <rect x="64" y="206" width="396" height="15" fill="url(#bk)"/>
+        <rect x="56" y="200" width="16" height="32" fill="#7b2d8b" stroke="#171321" stroke-width="3"/>
+        <rect x="452" y="200" width="16" height="32" fill="#7b2d8b" stroke="#171321" stroke-width="3"/>
+        <!-- ghost arms reaching onto the keys -->
+        <g fill="none" stroke-linecap="round">
+          <path d="M128 180 C112 196 102 206 96 216" stroke="#173b3a" stroke-width="21"/>
+          <path d="M228 180 C252 194 272 204 290 213" stroke="#173b3a" stroke-width="21"/>
+          <path d="M128 180 C112 196 102 206 96 216" stroke="#dffcf2" stroke-width="15"/>
+          <path d="M228 180 C252 194 272 204 290 213" stroke="#dffcf2" stroke-width="15"/>
+        </g>
+        <circle cx="95" cy="218" r="10" fill="#dffcf2" stroke="#173b3a" stroke-width="3.5"/>
+        <circle cx="292" cy="215" r="10" fill="#dffcf2" stroke="#173b3a" stroke-width="3.5"/>
+        <!-- legs, pedals -->
+        <g fill="#241b3a" stroke="#171321" stroke-width="3.5">
+          <path d="M92 254 h24 l-4 26 h-16 z"/><path d="M414 254 h24 l-4 26 h-16 z"/>
+          <path d="M252 254 h14 v20 h-14 z"/>
+        </g>
+        <circle cx="104" cy="284" r="7" fill="#ffd23f" stroke="#171321" stroke-width="3"/>
+        <circle cx="426" cy="284" r="7" fill="#ffd23f" stroke="#171321" stroke-width="3"/>
+        <g fill="#ffd23f" stroke="#171321" stroke-width="2.5">
+          <rect x="240" y="274" width="10" height="7"/><rect x="254" y="274" width="10" height="7"/><rect x="268" y="274" width="10" height="7"/>
+        </g>
+      </g>
+    </svg>
+    <div id="flash"></div>
+    <div id="notesLayer"></div>
+  </section>
+
+  <!-- feedback -->
+  <section class="panel" id="feedback" aria-label="Tuning gauge">
+    <div id="gaugeWrap">
+      <svg viewBox="0 0 160 106" aria-hidden="true">
+        <path id="gaugeBase" fill="none" stroke="#171321" stroke-width="27"/>
+        <path id="segFlat" fill="none" stroke="#3aa0ff" stroke-width="19"/>
+        <path id="segGold" fill="none" stroke="#ffd23f" stroke-width="19"/>
+        <path id="segSharp" fill="none" stroke="#ff6b9d" stroke-width="19"/>
+        <g id="gaugeTicks" stroke="#171321" stroke-width="2.5"></g>
+        <g id="needle">
+          <path d="M80 84 L75 40 L80 26 L85 40 Z" fill="#171321"/>
+          <path d="M80 84 L77.5 44 L80 32 L82.5 44 Z" fill="#ffd23f"/>
+        </g>
+        <circle cx="80" cy="84" r="10" fill="#ffd23f" stroke="#171321" stroke-width="3.5"/>
+        <text class="gaugeLab flat" x="24" y="103" text-anchor="middle">FLAT</text>
+        <text class="gaugeLab sharp" x="136" y="103" text-anchor="middle">SHARP</text>
+        <text x="80" y="16" text-anchor="middle" font-size="15" font-weight="900" fill="#b8860b">★</text>
+      </svg>
+    </div>
+    <div id="feedInfo">
+      <div id="needleLabel" role="status" aria-live="polite">READY</div>
+      <div id="closeRow">
+        <div id="closeLabel" role="status" aria-live="polite"></div>
+        <div id="closePips" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div id="hint">—</div>
+      <div id="strikeRow"><span class="sLab">STRIKES</span><div id="strikes"></div></div>
+    </div>
+  </section>
+
+  <!-- peg slider -->
+  <section class="panel" id="sliderPanel">
+    <div id="sliderHead"><span class="sLab">TUNING PEG</span><span id="pegVal">50</span></div>
+    <div id="trackWrap">
+      <input id="pegSlider" type="range" min="0" max="100" step="1" value="50" aria-label="Tuning peg, 0 to 100">
+      <div id="pegHandle" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><use href="#wrenchSym" width="24" height="24"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <button id="strikeBtn">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="2.5" width="18" height="7" fill="#171321"/>
+      <rect x="10.2" y="9.5" width="3.6" height="12" fill="#171321"/>
+      <rect x="5" y="4.5" width="4" height="3" fill="#ffd23f"/>
+    </svg>
+    <span>STRIKE</span>
+  </button>
+</main>
+
+<div id="overlay" role="dialog" aria-modal="true"></div>
+<noscript><p style="padding:20px;font-weight:900">Turn on JavaScript to tune the pianos.</p></noscript>
+
+<script>
+(function(){
+  "use strict";
+  var STRIKES=[6,6,5,5,5,5], TOL=[4,4,3,3,3,2], START=[50,30,70,45,60,35];
+  var LAWS={
+    2:{name:"FINE EAR",    text:"FINE EAR — the gold zone narrows."},
+    3:{name:"SLIPPING PEG",text:"SLIPPING PEG — the peg slips 5 flat after each strike."},
+    4:{name:"QUIET HALL",  text:"QUIET HALL — only FLAT or SHARP now."}
+  };
+  var TOUR=[
+    {target:"sliderPanel", text:"Drag the peg."},
+    {target:"strikeBtn",   text:"Strike to test."},
+    {target:"feedback",    text:"Flat or sharp? Adjust."}
+  ];
+  var reduced = false;
+  try{ reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+
+  var S={
+    round:1, hearts:3, strikesLeft:6, peg:50, target:50,
+    phase:"story", sheet:null, tourStep:0, laws:[], tunedCount:0,
+    lock:false, muted:false, needleAngle:0, closeLevel:0
+  };
+
+  function $(id){ return document.getElementById(id); }
+  var els={
+    hearts:$("hearts"), pianoPips:$("pianoPips"), muteBtn:$("muteBtn"), laws:$("laws"),
+    scene:$("scene"), badge:$("pianoBadge"), notes:$("notesLayer"),
+    needleLabel:$("needleLabel"), closeLabel:$("closeLabel"), closePips:$("closePips"),
+    hint:$("hint"), strikes:$("strikes"), slider:$("pegSlider"), pegVal:$("pegVal"),
+    handle:$("pegHandle"), strikeBtn:$("strikeBtn"), overlay:$("overlay"),
+    needle:$("needle"), strings:$("strings"), pegWrench:$("pegWrench")
+  };
+
+  function sync(){
+    window.__tuner={ target:S.target, peg:S.peg, round:S.round,
+      hearts:S.hearts, strikesLeft:S.strikesLeft, phase:S.phase };
+  }
+
+  /* ---------------- audio ---------------- */
+  var AC=null;
+  function tone(freq,dur,type,vol,delay,slideTo){
+    try{
+      if(S.muted) return;
+      var Ctx=window.AudioContext||window.webkitAudioContext;
+      if(!Ctx) return;
+      if(!AC) AC=new Ctx();
+      if(AC.state==="suspended") AC.resume();
+      var t0=AC.currentTime+(delay||0);
+      [[1,1],[2,.32],[3,.1]].forEach(function(h){
+        var o=AC.createOscillator(), g=AC.createGain();
+        o.type=type||"triangle"; o.frequency.setValueAtTime(freq*h[0],t0);
+        if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo*h[0]),t0+dur);
+        g.gain.setValueAtTime(0.0001,t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002,(vol||.4)*h[1]),t0+0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+        o.connect(g); g.connect(AC.destination);
+        o.start(t0); o.stop(t0+dur+0.05);
+      });
+    }catch(e){}
+  }
+  function pegFreq(p){ return 130.81*Math.pow(2,p/50); }
+  function sndStrike(){ tone(pegFreq(S.peg),1.0,"triangle",.5); }
+  function sndTuned(){ var f=pegFreq(S.peg); tone(f*1.5,1.1,"sine",.35,.05);
+    tone(523.25,1.2,"sine",.22,.12); tone(659.25,1.2,"sine",.2,.22); tone(783.99,1.4,"sine",.2,.32); }
+  function sndWin(){ [523.25,659.25,783.99,1046.5].forEach(function(f,i){ tone(f,1.6,"sine",.3,i*.16); });
+    tone(523.25,2.2,"triangle",.25,.7); tone(783.99,2.2,"triangle",.2,.7); }
+  function sndOut(){ tone(196,.7,"sawtooth",.16,0,92); }
+  function sndLaw(){ tone(880,.5,"sine",.25); tone(1174.66,.6,"sine",.2,.12); }
+  function sndSlip(){ tone(340,.22,"square",.07,0,190); }
+
+  /* ---------------- rendering ---------------- */
+  function renderHearts(){
+    var h="";
+    for(var i=0;i<3;i++) h+='<span class="'+(i<S.hearts?"":"lost")+'">'+(i<S.hearts?"♥":"♡")+"</span>";
+    els.hearts.innerHTML=h;
+    els.hearts.setAttribute("aria-label","Hearts: "+S.hearts+" of 3");
+  }
+  function renderPianoPips(){
+    var h="";
+    for(var i=1;i<=6;i++){
+      var cls = i<=S.tunedCount ? "done" : (i===S.round && S.phase!=="win" ? "now" : "");
+      h+='<div class="ppip '+cls+'">♪</div>';
+    }
+    els.pianoPips.innerHTML=h;
+    els.badge.textContent="PIANO "+S.round+" / 6";
+  }
+  function renderStrikes(){
+    var total=STRIKES[S.round-1], h="";
+    for(var i=0;i<total;i++) h+='<div class="spip '+(i<S.strikesLeft?"on":"spent")+'"></div>';
+    els.strikes.innerHTML=h;
+    els.strikes.setAttribute("aria-label","Strikes left: "+S.strikesLeft);
+  }
+  function renderLaws(){
+    var h='<span class="lawLabel">LAWS</span>';
+    if(!S.laws.length) h+='<span class="none">—</span>';
+    S.laws.forEach(function(name,i){ h+='<span class="lawChip c'+(i%3)+'">'+name+"</span>"; });
+    els.laws.innerHTML=h;
+  }
+  function renderPeg(){
+    els.slider.value=S.peg;
+    els.slider.style.setProperty("--p",S.peg+"%");
+    els.pegVal.textContent=S.peg;
+    els.handle.style.left="calc(23px + (100% - 46px) * "+(S.peg/100)+")";
+    els.handle.style.transform="translate(-50%,-50%) rotate("+(S.peg*2.4-120)+"deg)";
+    sync();
+  }
+  function renderClose(){
+    var quiet=S.round>=5;
+    els.closePips.className=quiet?"hidden":"";
+    var pips=els.closePips.children;
+    for(var i=0;i<3;i++) pips[i].className=(i<S.closeLevel)?"on":"";
+  }
+  function arc(cx,cy,r,a1,a2){
+    function pt(a){ var rad=a*Math.PI/180; return (cx+r*Math.cos(rad)).toFixed(1)+" "+(cy-r*Math.sin(rad)).toFixed(1); }
+    return "M"+pt(a1)+" A"+r+" "+r+" 0 0 1 "+pt(a2);
+  }
+  function renderGauge(){
+    var half=5+TOL[S.round-1]*3;
+    $("gaugeBase").setAttribute("d",arc(80,84,62,180,0));
+    $("segFlat").setAttribute("d",arc(80,84,62,180,90+half));
+    $("segGold").setAttribute("d",arc(80,84,62,90+half,90-half));
+    $("segSharp").setAttribute("d",arc(80,84,62,90-half,0));
+    var ticks="";
+    [180,135,90,45,0].forEach(function(a){
+      var rad=a*Math.PI/180;
+      ticks+='<line x1="'+(80+50*Math.cos(rad)).toFixed(1)+'" y1="'+(84-50*Math.sin(rad)).toFixed(1)+
+             '" x2="'+(80+74*Math.cos(rad)).toFixed(1)+'" y2="'+(84-74*Math.sin(rad)).toFixed(1)+'"/>';
+    });
+    $("gaugeTicks").innerHTML=ticks;
+  }
+  var needleAnim=null;
+  function setNeedle(angle){
+    if(needleAnim) cancelAnimationFrame(needleAnim);
+    var from=S.needleAngle, start=null, dur=reduced?1:480;
+    function frame(ts){
+      if(!start) start=ts;
+      var t=Math.min(1,(ts-start)/dur);
+      var e=1+2.2*Math.pow(t-1,3)+1.2*Math.pow(t-1,2); /* easeOutBack-ish */
+      if(t>=1) e=1;
+      S.needleAngle=from+(angle-from)*e;
+      els.needle.setAttribute("transform","rotate("+S.needleAngle.toFixed(2)+" 80 84)");
+      if(t<1) needleAnim=requestAnimationFrame(frame);
+    }
+    needleAnim=requestAnimationFrame(frame);
+  }
+  function setFeedback(label,cls,close,hint,level){
+    els.needleLabel.textContent=label;
+    els.needleLabel.className=cls||"";
+    els.closeLabel.textContent=close||"";
+    els.hint.textContent=hint||"—";
+    S.closeLevel=level||0;
+    renderClose();
+  }
+  function spawnNotes(n){
+    if(reduced) return;
+    var glyphs=["♪","♫","♩","♬"];
+    for(var i=0;i<n;i++){
+      var s=document.createElement("span");
+      s.className="floatNote";
+      s.textContent=glyphs[Math.floor(Math.random()*glyphs.length)];
+      s.style.left=(14+Math.random()*72)+"%";
+      s.style.fontSize=(22+Math.random()*22)+"px";
+      s.style.animationDelay=(i*0.09)+"s";
+      els.notes.appendChild(s);
+      (function(node){ setTimeout(function(){ node.remove(); },1700); })(s);
+    }
+  }
+  function retrigger(el,cls){
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(function(){ el.classList.remove(cls); },1000);
+  }
+
+  /* ---------------- game state ---------------- */
+  function genTarget(start){
+    var t;
+    do{ t=8+Math.floor(Math.random()*85); }while(Math.abs(t-start)<18);
+    return t;
+  }
+  function setupPiano(round){
+    S.round=round;
+    S.peg=START[round-1];
+    S.target=genTarget(S.peg);
+    S.strikesLeft=STRIKES[round-1];
+    S.tunedCount=round-1;
+    S.lock=false;
+    els.scene.classList.remove("happy");
+    setNeedle(0);
+    setFeedback("READY","","","—",0);
+    renderHearts(); renderPianoPips(); renderStrikes(); renderGauge(); renderPeg();
+    els.strikeBtn.disabled=false;
+    sync();
+  }
+  function fullReset(){
+    S.hearts=3; S.laws=[];
+    renderLaws();
+    setupPiano(1);
+  }
+
+  /* ---------------- overlay sheets ---------------- */
+  function showCard(html,cls){
+    els.overlay.className="show";
+    els.overlay.innerHTML='<div class="card '+(cls||"")+'">'+html+"</div>";
+    var btn=els.overlay.querySelector(".cardBtn");
+    if(btn) btn.addEventListener("click",function(ev){ ev.stopPropagation(); sheetAction(); });
+    sync();
+  }
+  function hideOverlay(){
+    els.overlay.className=""; els.overlay.innerHTML=""; S.sheet=null;
+  }
+  function showStory(step){
+    S.phase="story"; S.sheet=step===1?"story1":"story2";
+    var text=step===1
+      ? "The Starlight Concert Hall burned in 1962, but its six pianos still wait in the dark."
+      : "At dawn the ghost pianist plays one last concert — if every piano is in tune.";
+    showCard('<div class="moon">☾</div><p class="story">'+text+'</p>'+
+      '<button class="cardBtn">NEXT</button>');
+  }
+  function showHowto(){
+    S.phase="howto"; S.sheet="howto";
+    showCard('<div class="kicker">HOW TO PLAY</div>'+
+      '<p class="story">Drag the peg, tap STRIKE to learn if the string is flat or sharp, and land in the gold zone before your strikes run out to tune all six pianos for the ghost\'s dawn concert.</p>'+
+      '<button class="cardBtn">NEXT</button>');
+  }
+  function showLaw(law){
+    S.phase="law"; S.sheet="law";
+    sndLaw();
+    showCard('<div class="kicker">NEW LAW</div><p class="big">'+law.text+'</p>'+
+      '<button class="cardBtn">GOT IT</button>',"lawCard");
+  }
+  function showOut(){
+    S.sheet="out"; /* phase stays "play"; sheet blocks input */
+    showCard('<div class="moon">♡</div><p class="big">OUT OF STRIKES</p>'+
+      '<p class="sub">−1 ♥ &nbsp;·&nbsp; PIANO '+S.round+' AGAIN</p>'+
+      '<button class="cardBtn">RETRY</button>');
+  }
+  function showWin(){
+    S.phase="win"; S.sheet="win";
+    showCard('<div class="moon">♪ ♫ ♪</div><p class="big">THE HALL SINGS</p>'+
+      '<p class="sub">6 / 6 TUNED · DAWN CONCERT</p>'+
+      '<button class="cardBtn">RETRY</button>',"winCard");
+  }
+  function showLose(){
+    S.phase="lose"; S.sheet="lose";
+    showCard('<div class="moon">☾</div><p class="big">THE PIANOS SLEEP</p>'+
+      '<p class="sub">PIANO '+S.round+' / 6 · HEARTS GONE</p>'+
+      '<button class="cardBtn">RETRY</button>',"loseCard");
+  }
+  function sheetAction(){
+    var k=S.sheet;
+    if(k==="story1") showStory(2);
+    else if(k==="story2") showHowto();
+    else if(k==="howto") startTour();
+    else if(k==="law"){ hideOverlay(); S.phase="play"; S.lock=false; els.strikeBtn.disabled=false; sync(); }
+    else if(k==="out"){ hideOverlay(); S.phase="play"; setupPiano(S.round); sync(); }
+    else if(k==="win"||k==="lose"){ hideOverlay(); fullReset(); S.phase="play"; sync(); }
+  }
+  els.overlay.addEventListener("click",function(){
+    if(S.phase==="tour") return; /* tour advances via its button */
+    if(S.sheet) sheetAction();
+  });
+
+  /* ---------------- tour ---------------- */
+  function startTour(){ S.tourStep=0; showTour(); }
+  function showTour(){
+    S.phase="tour"; S.sheet=null;
+    var step=TOUR[S.tourStep];
+    var dots="●○○".split("").map(function(d,i){ return i===S.tourStep?"●":"○"; }).join("");
+    els.overlay.className="show tour";
+    els.overlay.innerHTML='<div id="spotHole"></div>'+
+      '<div id="tourTip"><p class="tText">'+step.text+'</p><div class="dots">'+dots+'</div>'+
+      '<button class="cardBtn">'+(S.tourStep===2?"PLAY":"NEXT")+"</button></div>";
+    els.overlay.querySelector(".cardBtn").addEventListener("click",function(ev){
+      ev.stopPropagation(); advanceTour();
+    });
+    positionTour();
+    sync();
+  }
+  function positionTour(){
+    if(S.phase!=="tour") return;
+    var target=$(TOUR[S.tourStep].target);
+    var hole=$("spotHole"), tip=$("tourTip");
+    if(!target||!hole||!tip) return;
+    var r=target.getBoundingClientRect(), pad=6;
+    hole.style.left=(r.left-pad)+"px"; hole.style.top=(r.top-pad)+"px";
+    hole.style.width=(r.width+pad*2)+"px"; hole.style.height=(r.height+pad*2)+"px";
+    var tipW=262, tipH=tip.offsetHeight||120;
+    var left=Math.max(12,Math.min(window.innerWidth-tipW-12, r.left+r.width/2-tipW/2));
+    var top;
+    if(r.top>window.innerHeight*0.52) top=r.top-tipH-18;
+    else top=r.bottom+18;
+    top=Math.max(10,Math.min(window.innerHeight-tipH-10,top));
+    tip.style.left=left+"px"; tip.style.top=top+"px";
+  }
+  function advanceTour(){
+    if(S.tourStep<2){ S.tourStep++; showTour(); }
+    else{ hideOverlay(); S.phase="play"; S.lock=false; sync(); }
+  }
+  window.addEventListener("resize",positionTour);
+
+  /* ---------------- strike logic ---------------- */
+  function animateSlip(done){
+    var from=S.peg, to=Math.max(0,S.peg-5);
+    sndSlip();
+    retrigger(els.pegWrench,"spin");
+    if(from===to||reduced){ S.peg=to; renderPeg(); setTimeout(done,120); return; }
+    var start=null, dur=340;
+    function frame(ts){
+      if(!start) start=ts;
+      var t=Math.min(1,(ts-start)/dur);
+      S.peg=Math.round(from+(to-from)*t);
+      renderPeg();
+      if(t<1) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  }
+  function afterMiss(){
+    if(S.strikesLeft<=0){
+      S.hearts=Math.max(0,S.hearts-1);
+      renderHearts();
+      retrigger(els.hearts,"shake");
+      sndOut();
+      sync();
+      if(S.hearts<=0) showLose(); else showOut();
+    }else{
+      S.lock=false; els.strikeBtn.disabled=false; sync();
+    }
+  }
+  function onTuned(){
+    S.tunedCount=S.round;
+    renderPianoPips();
+    setNeedle(0);
+    setFeedback("IN TUNE!","tuned","♪","♪ ♪ ♪",3);
+    els.scene.classList.add("happy");
+    retrigger(els.scene,"flash");
+    spawnNotes(7);
+    sndTuned();
+    sync();
+    setTimeout(function(){
+      if(S.round>=6){
+        S.tunedCount=6; renderPianoPips();
+        sndWin(); spawnNotes(10);
+        showWin();
+      }else{
+        var done=S.round;
+        setupPiano(done+1);
+        if(LAWS[done]){
+          if(S.laws.indexOf(LAWS[done].name)===-1) S.laws.unshift(LAWS[done].name);
+          renderLaws();
+          els.strikeBtn.disabled=true;
+          showLaw(LAWS[done]);
+        }else{
+          S.phase="play"; sync();
+        }
+      }
+    },950);
+  }
+  function onStrike(){
+    if(S.phase==="tour"){ advanceTour(); return; }
+    if(S.phase!=="play"||S.lock||S.sheet) return;
+    S.lock=true;
+    els.strikeBtn.disabled=true;
+    S.strikesLeft=Math.max(0,S.strikesLeft-1);
+    renderStrikes();
+    sndStrike();
+    retrigger(els.scene,"shakeIt");
+    retrigger(els.strings,"vibrate");
+    spawnNotes(1);
+    sync();
+
+    var diff=S.peg-S.target, dist=Math.abs(diff);
+    if(dist<=TOL[S.round-1]){ onTuned(); return; }
+
+    var quiet=S.round>=5;
+    var word=dist>25?"FAR":(dist>=11?"NEAR":"CLOSE");
+    var level=dist>25?1:(dist>=11?2:3);
+    var mag=quiet?45:(dist>25?68:(dist>=11?42:18));
+    if(diff<0){
+      setNeedle(-mag);
+      setFeedback("FLAT","flat",quiet?"":word,"TURN UP ↑",level);
+    }else{
+      setNeedle(mag);
+      setFeedback("SHARP","sharp",quiet?"":word,"TURN DOWN ↓",level);
+    }
+    sync();
+
+    setTimeout(function(){
+      if(S.round>=4) animateSlip(afterMiss);   /* SLIPPING PEG law */
+      else afterMiss();
+    },190);
+  }
+  els.strikeBtn.addEventListener("click",function(){ onStrike(); this.blur(); });
+
+  /* ---------------- peg input ---------------- */
+  function setPeg(v){
+    S.peg=Math.max(0,Math.min(100,Math.round(v)));
+    renderPeg();
+  }
+  els.slider.addEventListener("input",function(){
+    if(S.phase==="play"&&(S.lock||S.sheet)){ renderPeg(); return; }
+    if(S.phase!=="play"&&S.phase!=="tour"){ renderPeg(); return; }
+    setPeg(+els.slider.value);
+  });
+
+  /* ---------------- mute ---------------- */
+  function toggleMute(){
+    S.muted=!S.muted;
+    els.muteBtn.classList.toggle("muted",S.muted);
+    els.muteBtn.setAttribute("aria-pressed",S.muted?"true":"false");
+    els.muteBtn.setAttribute("aria-label",S.muted?"Unmute sound":"Mute sound");
+    if(!S.muted) tone(660,.25,"sine",.2);
+  }
+  els.muteBtn.addEventListener("click",function(){ toggleMute(); this.blur(); });
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener("keydown",function(ev){
+    var k=ev.key;
+    if(k==="m"||k==="M"){ toggleMute(); return; }
+    if(S.phase==="story"||S.phase==="howto"||S.phase==="law"){
+      if(k===" "||k==="Enter"||k==="ArrowRight"){ ev.preventDefault(); if(!ev.repeat) sheetAction(); }
+      return;
+    }
+    if(S.phase==="tour"){
+      if(k===" "||k==="Enter"){ ev.preventDefault(); if(!ev.repeat) advanceTour(); }
+      else if(k==="ArrowLeft"||k==="ArrowRight"){
+        ev.preventDefault(); setPeg(S.peg+(k==="ArrowRight"?1:-1)*(ev.shiftKey?5:1));
+      }
+      return;
+    }
+    if(S.phase==="win"||S.phase==="lose"||S.sheet==="out"){
+      if(k==="r"||k==="R"||k===" "||k==="Enter"){ ev.preventDefault(); if(!ev.repeat) sheetAction(); }
+      return;
+    }
+    if(S.phase==="play"){
+      if(k==="ArrowLeft"||k==="ArrowRight"){
+        ev.preventDefault();
+        if(!S.lock&&!S.sheet) setPeg(S.peg+(k==="ArrowRight"?1:-1)*(ev.shiftKey?5:1));
+      }else if(k===" "||k==="Enter"){
+        ev.preventDefault(); if(!ev.repeat) onStrike();
+      }
+    }
+  });
+  document.addEventListener("keyup",function(ev){
+    if((ev.key===" "||ev.key==="Enter")&&S.phase==="play") ev.preventDefault();
+  });
+
+  /* ---------------- init ---------------- */
+  fullReset();
+  showStory(1);
+  sync();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Game — The Last Weaver (2026-12-09)</title>
+    <style>
+      :root{
+        --bg:#d9e6ff;
+        --panel:#ffffff;
+        --ink:#141414;
+        --line:#141414;
+        --gold:#8a6100;
+        --goldfill:#f2b705;
+        --warp:rgba(20,20,20,.20);
+        --cloth:#ffe9f3;
+        --teal:#0e7c7b;
+        --pink:#d6336c;
+        --yellow:#f2b705;
+        --heart:#d6336c;
+        --flash:#e03131;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#17171f;
+          --panel:#2b2b3e;
+          --ink:#f5f1e6;
+          --line:#f5f1e6;
+          --gold:#ffd34d;
+          --goldfill:#f2b705;
+          --warp:rgba(245,241,230,.22);
+          --cloth:#3a2438;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        overflow:hidden;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        -webkit-user-select:none; user-select:none;
+        -webkit-tap-highlight-color:transparent;
+      }
+      button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
+
+      #app{
+        height:calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display:flex; flex-direction:column; gap:6px;
+        padding:8px;
+        max-width:560px; margin:0 auto;
+        position:relative;
+      }
+      .panel{
+        background:var(--panel);
+        border:3px solid var(--line);
+        box-shadow:4px 4px 0 var(--line);
+        overflow:hidden;
+      }
+
+      /* ---------- top bar ---------- */
+      #topbar{
+        flex:0 0 48px; height:48px;
+        display:flex; align-items:center; gap:8px;
+        padding:0 10px;
+      }
+      #title{
+        font-weight:900; font-size:17px; letter-spacing:.5px;
+        white-space:nowrap; overflow:hidden;
+      }
+      #hearts{
+        margin-left:auto;
+        background:#ffffff; color:var(--heart);
+        border:3px solid #141414;
+        font-size:16px; line-height:1; letter-spacing:2px;
+        padding:5px 7px 6px; white-space:nowrap;
+      }
+      #muteBtn{
+        flex:0 0 auto; width:40px; height:36px; min-height:36px;
+        background:var(--panel); color:var(--ink);
+        border:3px solid var(--line);
+        display:flex; align-items:center; justify-content:center;
+        padding:0;
+      }
+      #muteBtn svg{ display:block; }
+      #muteBtn .waves{ }
+      #muteBtn.muted .waves{ display:none; }
+      #muteBtn .slash{ display:none; }
+      #muteBtn.muted .slash{ display:block; }
+
+      /* ---------- laws strip ---------- */
+      #lawsStrip{
+        flex:0 0 30px; height:30px;
+        display:flex; align-items:center; gap:6px;
+        padding:0 2px; overflow:hidden;
+      }
+      #lawsInner{ display:flex; gap:6px; align-items:center; overflow:hidden; visibility:hidden; }
+      .lawChip{
+        background:var(--panel); color:var(--ink);
+        border:2px solid var(--line);
+        font-size:11px; font-weight:800; letter-spacing:.4px;
+        padding:3px 7px; white-space:nowrap;
+      }
+      .lawChip.newest{ background:var(--goldfill); color:#141414; border-color:#141414; }
+
+      /* ---------- pattern strip ---------- */
+      #patternPanel{
+        flex:0 0 76px; height:76px;
+        display:flex; align-items:center; gap:10px;
+        padding:0 12px;
+      }
+      #patternLabel{
+        font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+        font-weight:700; font-size:12px; letter-spacing:1px;
+        white-space:nowrap; overflow:hidden;
+      }
+      #chips{ display:flex; gap:8px; align-items:center; transition:opacity .45s ease; }
+      #chips.faded{ opacity:.07; }
+      .chip{
+        width:38px; height:38px; flex:0 0 38px;
+        border:3px solid #141414;
+        position:relative;
+      }
+      .chip.next{ box-shadow:0 0 0 3px var(--panel), 0 0 0 6px var(--gold); }
+      .chip.done{ opacity:.45; }
+      .chip.done::after{
+        content:""; position:absolute; left:50%; top:50%;
+        width:10px; height:10px; margin:-5px 0 0 -5px;
+        background:#141414; border-radius:50%;
+      }
+
+      /* ---------- loom stage ---------- */
+      #loomPanel{
+        flex:1 1 auto; min-height:0;
+        display:flex; flex-direction:column; gap:6px;
+        padding:8px;
+      }
+      #rowInfo{
+        flex:0 0 24px; height:24px;
+        display:flex; align-items:center; gap:10px; overflow:hidden;
+      }
+      #rowLabel{ font-weight:900; font-size:15px; letter-spacing:.5px; white-space:nowrap; }
+      #pips{ display:flex; gap:6px; margin-left:auto; }
+      .pip{ width:16px; height:16px; border:3px solid var(--line); background:transparent; }
+      .pip.on{ background:var(--goldfill); border-color:#141414; }
+      #loomFrame{
+        flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
+        border:3px solid var(--line);
+        background:
+          repeating-linear-gradient(90deg, var(--warp) 0 2px, transparent 2px 16px),
+          var(--panel);
+        animation:sway 5s ease-in-out infinite;
+        transform-origin:50% 0%;
+      }
+      #loomFrame.flourish{ animation:sway 5s ease-in-out infinite, flourishPulse .5s ease; }
+      .post{
+        position:absolute; top:0; bottom:0; width:8px; background:var(--line); opacity:.85;
+      }
+      .post.left{ left:0; } .post.right{ right:0; }
+      #shuttle{
+        position:absolute; top:50%; left:0;
+        width:68px; height:28px; margin-top:-14px;
+        background:#6b4226;
+        clip-path:polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%);
+        will-change:transform;
+      }
+      #shuttleWindow{
+        position:absolute; left:50%; top:50%;
+        width:28px; height:15px; margin:-9px 0 0 -15px;
+        border:2px solid #141414; background:var(--teal);
+      }
+      #flash{
+        position:absolute; inset:0; background:var(--flash);
+        opacity:0; pointer-events:none;
+      }
+      #particles{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+      .particle{ position:absolute; width:7px; height:7px; border:2px solid #141414; }
+      #clothWrap{
+        flex:0 0 54px; height:54px;
+        border:3px solid var(--line);
+        background:var(--cloth);
+        display:flex; align-items:center; gap:8px; padding:0 8px;
+        overflow:hidden;
+      }
+      #clothLabel{
+        font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+        font-size:11px; font-weight:700; letter-spacing:1px; white-space:nowrap;
+      }
+      #cloth{
+        display:grid; grid-template-rows:repeat(6, 6px); grid-auto-flow:column;
+        grid-auto-columns:14px; gap:2px; align-content:center;
+      }
+      .cell{ width:14px; height:6px; border:1px solid rgba(20,20,20,.55); background:transparent; }
+      .cell.filled{ border-color:#141414; }
+
+      /* ---------- spools ---------- */
+      #spoolRow{ flex:0 0 94px; height:94px; display:flex; gap:8px; }
+      .spoolBtn{
+        flex:1 1 0; min-width:0;
+        border:3px solid #141414;
+        box-shadow:4px 4px 0 #141414;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        gap:2px; padding:4px 2px; position:relative;
+        overflow:hidden;
+      }
+      .spoolBtn[data-color="TEAL"]{ background:var(--teal); color:#ffffff; }
+      .spoolBtn[data-color="PINK"]{ background:var(--pink); color:#ffffff; }
+      .spoolBtn[data-color="YELLOW"]{ background:var(--yellow); color:#141414; }
+      .spoolBtn .key{
+        position:absolute; top:3px; left:5px;
+        font-size:11px; font-weight:900; opacity:.85;
+      }
+      .spoolBtn .spoolName{ font-size:14px; font-weight:900; letter-spacing:1px; line-height:1; }
+      .spoolBtn.loaded{ outline:4px solid var(--gold); outline-offset:-7px; }
+      .spoolBtn.jiggle{ animation:jiggle .28s ease; }
+
+      /* ---------- message bar ---------- */
+      #msgBar{
+        flex:0 0 72px; height:72px;
+        display:flex; align-items:center; justify-content:center;
+        padding:6px 10px; text-align:center;
+      }
+      #msgText{ font-size:13px; font-weight:800; line-height:1.25; }
+      #msgText.big{ font-size:19px; letter-spacing:1px; }
+
+      /* ---------- overlays ---------- */
+      .sheet{
+        position:absolute; inset:0; z-index:40;
+        background:var(--bg);
+        display:none; align-items:center; justify-content:center;
+        padding:16px;
+      }
+      .sheet.show{ display:flex; }
+      .card{
+        background:var(--panel); color:var(--ink);
+        border:3px solid var(--line); box-shadow:6px 6px 0 var(--line);
+        max-width:340px; width:100%;
+        padding:20px 18px; text-align:center;
+        max-height:100%; overflow:hidden;
+      }
+      .card .kicker{
+        font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+        font-size:11px; font-weight:700; letter-spacing:2px; margin-bottom:10px;
+      }
+      .card h1{ font-size:24px; font-weight:900; margin:0 0 10px; letter-spacing:.5px; line-height:1.15; }
+      .card p{ font-size:16px; line-height:1.45; margin:0 0 16px; }
+      .bigBtn{
+        min-height:48px; padding:10px 22px;
+        background:var(--goldfill); color:#141414;
+        border:3px solid #141414; box-shadow:4px 4px 0 #141414;
+        font-size:16px; font-weight:900; letter-spacing:1px;
+      }
+      .bigBtn:active{ transform:translate(2px,2px); box-shadow:2px 2px 0 #141414; }
+
+      /* ---------- tour ---------- */
+      #tourLayer{
+        position:absolute; inset:0; z-index:30; display:none;
+        pointer-events:none;
+      }
+      #tourLayer.show{ display:block; }
+      #tourCard{
+        pointer-events:auto;
+        position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+        width:min(300px, calc(100% - 32px));
+        background:var(--panel); color:var(--ink);
+        border:3px solid var(--line); box-shadow:6px 6px 0 var(--line);
+        padding:14px; text-align:center;
+      }
+      #tourCard p{ font-size:15px; font-weight:700; line-height:1.4; margin:0 0 12px; }
+      .spotlight{ outline:4px solid var(--gold) !important; outline-offset:2px; animation:spotPulse 1s ease-in-out infinite; }
+
+      /* ---------- motion ---------- */
+      @keyframes jiggle{
+        0%{ transform:rotate(0deg); } 25%{ transform:rotate(-2.5deg) scale(1.04); }
+        55%{ transform:rotate(2.5deg) scale(1.04); } 100%{ transform:rotate(0deg); }
+      }
+      @keyframes sway{ 0%,100%{ transform:rotate(-.35deg); } 50%{ transform:rotate(.35deg); } }
+      @keyframes flourishPulse{ 0%{ filter:brightness(1); } 40%{ filter:brightness(1.35); } 100%{ filter:brightness(1); } }
+      @keyframes spotPulse{ 0%,100%{ outline-offset:2px; } 50%{ outline-offset:5px; } }
+      @keyframes shakeAnim{
+        0%,100%{ transform:translate(0,0); } 20%{ transform:translate(-7px,2px); }
+        40%{ transform:translate(6px,-2px); } 60%{ transform:translate(-5px,-1px); } 80%{ transform:translate(4px,1px); }
+      }
+      #app.shake #loomPanel{ animation:shakeAnim .32s ease; }
+      @media (prefers-reduced-motion: reduce){
+        #loomFrame, #loomFrame.flourish, .spotlight{ animation:none !important; }
+        #app.shake #loomPanel{ animation:none !important; }
+        .spoolBtn.jiggle{ animation:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar" class="panel">
+        <div id="title">THE LAST WEAVER</div>
+        <div id="hearts" aria-label="Hearts">♥♥♥</div>
+        <button id="muteBtn" type="button" aria-label="Toggle sound">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square">
+            <path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor" stroke="none"></path>
+            <path class="waves" d="M16 9c1.2 1 1.2 5 0 6"></path>
+            <path class="waves" d="M18.5 7c2.2 2 2.2 8 0 10"></path>
+            <path class="slash" d="M4 4l16 16"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div id="lawsStrip" aria-label="Laws in force">
+        <div id="lawsInner"></div>
+      </div>
+
+      <section id="patternPanel" class="panel" aria-label="Pattern">
+        <div id="patternLabel">PATTERN</div>
+        <div id="chips"></div>
+      </section>
+
+      <section id="loomPanel" class="panel" aria-label="Loom">
+        <div id="rowInfo">
+          <div id="rowLabel">ROW 1 OF 6</div>
+          <div id="pips"></div>
+        </div>
+        <div id="loomFrame">
+          <div class="post left"></div>
+          <div class="post right"></div>
+          <div id="shuttle"><div id="shuttleWindow"></div></div>
+          <div id="particles"></div>
+          <div id="flash"></div>
+        </div>
+        <div id="clothWrap">
+          <div id="clothLabel">CLOTH</div>
+          <div id="cloth"></div>
+        </div>
+      </section>
+
+      <div id="spoolRow" role="group" aria-label="Spools"></div>
+
+      <div id="msgBar" class="panel"><div id="msgText"></div></div>
+
+      <!-- tour spotlight card -->
+      <div id="tourLayer">
+        <div id="tourCard">
+          <p id="tourText"></p>
+          <button id="tourBtn" class="bigBtn" type="button">NEXT</button>
+        </div>
+      </div>
+
+      <!-- story sheet -->
+      <div id="storySheet" class="sheet">
+        <div class="card">
+          <div class="kicker">THE LAST WEAVER</div>
+          <p id="storyText"></p>
+          <button id="storyBtn" class="bigBtn" type="button">NEXT</button>
+        </div>
+      </div>
+
+      <!-- law sheet -->
+      <div id="lawSheet" class="sheet">
+        <div class="card">
+          <div class="kicker">NEW LAW</div>
+          <h1 id="lawTitle"></h1>
+          <p id="lawBody"></p>
+          <button id="lawBtn" class="bigBtn" type="button">CONTINUE</button>
+        </div>
+      </div>
+
+      <!-- end sheet -->
+      <div id="endSheet" class="sheet">
+        <div class="card">
+          <h1 id="endTitle"></h1>
+          <p id="endLine"></p>
+          <button id="retryBtn" class="bigBtn" type="button">RETRY</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ================= constants ================= */
+      var COLOR_HEX = { TEAL:"#0e7c7b", PINK:"#d6336c", YELLOW:"#f2b705" };
+      var COLOR_NAMES = ["TEAL","PINK","YELLOW"];
+      var STORY = [
+        "The last weaver of the dead loom house. The looms still sing, but the thread only listens to one pair of hands — yours.",
+        "Six rows stand between the house and silence. Weave them true, and the pattern holds."
+      ];
+      var HOWTO = "Tap the spool matching the next colour before the shuttle reaches the edge — a wrong colour snaps the thread.";
+      var TOUR = [
+        "The pattern shows the next colours, in order.",
+        "Tap a spool to load that colour onto the shuttle.",
+        "The shuttle lays its colour at the edge. Match it, or the thread snaps."
+      ];
+      var LAWS = [
+        { title:"FASTER SHUTTLE", body:"The shuttle flies faster now." },
+        { title:"FADED PATTERN",  body:"The pattern fades once the row starts. Remember it." },
+        { title:"SHUFFLED SPOOLS", body:"The spools change places each row now." },
+        { title:"SWIFT SHUTTLE",  body:"The shuttle flies faster still." }
+      ];
+      var BASE_CROSS_MS = 3200;
+
+      /* ================= state ================= */
+      var ST = {
+        phase:"story", storyIdx:0, tourStep:0,
+        row:1, stitch:0, stitchInRow:0, hearts:3,
+        lawsArr:[], fadedLaw:false, shuffleLaw:false, speedMult:1,
+        muted:false, loaded:"TEAL",
+        x:0, dir:1,
+        pattern:[], patternIdx:0,
+        spools:["TEAL","PINK","YELLOW"],
+        message:"", cloth:[]
+      };
+
+      /* ================= dom ================= */
+      function el(id){ return document.getElementById(id); }
+      var app=el("app"), heartsEl=el("hearts"), muteBtn=el("muteBtn"),
+          lawsInner=el("lawsInner"), chipsEl=el("chips"),
+          rowLabel=el("rowLabel"), pipsEl=el("pips"),
+          loomFrame=el("loomFrame"), shuttleEl=el("shuttle"),
+          shuttleWindow=el("shuttleWindow"), flashEl=el("flash"),
+          particlesEl=el("particles"), clothEl=el("cloth"),
+          spoolRow=el("spoolRow"), msgText=el("msgText"),
+          storySheet=el("storySheet"), storyText=el("storyText"), storyBtn=el("storyBtn"),
+          lawSheet=el("lawSheet"), lawTitle=el("lawTitle"), lawBody=el("lawBody"), lawBtn=el("lawBtn"),
+          endSheet=el("endSheet"), endTitle=el("endTitle"), endLine=el("endLine"), retryBtn=el("retryBtn"),
+          tourLayer=el("tourLayer"), tourText=el("tourText"), tourBtn=el("tourBtn"),
+          patternPanel=el("patternPanel"), loomPanel=el("loomPanel");
+
+      /* cloth cells: 24, filled row-major (grid auto-flow column, 6 rows) */
+      var clothCells=[];
+      (function(){
+        /* build in visual order: grid-auto-flow column fills column by column;
+           we want row-major fill, so create cells column-major mapped to rows */
+        for(var c=0;c<24;c++){
+          var d=document.createElement("div"); d.className="cell"; clothEl.appendChild(d); clothCells.push(d);
+        }
+      })();
+      /* grid-auto-flow:column with 6 rows -> DOM order fills col1 rows1-6, then col2...
+         We index clothCells by (col*6+row). Stitch (row r, pos p) -> index p*6 + (r-1). */
+
+      /* ================= audio ================= */
+      var actx=null;
+      function audio(){
+        try{
+          if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(AC) actx=new AC(); }
+          if(actx && actx.state==="suspended"){ actx.resume(); }
+        }catch(e){ actx=null; }
+        return actx;
+      }
+      function tone(freq, t0, dur, type, vol){
+        if(ST.muted) return;
+        var ac=audio(); if(!ac) return;
+        try{
+          var o=ac.createOscillator(), g=ac.createGain();
+          o.type=type||"sine"; o.frequency.value=freq;
+          var start=ac.currentTime+t0;
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(vol||0.16, start+0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, start+dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(start); o.stop(start+dur+0.05);
+        }catch(e){}
+      }
+      function sndStitch(){ tone(880,0,0.12,"sine",0.16); tone(1318,0.07,0.16,"sine",0.14); }
+      function sndSnap(){ tone(150,0,0.22,"sawtooth",0.2); tone(90,0.02,0.26,"square",0.14); }
+      function sndRow(){ tone(660,0,0.11,"sine",0.15); tone(880,0.08,0.11,"sine",0.15); tone(1108,0.16,0.18,"sine",0.15); }
+      function sndWin(){ var n=[523,659,784,1046,1318]; for(var i=0;i<n.length;i++) tone(n[i],i*0.11,0.24,"sine",0.16); }
+      function sndLose(){ var n=[392,330,262,196]; for(var i=0;i<n.length;i++) tone(n[i],i*0.14,0.26,"triangle",0.17); }
+      function sndTap(){ tone(520,0,0.05,"sine",0.07); }
+
+      /* ================= helpers ================= */
+      function setMessage(t, big){
+        ST.message=t;
+        msgText.textContent=t;
+        msgText.className = big ? "big" : "";
+        msgText.id="msgText";
+      }
+      function newPattern(){
+        var p=[];
+        for(var i=0;i<4;i++) p.push(COLOR_NAMES[Math.floor(Math.random()*3)]);
+        return p;
+      }
+      function shuffleArr(a){
+        for(var i=a.length-1;i>0;i--){
+          var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t;
+        }
+        return a;
+      }
+
+      /* ================= render ================= */
+      function renderHearts(){
+        var s="";
+        for(var i=0;i<3;i++) s += (i<ST.hearts) ? "♥" : "♡";
+        heartsEl.textContent=s;
+      }
+      function renderPattern(){
+        chipsEl.innerHTML="";
+        for(var i=0;i<4;i++){
+          var d=document.createElement("div");
+          d.className="chip"+(i===ST.patternIdx?" next":"")+(i<ST.patternIdx?" done":"");
+          d.style.background=COLOR_HEX[ST.pattern[i]];
+          chipsEl.appendChild(d);
+        }
+        var faded = ST.fadedLaw && ST.stitchInRow>=1;
+        chipsEl.classList.toggle("faded", faded);
+      }
+      function renderRow(){
+        rowLabel.textContent="ROW "+ST.row+" OF 6";
+        pipsEl.innerHTML="";
+        for(var i=0;i<4;i++){
+          var p=document.createElement("div");
+          p.className="pip"+(i<ST.stitchInRow?" on":"");
+          pipsEl.appendChild(p);
+        }
+      }
+      function renderCloth(){
+        for(var i=0;i<24;i++){
+          var col=ST.cloth[i];
+          clothCells[i].style.background = col ? COLOR_HEX[col] : "transparent";
+          clothCells[i].classList.toggle("filled", !!col);
+        }
+      }
+      function spoolSVG(color){
+        var hex=COLOR_HEX[color];
+        return '<svg width="46" height="30" viewBox="0 0 46 30" aria-hidden="true">'
+          +'<rect x="6" y="1" width="34" height="6" fill="#8a5a2b" stroke="#141414" stroke-width="2.5"/>'
+          +'<rect x="6" y="23" width="34" height="6" fill="#8a5a2b" stroke="#141414" stroke-width="2.5"/>'
+          +'<rect x="11" y="7" width="24" height="16" fill="'+hex+'" stroke="#141414" stroke-width="2.5"/>'
+          +'<line x1="11" y1="12" x2="35" y2="12" stroke="#141414" stroke-width="1.6"/>'
+          +'<line x1="11" y1="18" x2="35" y2="18" stroke="#141414" stroke-width="1.6"/>'
+          +'</svg>';
+      }
+      function renderSpools(){
+        spoolRow.innerHTML="";
+        ST.spools.forEach(function(color, idx){
+          var b=document.createElement("button");
+          b.type="button"; b.className="spoolBtn"+(ST.loaded===color?" loaded":"");
+          b.setAttribute("data-color", color);
+          b.setAttribute("aria-label", "Load "+color);
+          b.innerHTML='<span class="key">'+(idx+1)+'</span>'+spoolSVG(color)+'<span class="spoolName">'+color+'</span>';
+          b.addEventListener("click", function(){ loadSpool(idx, b); });
+          spoolRow.appendChild(b);
+        });
+      }
+      function renderLaws(){
+        lawsInner.innerHTML="";
+        var rev=ST.lawsArr.slice().reverse();
+        rev.forEach(function(t, i){
+          var d=document.createElement("div");
+          d.className="lawChip"+(i===0?" newest":"");
+          d.textContent=t;
+          lawsInner.appendChild(d);
+        });
+        lawsInner.style.visibility = ST.lawsArr.length ? "visible" : "hidden";
+      }
+      function renderShuttleColour(){
+        shuttleWindow.style.background=COLOR_HEX[ST.loaded];
+      }
+      function renderAll(){
+        renderHearts(); renderPattern(); renderRow(); renderCloth();
+        renderSpools(); renderLaws(); renderShuttleColour();
+        muteBtn.classList.toggle("muted", ST.muted);
+      }
+
+      /* ================= juice ================= */
+      function burst(atRight, color){
+        try{
+          var w=loomFrame.clientWidth, h=loomFrame.clientHeight;
+          var cx = atRight ? w-16 : 16, cy=h/2;
+          for(var i=0;i<10;i++){
+            var p=document.createElement("div");
+            p.className="particle";
+            p.style.background = i%3===0 ? "#f2b705" : COLOR_HEX[color];
+            p.style.left=cx+"px"; p.style.top=cy+"px";
+            particlesEl.appendChild(p);
+            var ang=Math.random()*Math.PI*2, dist=22+Math.random()*36;
+            var dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-8;
+            var anim=p.animate([
+              { transform:"translate(-50%,-50%) rotate(0deg)", opacity:1 },
+              { transform:"translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px)) rotate("+(Math.random()*180-90)+"deg)", opacity:0 }
+            ], { duration:420+Math.random()*160, easing:"cubic-bezier(.17,.67,.35,1)" });
+            (function(node, a){ a.onfinish=function(){ if(node.parentNode) node.parentNode.removeChild(node); }; })(p, anim);
+          }
+        }catch(e){}
+      }
+      function snapFX(){
+        try{
+          app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+          flashEl.animate([{opacity:0},{opacity:.5,offset:.25},{opacity:0}],{duration:340,easing:"ease-out"});
+          setTimeout(function(){ app.classList.remove("shake"); }, 360);
+        }catch(e){}
+      }
+      function rowFX(){
+        try{
+          loomFrame.classList.remove("flourish"); void loomFrame.offsetWidth; loomFrame.classList.add("flourish");
+          setTimeout(function(){ loomFrame.classList.remove("flourish"); }, 560);
+        }catch(e){}
+      }
+
+      /* ================= game flow ================= */
+      function startRow(){
+        ST.pattern=newPattern();
+        ST.patternIdx=0; ST.stitchInRow=0;
+        if(ST.shuffleLaw){ shuffleArr(ST.spools); renderSpools(); }
+        renderPattern(); renderRow();
+      }
+      function landStitch(atRight){
+        var color=ST.loaded;
+        ST.cloth[ST.patternIdx*6 + (ST.row-1)] = color;
+        ST.stitch++; ST.stitchInRow++; ST.patternIdx++;
+        burst(atRight, color);
+        renderCloth(); renderRow(); renderPattern();
+        if(ST.stitchInRow>=4){ rowComplete(); return; }
+        sndStitch();
+        setMessage("STITCH!", true);
+      }
+      function snapThread(){
+        ST.hearts--;
+        renderHearts();
+        sndSnap(); snapFX();
+        if(ST.hearts<=0){ loseGame(); return; }
+        setMessage("SNAP!", true);
+      }
+      function rowComplete(){
+        if(ST.row>=6){ winGame(); return; }
+        sndRow(); rowFX();
+        setMessage("ROW DONE", true);
+        var lawIdx=ST.row-2; /* laws arrive after rows 2,3,4,5 */
+        var completedRow=ST.row;
+        ST.row++;
+        if(lawIdx>=0 && lawIdx<LAWS.length && completedRow>=2){
+          var law=LAWS[lawIdx];
+          ST.lawsArr.push(law.title);
+          if(law.title==="FASTER SHUTTLE") ST.speedMult*=1.35;
+          if(law.title==="SWIFT SHUTTLE") ST.speedMult*=1.3;
+          if(law.title==="FADED PATTERN") ST.fadedLaw=true;
+          if(law.title==="SHUFFLED SPOOLS") ST.shuffleLaw=true;
+          renderLaws();
+          ST.phase="law";
+          lawTitle.textContent=law.title;
+          lawBody.textContent=law.body;
+          lawSheet.classList.add("show");
+          startRow();
+        }else{
+          startRow();
+        }
+      }
+      function winGame(){
+        ST.phase="win";
+        sndWin();
+        endTitle.textContent="THE LOOM SINGS";
+        endLine.textContent="Six rows woven true. The house hums again.";
+        endSheet.classList.add("show");
+      }
+      function loseGame(){
+        ST.phase="lose";
+        sndLose();
+        endTitle.textContent="THE THREAD IS CUT";
+        endLine.textContent="The loom falls silent.";
+        endSheet.classList.add("show");
+      }
+      function resetGame(){
+        ST.phase="play"; ST.storyIdx=0; ST.tourStep=0;
+        ST.row=1; ST.stitch=0; ST.stitchInRow=0; ST.hearts=3;
+        ST.lawsArr=[]; ST.fadedLaw=false; ST.shuffleLaw=false; ST.speedMult=1;
+        ST.x=0; ST.dir=1;
+        ST.spools=["TEAL","PINK","YELLOW"];
+        ST.cloth=[];
+        ST.pattern=newPattern(); ST.patternIdx=0;
+        ST.loaded=ST.pattern[0];
+        endSheet.classList.remove("show");
+        lawSheet.classList.remove("show");
+        storySheet.classList.remove("show");
+        tourLayer.classList.remove("show");
+        clearSpotlight();
+        renderAll();
+        setMessage(HOWTO, false);
+      }
+      function loadSpool(idx, btn){
+        if(ST.phase!=="play") return;
+        ST.loaded=ST.spools[idx];
+        renderShuttleColour();
+        renderSpools();
+        sndTap();
+        var nb=spoolRow.children[idx];
+        if(nb){ nb.classList.remove("jiggle"); void nb.offsetWidth; nb.classList.add("jiggle"); }
+      }
+
+      /* ================= story / tour / law ================= */
+      function showStory(){
+        storyText.textContent=STORY[ST.storyIdx];
+        storyBtn.textContent = ST.storyIdx===0 ? "NEXT" : "START";
+        storySheet.classList.add("show");
+      }
+      storyBtn.addEventListener("click", function(){
+        audio();
+        if(ST.storyIdx===0){ ST.storyIdx=1; showStory(); }
+        else{
+          storySheet.classList.remove("show");
+          ST.phase="tour"; ST.tourStep=0; showTour();
+        }
+      });
+      var tourTargets=[patternPanel, spoolRow, loomPanel];
+      function clearSpotlight(){
+        for(var i=0;i<tourTargets.length;i++) tourTargets[i].classList.remove("spotlight");
+      }
+      function showTour(){
+        clearSpotlight();
+        tourText.textContent=TOUR[ST.tourStep];
+        tourBtn.textContent = ST.tourStep<2 ? "NEXT" : "CONTINUE";
+        tourTargets[ST.tourStep].classList.add("spotlight");
+        tourLayer.classList.add("show");
+      }
+      tourBtn.addEventListener("click", function(){
+        audio();
+        if(ST.tourStep<2){ ST.tourStep++; showTour(); }
+        else{
+          clearSpotlight();
+          tourLayer.classList.remove("show");
+          ST.phase="play";
+          setMessage(HOWTO, false);
+        }
+      });
+      lawBtn.addEventListener("click", function(){
+        audio();
+        lawSheet.classList.remove("show");
+        ST.phase="play";
+        setMessage("ROW "+ST.row+" — WEAVE", true);
+      });
+      retryBtn.addEventListener("click", function(){ audio(); resetGame(); });
+      muteBtn.addEventListener("click", function(){
+        ST.muted=!ST.muted;
+        muteBtn.classList.toggle("muted", ST.muted);
+        if(!ST.muted) sndTap();
+      });
+
+      /* ================= input ================= */
+      document.addEventListener("keydown", function(e){
+        if(e.key==="1"||e.key==="2"||e.key==="3"){
+          loadSpool(parseInt(e.key,10)-1, null);
+        }else if((e.key==="r"||e.key==="R") && (ST.phase==="win"||ST.phase==="lose")){
+          resetGame();
+        }
+      });
+      document.addEventListener("pointerdown", function(){ audio(); }, { passive:true });
+
+      /* ================= shuttle loop ================= */
+      var lastT=null;
+      function frame(ts){
+        if(lastT===null) lastT=ts;
+        var dt=Math.min(ts-lastT, 100); lastT=ts;
+        if(ST.phase==="play"){
+          var crossMs=BASE_CROSS_MS/ST.speedMult;
+          ST.x += ST.dir * (dt/crossMs);
+          if(ST.x>=1){ ST.x=1; resolveEdge(true); }
+          else if(ST.x<=0){ ST.x=0; resolveEdge(false); }
+        }
+        var w=loomFrame.clientWidth, sw=shuttleEl.offsetWidth||68;
+        var travel=Math.max(w-sw-16, 0);
+        shuttleEl.style.transform="translateX("+(8 + ST.x*travel)+"px)";
+        requestAnimationFrame(frame);
+      }
+      function resolveEdge(atRight){
+        if(ST.loaded===ST.pattern[ST.patternIdx]){ landStitch(atRight); }
+        else{ snapThread(); }
+        ST.dir = atRight ? -1 : 1;
+        if(ST.phase==="play" || ST.phase==="law"){ /* keep position at edge */ }
+      }
+
+      /* ================= verification getters ================= */
+      var STRINGS={
+        story:STORY.slice(), howto:HOWTO, tour:TOUR.slice(),
+        laws:LAWS.map(function(l){ return { title:l.title, body:l.body }; })
+      };
+      var api={};
+      Object.defineProperties(api, {
+        phase:{ get:function(){ return ST.phase; } },
+        storyIdx:{ get:function(){ return ST.storyIdx; } },
+        tourStep:{ get:function(){ return ST.tourStep; } },
+        row:{ get:function(){ return ST.row; } },
+        stitch:{ get:function(){ return ST.stitch; } },
+        stitchInRow:{ get:function(){ return ST.stitchInRow; } },
+        hearts:{ get:function(){ return ST.hearts; } },
+        laws:{ get:function(){ return ST.lawsArr.slice(); } },
+        muted:{ get:function(){ return ST.muted; } },
+        loaded:{ get:function(){ return ST.loaded; } },
+        shuttleX:{ get:function(){ return ST.x; } },
+        shuttleDir:{ get:function(){ return ST.dir; } },
+        pattern:{ get:function(){ return ST.pattern.slice(); } },
+        patternIdx:{ get:function(){ return ST.patternIdx; } },
+        spools:{ get:function(){ return ST.spools.slice(); } },
+        message:{ get:function(){ return ST.message; } },
+        strings:{ get:function(){ return STRINGS; } },
+        howto:{ get:function(){ return HOWTO; } },
+        story:{ get:function(){ return STORY.slice(); } },
+        tour:{ get:function(){ return TOUR.slice(); } }
+      });
+      window.S=api;
+
+      /* ================= init ================= */
+      ST.pattern=newPattern();
+      ST.loaded=ST.pattern[0];
+      renderAll();
+      setMessage("");
+      showStory();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

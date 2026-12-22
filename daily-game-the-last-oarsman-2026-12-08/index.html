@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Game — The Last Oarsman (2026-12-08)</title>
+    <style>
+      :root{
+        --ink:#10130a;
+        --paper:#fff6d8;
+        --yellow:#ffd23f;
+        --pink:#ff7bac;
+        --teal:#37e0c8;
+        --orange:#ff8c42;
+        --page:#8fd8ff;
+        --panel:#fff6d8;
+        --water:#2f9be8;
+        --water-deep:#1c6fb8;
+        --bank:#69d66f;
+        --stage-ink:#ffffff;
+        --chip:#10130a;
+        --chip-ink:#ffd23f;
+        --shadow:#10130a;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --page:#0c1a2e;
+          --panel:#fff6d8;
+          --water:#14507e;
+          --water-deep:#0d3a5f;
+          --bank:#3f9e4d;
+          --stage-ink:#ffffff;
+        }
+      }
+      *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+      html,body{ height:100%; }
+      body{
+        margin:0;
+        font-family:"Trebuchet MS","Segoe UI",Verdana,system-ui,sans-serif;
+        background:var(--page);
+        color:var(--ink);
+        overflow:hidden;
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+      }
+      button{
+        font-family:inherit;
+        cursor:pointer;
+        touch-action:manipulation;
+        user-select:none;
+        -webkit-user-select:none;
+      }
+      #app{
+        height:100dvh;
+        max-width:560px;
+        margin:0 auto;
+        display:flex;
+        flex-direction:column;
+        overflow:hidden;
+        position:relative;
+        background:var(--page);
+      }
+
+      /* ---------- TOP BAR ---------- */
+      #topbar{
+        flex:0 0 54px;
+        display:flex;
+        align-items:center;
+        gap:8px;
+        padding:6px 10px;
+        background:var(--yellow);
+        border-bottom:4px solid var(--ink);
+        position:relative;
+        z-index:5;
+      }
+      #topbar .ttl{
+        font-weight:900;
+        font-size:14px;
+        letter-spacing:0;
+        line-height:1;
+        white-space:nowrap;
+        flex:0 1 auto;
+      }
+      #hearts{ display:flex; gap:3px; align-items:center; flex:0 0 auto; }
+      #hearts svg{ width:19px; height:17px; display:block; }
+      #hearts .lost path{ fill:#ffffff; stroke:var(--ink); opacity:.55; }
+      #pips{ display:flex; gap:3px; align-items:center; margin-left:0; flex:0 0 auto; }
+      .pip{
+        width:11px; height:11px;
+        background:#ffffff;
+        border:3px solid var(--ink);
+      }
+      .pip.done{ background:var(--ink); }
+      .pip.now{ background:var(--pink); }
+      #muteBtn{
+        margin-left:auto;
+        flex:0 0 44px;
+        width:44px; height:40px;
+        background:var(--panel);
+        border:3px solid var(--ink);
+        box-shadow:3px 3px 0 var(--shadow);
+        display:flex; align-items:center; justify-content:center;
+        padding:0;
+      }
+      #muteBtn:active{ transform:translate(3px,3px); box-shadow:0 0 0 var(--shadow); }
+      #muteBtn svg{ width:24px; height:24px; }
+
+      /* ---------- LAWS STRIP ---------- */
+      #laws{
+        flex:0 0 32px;
+        display:flex;
+        align-items:center;
+        gap:6px;
+        padding:3px 10px;
+        background:var(--teal);
+        border-bottom:4px solid var(--ink);
+        overflow:hidden;
+        white-space:nowrap;
+        visibility:hidden;
+        position:relative;
+        z-index:4;
+      }
+      #laws.on{ visibility:visible; }
+      .lawchip{
+        flex:0 0 auto;
+        background:var(--chip);
+        color:var(--chip-ink);
+        font-size:11px;
+        font-weight:900;
+        letter-spacing:.4px;
+        padding:3px 7px;
+        border:2px solid var(--ink);
+      }
+
+      /* ---------- STAGE ---------- */
+      #stageWrap{ flex:1 1 auto; min-height:0; position:relative; display:flex; }
+      #stage{
+        flex:1 1 auto;
+        position:relative;
+        overflow:hidden;
+        background:
+          repeating-linear-gradient(0deg, rgba(255,255,255,.14) 0 3px, transparent 3px 46px),
+          linear-gradient(180deg, var(--water-deep), var(--water) 30%, var(--water) 75%, var(--water-deep));
+        background-size:100% 92px, 100% 100%;
+        animation:flow 1.6s linear infinite;
+      }
+      @keyframes flow{ from{ background-position:0 0, 0 0; } to{ background-position:0 92px, 0 0; } }
+      #stage.shake{ animation:flow 1.6s linear infinite, shake .38s linear; }
+      @keyframes shake{
+        0%,100%{ transform:translate(0,0); }
+        15%{ transform:translate(-7px,3px); }
+        30%{ transform:translate(6px,-4px); }
+        45%{ transform:translate(-6px,-3px); }
+        60%{ transform:translate(5px,4px); }
+        75%{ transform:translate(-4px,2px); }
+        90%{ transform:translate(3px,-2px); }
+      }
+      .shade{
+        position:absolute; top:0; bottom:0; width:0;
+        background:repeating-linear-gradient(45deg, rgba(16,19,10,.35) 0 10px, rgba(16,19,10,.22) 10px 20px);
+        z-index:1;
+        transition:width .5s ease;
+      }
+      #shadeL{ left:0; }
+      #shadeR{ right:0; }
+      #farbank{
+        position:absolute; top:0; left:0; right:0; height:34px;
+        background:var(--bank);
+        border-bottom:4px solid var(--ink);
+        display:flex; align-items:center; justify-content:center; gap:8px;
+        z-index:2;
+      }
+      #farbank .bl{
+        font-weight:900; font-size:13px; letter-spacing:1px; color:var(--ink);
+        background:var(--paper); border:3px solid var(--ink); padding:1px 8px;
+      }
+      #nearbank{
+        position:absolute; bottom:0; left:0; right:0; height:16px;
+        background:var(--bank);
+        border-top:4px solid var(--ink);
+        z-index:2;
+      }
+      #currentFx{
+        position:absolute; top:44px; left:0; right:0;
+        text-align:center; font-size:22px; font-weight:900;
+        color:rgba(255,255,255,.85); letter-spacing:6px;
+        z-index:1; display:none; pointer-events:none;
+      }
+      .rock{ position:absolute; width:46px; height:40px; z-index:2; transform:translate(-50%,-50%); pointer-events:none; }
+      .rock svg{ width:100%; height:100%; display:block; filter:drop-shadow(3px 3px 0 rgba(16,19,10,.55)); }
+      .fogpatch{
+        position:absolute; width:118px; height:54px; z-index:2;
+        transform:translate(-50%,-50%);
+        pointer-events:none;
+        background:
+          radial-gradient(ellipse 58px 22px at 30% 62%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
+          radial-gradient(ellipse 62px 26px at 66% 44%, rgba(240,248,255,.92), rgba(240,248,255,0) 70%),
+          radial-gradient(ellipse 46px 18px at 50% 78%, rgba(214,232,244,.85), rgba(214,232,244,0) 70%);
+        animation:fogpulse 3.4s ease-in-out infinite alternate;
+      }
+      @keyframes fogpulse{
+        from{ transform:translate(-50%,-50%) scaleX(1); }
+        to{ transform:translate(-53%,-50%) scaleX(1.09); }
+      }
+      #boat{
+        position:absolute; width:72px; height:100px;
+        transform:translate(-50%,0);
+        z-index:3; pointer-events:none;
+        transition:none;
+      }
+      #boat svg{ width:100%; height:100%; display:block; overflow:visible; }
+      #boat.invuln{ animation:blink .18s steps(2) infinite; }
+      @keyframes blink{ 50%{ opacity:.25; } }
+      #boat .oarL,#boat .oarR{ transform-origin:center; }
+      #splash{
+        position:absolute; width:90px; height:26px; border:4px solid #ffffff;
+        border-radius:50%; opacity:0; z-index:2; pointer-events:none;
+        transform:translate(-50%,0) scale(.5);
+      }
+      #splash.go{ animation:splash .4s ease-out; }
+      @keyframes splash{ 0%{ opacity:.9; transform:translate(-50%,0) scale(.5);} 100%{ opacity:0; transform:translate(-50%,0) scale(1.5);} }
+      #rail{
+        flex:0 0 24px;
+        position:relative;
+        background:var(--panel);
+        border-left:4px solid var(--ink);
+        overflow:hidden;
+      }
+      #rail .track{
+        position:absolute; left:50%; top:8px; bottom:8px; width:4px;
+        transform:translateX(-50%);
+        background:repeating-linear-gradient(0deg, var(--ink) 0 6px, transparent 6px 12px);
+        opacity:.5;
+      }
+      #railMark{
+        position:absolute; left:50%; bottom:6px;
+        width:14px; height:14px;
+        background:var(--pink);
+        border:3px solid var(--ink);
+        transform:translate(-50%,50%) rotate(45deg);
+      }
+      #railTop{
+        position:absolute; top:2px; left:50%; transform:translateX(-50%);
+        font-size:10px; font-weight:900; color:var(--ink);
+      }
+      #crossLabel{
+        position:absolute; left:8px; bottom:22px; z-index:4;
+        background:var(--ink); color:var(--yellow);
+        font-weight:900; font-size:12px; letter-spacing:.6px;
+        padding:4px 8px; border:2px solid var(--ink);
+      }
+      #flash{
+        position:absolute; left:0; right:0; top:38%; z-index:6;
+        text-align:center; pointer-events:none;
+        font-weight:900; font-size:34px; letter-spacing:1px;
+        color:var(--yellow);
+        -webkit-text-stroke:2px var(--ink);
+        text-shadow:4px 4px 0 var(--ink);
+        opacity:0;
+      }
+      #flash.go{ animation:flashpop 1s ease-out forwards; }
+      @keyframes flashpop{
+        0%{ opacity:0; transform:scale(.5) rotate(-4deg); }
+        18%{ opacity:1; transform:scale(1.15) rotate(2deg); }
+        30%{ transform:scale(1) rotate(0deg); }
+        75%{ opacity:1; }
+        100%{ opacity:0; transform:scale(1.05) translateY(-10px); }
+      }
+
+      /* ---------- OARS ---------- */
+      #oars{
+        flex:0 0 96px;
+        display:flex; gap:12px;
+        padding:10px 12px 12px;
+        background:var(--page);
+        position:relative; z-index:5;
+      }
+      .oarBtn{
+        flex:1 1 0;
+        border:4px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        font-weight:900; font-size:21px; letter-spacing:1px;
+        color:var(--ink);
+        display:flex; align-items:center; justify-content:center; gap:10px;
+        padding:0;
+      }
+      #oarL{ background:var(--pink); }
+      #oarR{ background:var(--teal); }
+      .oarBtn svg{ width:34px; height:34px; flex:0 0 auto; }
+      .oarBtn:active,.oarBtn.pressed{ transform:translate(5px,5px); box-shadow:0 0 0 var(--shadow); }
+      .oarBtn:disabled{ opacity:.55; }
+
+      /* ---------- OVERLAYS ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:20;
+        background:rgba(16,19,10,.45);
+        display:none;
+        align-items:center; justify-content:center;
+        padding:18px;
+      }
+      .overlay.show{ display:flex; }
+      .card{
+        background:var(--panel);
+        border:4px solid var(--ink);
+        box-shadow:8px 8px 0 var(--shadow);
+        padding:22px 20px 20px;
+        max-width:340px; width:100%;
+        text-align:left;
+      }
+      .kicker{
+        display:inline-block;
+        background:var(--ink); color:var(--yellow);
+        font-weight:900; font-size:12px; letter-spacing:2px;
+        padding:4px 9px; margin-bottom:12px;
+      }
+      .card h1{
+        margin:0 0 10px; font-size:30px; line-height:1.02; font-weight:900; letter-spacing:.5px;
+      }
+      .card p{ margin:0 0 18px; font-size:17px; line-height:1.45; font-weight:600; }
+      .bigBtn{
+        width:100%;
+        background:var(--yellow);
+        border:4px solid var(--ink);
+        box-shadow:5px 5px 0 var(--shadow);
+        font-weight:900; font-size:19px; letter-spacing:1px;
+        padding:13px 10px; color:var(--ink);
+      }
+      .bigBtn:active{ transform:translate(5px,5px); box-shadow:0 0 0 var(--shadow); }
+      .card.law{ background:var(--teal); }
+      .card.law .kicker{ background:var(--ink); color:var(--teal); }
+      .card.end-bad{ background:var(--pink); }
+      .card.end-good{ background:var(--yellow); }
+
+      /* ---------- TOUR ---------- */
+      #tour{
+        position:absolute; inset:0; z-index:15;
+        display:none; pointer-events:none;
+      }
+      #tour.show{ display:block; }
+      #tourCard{
+        position:absolute; left:14px; right:14px;
+        background:var(--panel);
+        border:4px solid var(--ink);
+        box-shadow:6px 6px 0 var(--shadow);
+        padding:14px 14px 12px;
+        pointer-events:auto;
+      }
+      #tourCard.top{ top:100px; }
+      #tourCard.bottom{ bottom:112px; }
+      #tourCard p{ margin:0 0 12px; font-size:16px; line-height:1.4; font-weight:700; }
+      #tourCard .bigBtn{ padding:10px; font-size:17px; }
+      .spotlight{
+        position:relative !important;
+        z-index:14 !important;
+        outline:5px solid var(--yellow);
+        outline-offset:3px;
+        box-shadow:0 0 0 9999px rgba(16,19,10,.55) !important;
+      }
+      @media (prefers-reduced-motion: reduce){
+        #stage,#stage.shake,.fogpatch{ animation:none; }
+        #flash.go{ animation-duration:.01s; }
+        #boat.invuln{ animation:none; opacity:.5; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- TOP BAR -->
+      <div id="topbar">
+        <div class="ttl">THE LAST OARSMAN</div>
+        <div id="hearts" aria-label="Hearts"></div>
+        <div id="pips" aria-label="Crossings"></div>
+        <button id="muteBtn" aria-label="Toggle sound"></button>
+      </div>
+
+      <!-- LAWS STRIP -->
+      <div id="laws" aria-label="Laws in force"></div>
+
+      <!-- STAGE -->
+      <div id="stageWrap">
+        <div id="stage">
+          <div class="shade" id="shadeL"></div>
+          <div class="shade" id="shadeR"></div>
+          <div id="farbank">
+            <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18 10 L13 10 L19 17 L1 17 L7 10 L2 10 Z" fill="#10130a"/><rect x="8.6" y="17" width="2.8" height="4" fill="#10130a"/></svg>
+            <span class="bl">FAR BANK</span>
+            <svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18 10 L13 10 L19 17 L1 17 L7 10 L2 10 Z" fill="#10130a"/><rect x="8.6" y="17" width="2.8" height="4" fill="#10130a"/></svg>
+          </div>
+          <div id="currentFx"></div>
+          <div id="rocks"></div>
+          <div id="splash"></div>
+          <div id="boat" aria-hidden="true">
+            <svg viewBox="0 0 80 110">
+              <!-- oars -->
+              <g class="oarL" id="svgOarL">
+                <rect x="-16" y="52" width="26" height="5" rx="2" fill="#8a5a2b" stroke="#10130a" stroke-width="2.5" transform="rotate(24 10 54)"/>
+                <ellipse cx="-18" cy="60" rx="8" ry="4.5" fill="#ffd23f" stroke="#10130a" stroke-width="2.5" transform="rotate(24 -18 60)"/>
+              </g>
+              <g class="oarR" id="svgOarR">
+                <rect x="70" y="52" width="26" height="5" rx="2" fill="#8a5a2b" stroke="#10130a" stroke-width="2.5" transform="rotate(-24 70 54)"/>
+                <ellipse cx="98" cy="60" rx="8" ry="4.5" fill="#ffd23f" stroke="#10130a" stroke-width="2.5" transform="rotate(-24 98 60)"/>
+              </g>
+              <!-- hull -->
+              <path d="M40 3 C57 18 62 46 57 78 L51 103 L29 103 L23 78 C18 46 23 18 40 3 Z" fill="#ff8c42" stroke="#10130a" stroke-width="3.5"/>
+              <path d="M40 12 C52 24 55 46 51 72 L47 94 L33 94 L29 72 C25 46 28 24 40 12 Z" fill="#ffd23f" stroke="#10130a" stroke-width="2.5"/>
+              <!-- ghost passenger -->
+              <g>
+                <path d="M40 22 C48 22 51 28 51 34 L51 44 L47 40 L43.5 44 L40 40 L36.5 44 L33 40 L29 44 L29 34 C29 28 32 22 40 22 Z" fill="#eafcff" stroke="#10130a" stroke-width="2.5"/>
+                <circle cx="35.5" cy="33" r="2.1" fill="#10130a"/>
+                <circle cx="44.5" cy="33" r="2.1" fill="#10130a"/>
+                <ellipse cx="40" cy="38" rx="2" ry="2.8" fill="#10130a"/>
+              </g>
+              <!-- oarsman -->
+              <g>
+                <circle cx="40" cy="66" r="7.5" fill="#ff7bac" stroke="#10130a" stroke-width="2.5"/>
+                <path d="M31 92 C31 78 35 74 40 74 C45 74 49 78 49 92 L49 96 L31 96 Z" fill="#37e0c8" stroke="#10130a" stroke-width="2.5"/>
+                <path d="M28 60 L40 55 L52 60 L52 64 L40 60 L28 64 Z" fill="#10130a"/>
+              </g>
+            </svg>
+          </div>
+          <div id="nearbank"></div>
+          <div id="crossLabel">CROSSING 1 OF 6</div>
+          <div id="flash"></div>
+        </div>
+        <div id="rail">
+          <div class="track"></div>
+          <div id="railTop">▲</div>
+          <div id="railMark"></div>
+        </div>
+      </div>
+
+      <!-- OARS -->
+      <div id="oars">
+        <button class="oarBtn" id="oarL" aria-label="Row left oar">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="17" width="20" height="5" fill="#10130a" transform="rotate(-30 16 20)"/><ellipse cx="31" cy="9" rx="8" ry="4.5" fill="#10130a" transform="rotate(-30 31 9)"/></svg>
+          LEFT
+        </button>
+        <button class="oarBtn" id="oarR" aria-label="Row right oar">
+          RIGHT
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="14" y="17" width="20" height="5" fill="#10130a" transform="rotate(30 24 20)"/><ellipse cx="9" cy="9" rx="8" ry="4.5" fill="#10130a" transform="rotate(30 9 9)"/></svg>
+        </button>
+      </div>
+
+      <!-- TOUR -->
+      <div id="tour">
+        <div id="tourCard" class="top">
+          <p id="tourText"></p>
+          <button class="bigBtn" id="tourBtn">GOT IT</button>
+        </div>
+      </div>
+
+      <!-- STORY / LAW / END OVERLAY -->
+      <div class="overlay show" id="overlay">
+        <div class="card" id="card">
+          <span class="kicker" id="cardKicker">NIGHT ONE</span>
+          <h1 id="cardTitle">THE LAST OARSMAN</h1>
+          <p id="cardBody">The river only runs at night now, and the dead still need crossing.</p>
+          <button class="bigBtn" id="cardBtn">CONTINUE</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      // ---------- Data ----------
+      var LAYOUTS = [
+        [[30,.30],[55,.70],[80,.45]],
+        [[25,.65],[45,.30],[65,.75],[85,.40]],
+        [[22,.35],[40,.70],[58,.25],[76,.65],[90,.45]],
+        [[20,.70],[35,.30],[50,.65],[68,.35],[82,.72],[92,.50]],
+        [[18,.30],[32,.68],[46,.35],[60,.72],[74,.28],[86,.62],[94,.45]],
+        [[16,.65],[28,.35],[40,.70],[52,.30],[64,.68],[76,.38],[88,.66],[96,.48]]
+      ];
+      var LAWS = [
+        null,
+        { n:1, name:"THE CURRENT",    body:"The river pushes sideways now. Counter-steer." },
+        { n:2, name:"DRIFTING ROCKS", body:"The rocks drift now. Watch them move." },
+        { n:3, name:"THE FOG",        body:"Fog rolls in. Some rocks hide in it until you're close." }
+      ];
+      var ROCK_PATHS = [
+        "M6 34 L16 10 L30 3 L44 13 L47 33 L31 40 L12 40 Z",
+        "M4 35 L12 15 L25 5 L38 9 L48 25 L44 38 L20 40 Z",
+        "M8 37 L6 19 L20 7 L34 5 L46 17 L42 35 L24 41 Z"
+      ];
+
+      // ---------- State ----------
+      var S = {
+        screen:"story1",       // story1 story2 howto tour play law win lose
+        tourStep:0,
+        crossing:1,            // 1..6
+        progress:0,
+        boatX:0.5,
+        hearts:3,
+        laws:0,                // laws in force (0..4)
+        lastOar:null,
+        lastStroke:0,
+        lastRow:0,
+        invulnUntil:0,
+        pauseUntil:0,
+        everProgressed:false,
+        rocks:[],
+        muted:false
+      };
+
+      // ---------- DOM ----------
+      function $(id){ return document.getElementById(id); }
+      var stage=$("stage"), boat=$("boat"), rocksEl=$("rocks"), flashEl=$("flash"),
+          heartsEl=$("hearts"), pipsEl=$("pips"), lawsEl=$("laws"),
+          railMark=$("railMark"), crossLabel=$("crossLabel"),
+          overlay=$("overlay"), card=$("card"), cardKicker=$("cardKicker"),
+          cardTitle=$("cardTitle"), cardBody=$("cardBody"), cardBtn=$("cardBtn"),
+          tourEl=$("tour"), tourCard=$("tourCard"), tourText=$("tourText"), tourBtn=$("tourBtn"),
+          oarLBtn=$("oarL"), oarRBtn=$("oarR"), muteBtn=$("muteBtn"),
+          splash=$("splash"), shadeL=$("shadeL"), shadeR=$("shadeR"), currentFx=$("currentFx");
+
+      var HEART_ON  = '<svg viewBox="0 0 24 22"><path d="M12 20 C6 15 2 11.5 2 7.5 C2 4 4.5 2 7.5 2 C9.5 2 11.2 3 12 4.6 C12.8 3 14.5 2 16.5 2 C19.5 2 22 4 22 7.5 C22 11.5 18 15 12 20 Z" fill="#ff3860" stroke="#10130a" stroke-width="2"/></svg>';
+      var HEART_OFF = '<svg viewBox="0 0 24 22"><path d="M12 20 C6 15 2 11.5 2 7.5 C2 4 4.5 2 7.5 2 C9.5 2 11.2 3 12 4.6 C12.8 3 14.5 2 16.5 2 C19.5 2 22 4 22 7.5 C22 11.5 18 15 12 20 Z" fill="#ffffff" stroke="#10130a" stroke-width="2"/></svg>';
+      var SPK_ON  = '<svg viewBox="0 0 24 24"><path d="M3 9 L3 15 L7 15 L13 20 L13 4 L7 9 Z" fill="#10130a"/><path d="M16 8.5 C17.8 10.2 17.8 13.8 16 15.5" fill="none" stroke="#10130a" stroke-width="2.4" stroke-linecap="round"/><path d="M18.6 6 C21.4 8.8 21.4 15.2 18.6 18" fill="none" stroke="#10130a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+      var SPK_OFF = '<svg viewBox="0 0 24 24"><path d="M3 9 L3 15 L7 15 L13 20 L13 4 L7 9 Z" fill="#10130a"/><path d="M16.5 9.5 L21.5 14.5 M21.5 9.5 L16.5 14.5" stroke="#d4002f" stroke-width="2.6" stroke-linecap="round"/></svg>';
+
+      // ---------- Audio ----------
+      var AC=null;
+      function ac(){
+        if(S.muted) return null;
+        try{
+          if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+          if(AC.state==="suspended") AC.resume();
+          return AC;
+        }catch(e){ return null; }
+      }
+      function tone(freq,dur,type,vol,delay,slideTo){
+        var ctx=ac(); if(!ctx) return;
+        var t=ctx.currentTime+(delay||0);
+        var o=ctx.createOscillator(), g=ctx.createGain();
+        o.type=type||"square"; o.frequency.setValueAtTime(freq,t);
+        if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+        g.gain.setValueAtTime(vol||0.12,t);
+        g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t+dur+0.02);
+      }
+      function sfxStroke(side){ tone(side==="left"?500:640,0.09,"square",0.10); tone(side==="left"?250:320,0.07,"sine",0.08,0.02); }
+      function sfxClean(){ tone(760,0.08,"square",0.10); tone(1010,0.1,"square",0.10,0.06); }
+      function sfxThud(){ tone(110,0.28,"sawtooth",0.22,0,42); tone(60,0.3,"sine",0.25,0,30); }
+      function sfxChime(){ tone(660,0.14,"triangle",0.16); tone(880,0.14,"triangle",0.16,0.1); tone(1320,0.22,"triangle",0.16,0.2); }
+
+      // ---------- Helpers ----------
+      function channel(){
+        return [0.10,0.90];
+      }
+      function clampX(x){
+        var c=channel(); return Math.max(c[0],Math.min(c[1],x));
+      }
+      function flash(text){
+        flashEl.textContent=text;
+        flashEl.classList.remove("go");
+        void flashEl.offsetWidth;
+        flashEl.classList.add("go");
+      }
+      function renderHUD(){
+        var h="";
+        for(var i=0;i<3;i++) h += (i<S.hearts? HEART_ON : '<span class="lost">'+HEART_OFF+"</span>");
+        heartsEl.innerHTML=h;
+        var p="";
+        for(var j=1;j<=6;j++){
+          var cls = j<S.crossing ? "pip done" : (j===S.crossing && S.screen!=="win" ? "pip now" : "pip");
+          if(S.screen==="win") cls="pip done";
+          p += '<div class="'+cls+'"></div>';
+        }
+        pipsEl.innerHTML=p;
+        crossLabel.textContent = "CROSSING "+Math.min(S.crossing,6)+" OF 6";
+        muteBtn.innerHTML = S.muted? SPK_OFF : SPK_ON;
+      }
+      function renderLaws(){
+        if(S.laws<1){ lawsEl.classList.remove("on"); lawsEl.innerHTML=""; return; }
+        lawsEl.classList.add("on");
+        var out="";
+        for(var i=S.laws;i>=1;i--) out += '<span class="lawchip">LAW '+LAWS[i].n+" · "+LAWS[i].name+"</span>";
+        lawsEl.innerHTML=out;
+      }
+      function buildRocks(){
+        rocksEl.innerHTML="";
+        S.rocks = LAYOUTS[S.crossing-1].map(function(r,i){
+          var d=document.createElement("div");
+          d.className="rock";
+          d.innerHTML='<svg viewBox="0 0 52 44"><path d="'+ROCK_PATHS[i%3]+'" fill="#8d99ae" stroke="#10130a" stroke-width="3"/><path d="M16 12 L28 6 L30 14 L18 18 Z" fill="#e8eef7" opacity=".8"/></svg>';
+          rocksEl.appendChild(d);
+          var fogged = (i%2===0);
+          var fel=null;
+          if(fogged){
+            fel=document.createElement("div");
+            fel.className="fogpatch";
+            fel.style.display="none";
+            rocksEl.appendChild(fel);
+          }
+          return { p:r[0], baseX:r[1], x:r[1], phase:i*1.7, resolved:false, el:d, fogged:fogged, fogEl:fel };
+        });
+      }
+      function startCrossing(){
+        S.progress=0; S.boatX=0.5; S.everProgressed=false;
+        S.lastOar=null; S.lastRow=performance.now(); S.invulnUntil=0;
+        buildRocks(); renderHUD(); renderStage(performance.now());
+      }
+      function resetGame(){
+        S.crossing=1; S.hearts=3; S.laws=0;
+        renderLaws(); startCrossing();
+      }
+
+      // ---------- Overlays ----------
+      function showCard(kind,kicker,title,body,btn){
+        card.className="card"+(kind?" "+kind:"");
+        cardKicker.textContent=kicker;
+        cardKicker.style.display = kicker? "" : "none";
+        cardTitle.textContent=title;
+        cardBody.textContent=body;
+        cardBtn.textContent=btn;
+        overlay.classList.add("show");
+      }
+      function hideCard(){ overlay.classList.remove("show"); }
+
+      cardBtn.addEventListener("click",function(){
+        if(S.screen==="story1"){
+          S.screen="story2";
+          showCard("","THE JOB","SIX SOULS WAIT","Six souls wait on the near bank. Row them home before dawn.","CONTINUE");
+        } else if(S.screen==="story2"){
+          S.screen="howto";
+          showCard("","HOW TO ROW","ONE SENTENCE","Tap the oars to row — alternate for a clean stroke, favour one side to steer, and keep off the rocks.","START");
+        } else if(S.screen==="howto"){
+          hideCard(); startTour(1);
+        } else if(S.screen==="law"){
+          hideCard(); S.screen="play";
+          S.crossing++; startCrossing();
+          flash("SOUL "+(S.crossing-1)+" HOME");
+        } else if(S.screen==="win" || S.screen==="lose"){
+          hideCard(); resetGame(); S.screen="play";
+        }
+      });
+
+      // ---------- Tour ----------
+      var TOUR = [
+        { target:"oars",   pos:"top",    btn:"GOT IT", text:"Tap an oar to row. Alternate oars for a clean, fast stroke." },
+        { target:"stage",  pos:"bottom", btn:"GOT IT", text:"Favour one side to steer. The river is full of rocks." },
+        { target:"topbar", pos:"bottom", btn:"ROW",    text:"A rock costs a heart. Drift back to the bank and the soul slips away." }
+      ];
+      var spotEl=null;
+      function startTour(step){
+        S.screen="tour"; S.tourStep=step;
+        var t=TOUR[step-1];
+        if(spotEl) spotEl.classList.remove("spotlight");
+        spotEl = t.target==="oars" ? $("oars") : (t.target==="stage" ? stage : $("topbar"));
+        spotEl.classList.add("spotlight");
+        tourCard.className = t.pos;
+        tourText.textContent=t.text;
+        tourBtn.textContent=t.btn;
+        tourEl.classList.add("show");
+        oarLBtn.disabled=true; oarRBtn.disabled=true;
+      }
+      function endTour(){
+        if(spotEl) spotEl.classList.remove("spotlight");
+        spotEl=null;
+        tourEl.classList.remove("show");
+        oarLBtn.disabled=false; oarRBtn.disabled=false;
+        S.screen="play";
+        S.lastRow=performance.now();
+      }
+      tourBtn.addEventListener("click",function(){
+        if(S.tourStep<3) startTour(S.tourStep+1); else endTour();
+      });
+
+      // ---------- Rowing ----------
+      var BASE=2.6, STEER=0.055, HIT_DIST=0.13;
+      function row(side){
+        if(S.screen!=="play") return;
+        var now=performance.now();
+        if(now < S.pauseUntil) return;
+        if(now - S.lastStroke < 110) return;   // stroke rate cap
+        var clean = S.lastOar && S.lastOar!==side && (now - S.lastStroke) <= 700;
+        var old = S.progress;
+        var gain = clean ? BASE*1.5 : BASE;
+        S.boatX = clampX(S.boatX + (side==="left" ? -STEER : STEER));
+        S.progress = Math.min(100, S.progress + gain);
+        S.lastOar=side; S.lastStroke=now; S.lastRow=now;
+        if(S.progress>2) S.everProgressed=true;
+
+        // splash + button juice
+        var btn = side==="left"? oarLBtn : oarRBtn;
+        btn.classList.add("pressed");
+        setTimeout(function(){ btn.classList.remove("pressed"); },110);
+        splash.classList.remove("go"); void splash.offsetWidth; splash.classList.add("go");
+        boat.style.transform="translate(-50%,0) rotate("+(side==="left"?-4:4)+"deg) scale(1.04)";
+        setTimeout(function(){ boat.style.transform="translate(-50%,0)"; },130);
+
+        if(clean){ sfxClean(); flash("CLEAN!"); } else sfxStroke(side);
+
+        // rock crossings
+        for(var i=0;i<S.rocks.length;i++){
+          var r=S.rocks[i];
+          if(!r.resolved && old < r.p && S.progress >= r.p){
+            r.resolved=true;
+            if(now>=S.invulnUntil && Math.abs(S.boatX - r.x) < HIT_DIST){
+              hitRock(now);
+              if(S.screen!=="play") return;
+            }
+          }
+        }
+        if(S.progress>=100) completeCrossing(now);
+        renderStage(now);
+      }
+      function hitRock(now){
+        S.hearts--;
+        S.progress=Math.max(0,S.progress-12);
+        S.invulnUntil=now+1200;
+        sfxThud();
+        flash("ROCK!");
+        stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+        boat.classList.add("invuln");
+        setTimeout(function(){ boat.classList.remove("invuln"); },1200);
+        renderHUD();
+        if(S.hearts<=0) gameOver(false);
+      }
+      function sweptBack(now){
+        S.hearts--;
+        sfxThud();
+        flash("SWEPT BACK");
+        stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
+        renderHUD();
+        if(S.hearts<=0){ gameOver(false); return; }
+        S.progress=0; S.boatX=0.5; S.everProgressed=false; S.lastRow=now;
+        buildRocks();
+      }
+      function completeCrossing(now){
+        sfxChime();
+        var done=S.crossing;
+        renderHUD();
+        if(done>=6){ gameOver(true); return; }
+        if(done<=3){
+          S.laws=done;
+          renderLaws();
+          S.screen="law";
+          var L=LAWS[done];
+          showCard("law","NEW LAW","LAW "+L.n+" · "+L.name, L.body, "ROW ON");
+        } else {
+          S.pauseUntil=now+900;
+          flash("SOUL "+done+" HOME");
+          setTimeout(function(){
+            if(S.screen!=="play") return;
+            S.crossing=done+1; startCrossing();
+          },900);
+        }
+      }
+      function gameOver(won){
+        S.screen = won? "win" : "lose";
+        renderHUD();
+        if(won) showCard("end-good","","ALL SOULS HOME","Every soul is across. The river rests until tomorrow night.","ROW AGAIN");
+        else showCard("end-bad","","THE RIVER KEEPS THEM","The current took the boat. The souls wait for another oarsman.","RETRY");
+      }
+
+      // ---------- Rendering ----------
+      function renderStage(now){
+        var w = stage.clientWidth;
+        var h = stage.clientHeight;
+        var boatY = h*0.80 - 100;
+        boat.style.left = (S.boatX*w)+"px";
+        boat.style.top = boatY+"px";
+        splash.style.left=(S.boatX*w)+"px";
+        splash.style.top=(boatY+92)+"px";
+        railMark.style.bottom = (6 + (S.progress/100)*(h-30))+"px";
+        // channel shades
+        var c=channel();
+        shadeL.style.width = (c[0]*w)+"px";
+        shadeR.style.width = ((1-c[1])*w)+"px";
+        // current indicator
+        if(S.laws>=1){
+          currentFx.style.display="block";
+          currentFx.textContent = currentDir()>0 ? "» » »" : "« « «";
+        } else currentFx.style.display="none";
+        // rocks
+        for(var i=0;i<S.rocks.length;i++){
+          var r=S.rocks[i];
+          if(S.laws>=2){
+            r.x = Math.max(0.04, Math.min(0.96, r.baseX + Math.sin(now/900 + r.phase)*0.08));
+          } else r.x = r.baseX;
+          var d = r.p - S.progress;
+          var rockTop = (h*0.80 - 50) - d*(h*0.011);
+          var fogActive = S.laws>=3 && r.fogged;
+          var hidden = fogActive && d>18;
+          if(d < -10 || d > 62 || hidden){ r.el.style.display="none"; }
+          else {
+            r.el.style.display="block";
+            r.el.style.left=(r.x*w)+"px";
+            r.el.style.top=rockTop+"px";
+            r.el.style.opacity = r.resolved? "0.45":"1";
+          }
+          // visible fog patch: drifts over a fogged rock, thins as the boat closes in
+          if(r.fogEl){
+            var showFog = fogActive && !r.resolved && d<=62 && d>-10;
+            var fo = d>18 ? 0.95 : Math.max(0,(d-8)/10)*0.95;
+            if(!showFog || fo<=0.02){ r.fogEl.style.display="none"; }
+            else {
+              r.fogEl.style.display="block";
+              r.fogEl.style.opacity=fo.toFixed(2);
+              var drift = Math.sin(now/1500 + r.phase*2.3)*0.018;
+              r.fogEl.style.left=((r.x+drift)*w)+"px";
+              r.fogEl.style.top=rockTop+"px";
+            }
+          }
+        }
+      }
+      function currentDir(){ return S.crossing%2===0 ? 1 : -1; }
+
+      // ---------- Main loop ----------
+      var lastT=performance.now();
+      function loop(now){
+        var dt=Math.min(50, now-lastT); lastT=now;
+        if(S.screen==="play" && now>=S.pauseUntil){
+          // LAW 1: the current
+          if(S.laws>=1) S.boatX = clampX(S.boatX + currentDir()*0.000040*dt);
+          // decay after 2.5s without rowing
+          if(now - S.lastRow > 2500 && S.progress>0){
+            S.progress=Math.max(0, S.progress - 0.0035*dt);
+            if(S.progress<=0 && S.everProgressed) sweptBack(now);
+          }
+        }
+        if(S.screen==="play" || S.screen==="tour" || S.screen==="law") renderStage(now);
+        requestAnimationFrame(loop);
+      }
+
+      // ---------- Input ----------
+      oarLBtn.addEventListener("click",function(){ row("left"); });
+      oarRBtn.addEventListener("click",function(){ row("right"); });
+      muteBtn.addEventListener("click",function(){
+        S.muted=!S.muted; renderHUD();
+        if(!S.muted) sfxStroke("left");
+      });
+      document.addEventListener("keydown",function(e){
+        var k=e.key;
+        if(k==="ArrowLeft"||k==="a"||k==="A"){ e.preventDefault(); row("left"); }
+        else if(k==="ArrowRight"||k==="d"||k==="D"){ e.preventDefault(); row("right"); }
+        else if(k==="m"||k==="M"){ S.muted=!S.muted; renderHUD(); }
+        else if((k==="r"||k==="R") && (S.screen==="win"||S.screen==="lose")){
+          hideCard(); resetGame(); S.screen="play";
+        }
+        else if(k==="Enter" && overlay.classList.contains("show")){ cardBtn.click(); }
+        else if(k==="Enter" && tourEl.classList.contains("show")){ tourBtn.click(); }
+      });
+      window.addEventListener("resize",function(){ renderStage(performance.now()); });
+
+      // ---------- Boot ----------
+      renderHUD(); renderLaws(); startCrossing();
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

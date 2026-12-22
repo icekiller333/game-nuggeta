@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Game — The Last Switchboard (2026-12-07)</title>
+    <style>
+      button { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; overflow: hidden; }
+
+      :root {
+        --bg: #8fe3c8;
+        --panel: #ffffff;
+        --card: #ffffff;
+        --ink: #101014;
+        --line: #101014;
+        --pink: #ff2e88;
+        --yellow: #ffd60a;
+        --gold: #ffb703;
+        --amber: #ff9f1c;
+        --teal: #075e54;
+        --red: #d90429;
+        --dimring: #787d85;
+        --shadow: #101014;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101623;
+          --panel: #232a3a;
+          --card: #2a3247;
+          --ink: #f5f2ea;
+          --line: #05070c;
+          --red: #ff5c73;
+          --dimring: #565d6b;
+          --shadow: #000000;
+        }
+      }
+
+      body {
+        font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        -webkit-tap-highlight-color: transparent;
+      }
+      #app {
+        position: relative;
+        height: 100dvh;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      /* ---------- top bar ---------- */
+      #topbar {
+        flex: none; height: 44px;
+        display: flex; align-items: center; justify-content: space-between;
+        background: var(--panel);
+        border: 3px solid var(--line);
+        box-shadow: 4px 4px 0 var(--shadow);
+        padding: 0 8px;
+      }
+      #hearts { display: flex; gap: 3px; align-items: center; }
+      #hearts svg { width: 24px; height: 24px; display: block; }
+      #hearts .hf { fill: var(--red); stroke: var(--line); stroke-width: 2; }
+      #hearts .hl { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+      #pips { display: flex; gap: 6px; align-items: center; }
+      .pip { width: 13px; height: 13px; border: 2.5px solid var(--line); background: var(--panel); }
+      .pip.on { background: var(--pink); }
+      #muteBtn {
+        width: 40px; height: 40px; min-height: 40px; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--yellow); color: #101014;
+        border: 3px solid #101014; box-shadow: 3px 3px 0 #101014;
+        cursor: pointer;
+      }
+      #muteBtn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #101014; }
+      #muteBtn svg { width: 22px; height: 22px; display: block; }
+      #muteBtn .slash { display: none; }
+      #muteBtn.muted .slash { display: block; }
+      #muteBtn.muted .waves { display: none; }
+
+      /* ---------- laws strip ---------- */
+      #laws {
+        flex: none; height: 26px;
+        display: flex; align-items: center; gap: 6px;
+        overflow: hidden;
+        visibility: hidden;
+      }
+      #laws.show { visibility: visible; }
+      .lawchip {
+        background: var(--yellow); color: #101014;
+        border: 2.5px solid #101014;
+        font-size: 12px; font-weight: 900; letter-spacing: .06em;
+        padding: 2px 8px; white-space: nowrap;
+      }
+
+      /* ---------- message bar ---------- */
+      #msgbar {
+        flex: none; height: 32px;
+        background: #101014; color: var(--yellow);
+        border: 3px solid var(--line);
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+      }
+      #msg { font-size: 16px; font-weight: 900; letter-spacing: .12em; white-space: nowrap; }
+      #msg.pop { animation: msgpop .18s ease-out; }
+      @keyframes msgpop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+      /* ---------- caller cards ---------- */
+      #cards { flex: none; height: 172px; display: flex; flex-direction: column; gap: 8px; }
+      .cardslot { flex: none; height: 82px; }
+      .card {
+        height: 82px; overflow: hidden;
+        background: var(--card); color: var(--ink);
+        border: 3px solid var(--line);
+        box-shadow: 4px 4px 0 var(--shadow);
+        padding: 5px 10px 6px;
+        display: flex; flex-direction: column; gap: 3px;
+      }
+      .card.ghost { visibility: hidden; }
+      .crow1 { display: flex; align-items: center; gap: 8px; height: 19px; overflow: hidden; }
+      .cname { font-size: 15px; font-weight: 900; letter-spacing: .08em; }
+      .cline {
+        font-size: 11px; font-weight: 900; letter-spacing: .05em;
+        background: var(--ink); color: var(--panel); padding: 1px 6px;
+      }
+      .via {
+        display: none;
+        font-size: 11px; font-weight: 900; letter-spacing: .05em;
+        background: var(--amber); color: #101014;
+        border: 2px solid #101014; padding: 0 5px;
+      }
+      .card.relay .via { display: inline-block; }
+      .crow2 { display: flex; align-items: baseline; gap: 10px; height: 31px; overflow: hidden; }
+      .rbig { font-size: 25px; font-weight: 900; letter-spacing: .03em; line-height: 1; }
+      .rbig.flick { animation: flick 1.6s linear infinite; }
+      @keyframes flick {
+        0%, 62% { opacity: 1; }
+        62.5%, 99% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      .rname2 { font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+      .lamp {
+        height: 13px; flex: none;
+        background: #101014; border: 2.5px solid var(--line);
+        overflow: hidden;
+      }
+      .lampfill { height: 100%; width: 100%; background: var(--gold); }
+      .lampfill.low { background: var(--red); }
+
+      /* ---------- switchboard ---------- */
+      #board {
+        position: relative;
+        flex: 1 1 auto; min-height: 0;
+        background: var(--panel);
+        border: 3px solid var(--line);
+        box-shadow: 5px 5px 0 var(--shadow);
+        display: grid;
+        grid-template-columns: 88px 88px 1fr;
+        gap: 6px;
+        padding: 8px;
+        overflow: hidden;
+        touch-action: none;
+      }
+      .col { display: flex; flex-direction: column; align-items: center; justify-content: space-around; min-height: 0; }
+      .jackunit { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .jlabel { font-size: 11px; font-weight: 900; letter-spacing: .1em; color: var(--ink); }
+      .cjack {
+        position: relative; width: 72px; height: 72px; flex: none;
+        cursor: pointer; touch-action: none;
+      }
+      .cjack svg { width: 72px; height: 72px; display: block; pointer-events: none; }
+      .jring { fill: var(--dimring); stroke: var(--line); stroke-width: 3; }
+      .jmid { fill: #2b2b30; stroke: var(--line); stroke-width: 2.5; }
+      .jhole { fill: #060607; }
+      .jscrew { fill: #3c3f45; stroke: var(--line); stroke-width: 1.4; }
+      .cjack.lit .jring { fill: var(--yellow); }
+      .cjack.lit svg { filter: drop-shadow(0 0 9px rgba(255, 214, 10, .95)); }
+      .cjack.armed { outline: 4px solid var(--pink); outline-offset: 2px; }
+      .cjack.relayjack.locked { opacity: .45; }
+      .cjack.relayjack.ready .jring { fill: var(--amber); }
+      .cjack.relayjack.live .jring { fill: var(--amber); }
+      .cjack.relayjack.live svg { filter: drop-shadow(0 0 11px rgba(255, 159, 28, 1)); }
+      .cjack.relayjack.armed { outline: 4px solid var(--pink); outline-offset: 2px; }
+      .chip {
+        position: absolute; top: -7px; right: -7px;
+        width: 22px; height: 22px;
+        background: var(--pink); color: #101014;
+        border: 2.5px solid #101014;
+        font-size: 13px; font-weight: 900;
+        display: none; align-items: center; justify-content: center;
+        pointer-events: none;
+      }
+      .cjack.lit .chip { display: flex; }
+
+      #rooms {
+        display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr;
+        gap: 7px; min-height: 0;
+      }
+      .room {
+        background: var(--teal); color: #ffffff;
+        border: 3px solid var(--line);
+        box-shadow: 3px 3px 0 var(--shadow);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 0; overflow: hidden; cursor: pointer; touch-action: none;
+        padding: 2px;
+      }
+      .room svg { width: 24px; height: 24px; display: block; pointer-events: none; }
+      .room .rring { fill: #d8d2c4; stroke: #060607; stroke-width: 3; }
+      .room .rhole { fill: #060607; }
+      .rnum { font-size: 21px; font-weight: 900; line-height: 1; pointer-events: none; }
+      .rname { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; pointer-events: none; }
+      .room.hit { outline: 4px solid var(--pink); outline-offset: -2px; }
+
+      #cordSvg {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 5; overflow: visible;
+      }
+      #cordShadow, #relayCordShadow { fill: none; stroke: #101014; stroke-width: 10; stroke-linecap: round; }
+      #cordLine, #relayCord { fill: none; stroke: var(--pink); stroke-width: 5.5; stroke-linecap: round; }
+
+      /* ---------- overlays ---------- */
+      #overlay {
+        position: absolute; inset: 0; z-index: 40;
+        background: rgba(6, 8, 12, .55);
+        display: none; align-items: center; justify-content: center;
+        padding: 16px;
+      }
+      #overlay.show { display: flex; }
+      #panel {
+        background: var(--panel); color: var(--ink);
+        border: 4px solid var(--line);
+        box-shadow: 8px 8px 0 var(--shadow);
+        max-width: 330px; width: 100%;
+        padding: 20px 18px 18px;
+        text-align: center;
+      }
+      #panelKicker { font-size: 12px; font-weight: 900; letter-spacing: .22em; min-height: 15px; }
+      #panelTitle { font-size: 31px; font-weight: 900; line-height: 1.05; letter-spacing: .02em; margin: 4px 0 8px; }
+      #panelBody { font-size: 17px; font-weight: 600; line-height: 1.4; margin: 0 0 16px; }
+      #panelBody:empty { margin: 0; }
+      .bigbtn {
+        background: var(--yellow); color: #101014;
+        border: 3.5px solid #101014; box-shadow: 4px 4px 0 #101014;
+        font-family: inherit; font-size: 17px; font-weight: 900; letter-spacing: .1em;
+        padding: 9px 26px; min-height: 44px; cursor: pointer;
+      }
+      .bigbtn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #101014; }
+
+      #tourbar {
+        position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 45;
+        background: var(--panel); color: var(--ink);
+        border: 4px solid var(--line);
+        box-shadow: 6px 6px 0 var(--shadow);
+        padding: 12px 14px;
+        display: none; align-items: center; gap: 12px;
+      }
+      #tourbar.show { display: flex; }
+      #tourText { flex: 1; font-size: 16px; font-weight: 700; line-height: 1.35; margin: 0; }
+      .spot {
+        position: relative; z-index: 42;
+        outline: 4px solid var(--pink); outline-offset: 3px;
+        box-shadow: 0 0 0 7px rgba(255, 214, 10, .85);
+      }
+
+      #flash {
+        position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0;
+        background-image: repeating-linear-gradient(0deg, rgba(217,4,41,.6) 0 7px, rgba(6,6,8,.65) 7px 14px);
+      }
+      #fx { position: absolute; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; }
+      .particle { position: absolute; width: 9px; height: 9px; border: 2px solid #101014; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="topbar">
+        <div id="hearts" aria-label="Hearts"></div>
+        <div id="pips" aria-label="Callers connected"></div>
+        <button id="muteBtn" type="button" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9v6h4l5 4V5L7 9H3z" fill="#101014"/>
+            <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#101014" stroke-width="2.2" stroke-linecap="round"/>
+            <path class="slash" d="M4 4l16 16" stroke="#d90429" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="laws" aria-label="Laws"></div>
+
+      <div id="msgbar"><span id="msg"></span></div>
+
+      <div id="cards">
+        <div class="cardslot" id="cardSlotA"></div>
+        <div class="cardslot" id="cardSlotB"></div>
+      </div>
+
+      <div id="board">
+        <div class="col" id="callerCol">
+          <div class="jackunit">
+            <div class="cjack" id="jackA" role="button" aria-label="Caller jack 1">
+              <svg viewBox="0 0 64 64"><circle class="jring" cx="32" cy="32" r="28"/><circle class="jmid" cx="32" cy="32" r="18.5"/><circle class="jhole" cx="32" cy="32" r="8.5"/><circle class="jscrew" cx="11" cy="11" r="3"/><circle class="jscrew" cx="53" cy="11" r="3"/><circle class="jscrew" cx="11" cy="53" r="3"/><circle class="jscrew" cx="53" cy="53" r="3"/></svg>
+              <span class="chip">1</span>
+            </div>
+            <div class="jlabel">LINE 1</div>
+          </div>
+          <div class="jackunit">
+            <div class="cjack" id="jackB" role="button" aria-label="Caller jack 2">
+              <svg viewBox="0 0 64 64"><circle class="jring" cx="32" cy="32" r="28"/><circle class="jmid" cx="32" cy="32" r="18.5"/><circle class="jhole" cx="32" cy="32" r="8.5"/><circle class="jscrew" cx="11" cy="11" r="3"/><circle class="jscrew" cx="53" cy="11" r="3"/><circle class="jscrew" cx="11" cy="53" r="3"/><circle class="jscrew" cx="53" cy="53" r="3"/></svg>
+              <span class="chip">2</span>
+            </div>
+            <div class="jlabel">LINE 2</div>
+          </div>
+        </div>
+
+        <div class="col" id="relayCol">
+          <div class="jackunit">
+            <div class="cjack relayjack locked" id="jackRelay" role="button" aria-label="Relay jack">
+              <svg viewBox="0 0 64 64"><circle class="jring" cx="32" cy="32" r="28"/><circle class="jmid" cx="32" cy="32" r="18.5"/><circle class="jhole" cx="32" cy="32" r="8.5"/><circle class="jscrew" cx="11" cy="11" r="3"/><circle class="jscrew" cx="53" cy="11" r="3"/><circle class="jscrew" cx="11" cy="53" r="3"/><circle class="jscrew" cx="53" cy="53" r="3"/></svg>
+            </div>
+            <div class="jlabel">RELAY</div>
+          </div>
+        </div>
+
+        <div id="rooms"></div>
+
+        <svg id="cordSvg" aria-hidden="true">
+          <path id="relayCordShadow" d="" style="display:none"/>
+          <path id="relayCord" d="" style="display:none"/>
+          <path id="cordShadow" d="" style="display:none"/>
+          <path id="cordLine" d="" style="display:none"/>
+        </svg>
+      </div>
+
+      <div id="tourbar">
+        <p id="tourText"></p>
+        <button class="bigbtn" id="tourBtn" type="button">NEXT</button>
+      </div>
+
+      <div id="overlay">
+        <div id="panel">
+          <div id="panelKicker"></div>
+          <div id="panelTitle"></div>
+          <p id="panelBody"></p>
+          <button class="bigbtn" id="panelBtn" type="button">NEXT</button>
+        </div>
+      </div>
+
+      <div id="flash"></div>
+      <div id="fx"></div>
+    </div>
+
+    <script>
+      var $ = function (id) { return document.getElementById(id); };
+
+      var ROOMS = { 1: "BALLROOM", 2: "KITCHEN", 3: "ATTIC", 4: "CELLAR", 5: "GARDEN", 6: "ROOF" };
+      var DEFS = [
+        { name: "VELVET",  room: 4, relay: false },
+        { name: "CAPTAIN", room: 2, relay: false },
+        { name: "TOM",     room: 6, relay: false },
+        { name: "IVY",     room: 1, relay: false },
+        { name: "HOLLOW",  room: 3, relay: true  },
+        { name: "MABEL",   room: 5, relay: false }
+      ];
+      var LAMP_MS = 14000;
+      var LAW_DEFS = {
+        1: { title: "TWO LINES", body: "Callers arrive in pairs now. Both lamps burn." },
+        2: { title: "RELAY",    body: "One caller per pair must go through the RELAY jack first." },
+        3: { title: "FLICKER",  body: "The card's room number flickers. Read it when lit." }
+      };
+
+      var phase = "story";       // story | howto | tour | play | law | win | lose
+      var storyStep = 1;
+      var tourStep = 0;
+      var connected = 0;
+      var resolved = 0;
+      var hearts = 3;
+      var muted = false;
+      var lawsArr = [];          // titles, newest first
+      var F = { two: false, relay: false, flicker: false };
+      var active = [];           // caller objects
+      var selected = null;       // slot 'A' | 'B' | null
+      var drag = null;           // {caller, fromRelay, sx, sy, moved}
+      var panelAction = null;
+      var afterLaw = null;
+      var ended = false;
+
+      var msgEl = $("msg"), boardEl = $("board"), overlayEl = $("overlay");
+      var jackEls = { A: $("jackA"), B: $("jackB") };
+      var relayEl = $("jackRelay");
+      var cardSlots = { A: $("cardSlotA"), B: $("cardSlotB") };
+      var roomEls = {};
+
+      /* ---------------- audio ---------------- */
+      var ac = null;
+      function tone(freq, dur, type, delay, vol) {
+        try {
+          if (muted) return;
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!ac) ac = new Ctx();
+          if (ac.state === "suspended") ac.resume();
+          var t = ac.currentTime + (delay || 0);
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = type || "sine";
+          o.frequency.value = freq;
+          g.gain.setValueAtTime(vol || 0.12, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(t); o.stop(t + dur + 0.03);
+        } catch (e) { /* audio is best-effort */ }
+      }
+      function sndClick() { tone(1150, 0.05, "square", 0, 0.07); }
+      function sndChime() { tone(880, 0.12, "sine", 0, 0.13); tone(1318, 0.2, "sine", 0.09, 0.13); }
+      function sndBuzz()  { tone(150, 0.25, "sawtooth", 0, 0.14); tone(110, 0.25, "sawtooth", 0.02, 0.1); }
+      function sndSnap()  { tone(300, 0.07, "square", 0, 0.1); }
+      function sndDie()   { tone(392, 0.28, "triangle", 0, 0.13); tone(196, 0.42, "triangle", 0.16, 0.13); }
+
+      /* ---------------- static renders ---------------- */
+      (function buildRooms() {
+        var html = "";
+        var order = [1, 2, 3, 4, 5, 6];
+        for (var i = 0; i < order.length; i++) {
+          var n = order[i];
+          html += '<div class="room" id="room' + n + '" data-room="' + n + '" role="button" aria-label="Room ' + n + ' ' + ROOMS[n] + '">'
+            + '<svg viewBox="0 0 64 64"><circle class="rring" cx="32" cy="32" r="27"/><circle class="rhole" cx="32" cy="32" r="11"/></svg>'
+            + '<div class="rnum">' + n + '</div><div class="rname">' + ROOMS[n] + '</div></div>';
+        }
+        $("rooms").innerHTML = html;
+        for (var j = 1; j <= 6; j++) roomEls[j] = $("room" + j);
+      })();
+
+      function heartSVG(filled) {
+        return '<svg viewBox="0 0 24 24"><path class="' + (filled ? "hf" : "hl") + '" d="M12 21C7 16.5 3 13 3 8.8 3 5.9 5.2 4 7.7 4c1.7 0 3.3.9 4.3 2.4C13 4.9 14.6 4 16.3 4 18.8 4 21 5.9 21 8.8c0 4.2-4 7.7-9 12.2z"/></svg>';
+      }
+      function renderHearts() {
+        var h = "";
+        for (var i = 0; i < 3; i++) h += heartSVG(i < hearts);
+        $("hearts").innerHTML = h;
+      }
+      function renderPips() {
+        var h = "";
+        for (var i = 0; i < 6; i++) h += '<div class="pip' + (i < connected ? " on" : "") + '"></div>';
+        $("pips").innerHTML = h;
+      }
+      function renderLaws() {
+        var el = $("laws");
+        el.innerHTML = lawsArr.map(function (t) { return '<span class="lawchip">' + t + '</span>'; }).join("");
+        el.className = lawsArr.length ? "show" : "";
+        el.id = "laws";
+      }
+      function setMsg(t) {
+        msgEl.textContent = t;
+        msgEl.className = "";
+        void msgEl.offsetWidth;
+        if (t) msgEl.className = "pop";
+      }
+
+      /* ---------------- callers ---------------- */
+      function callerBySlot(slot) {
+        for (var i = 0; i < active.length; i++) if (active[i].slot === slot) return active[i];
+        return null;
+      }
+      function spawnCaller(idx, slot) {
+        var d = DEFS[idx];
+        var c = {
+          idx: idx, slot: slot, name: d.name, room: d.room,
+          relay: d.relay, lampMs: LAMP_MS, relayLive: false
+        };
+        active.push(c);
+        var lineNo = slot === "A" ? 1 : 2;
+        cardSlots[slot].innerHTML =
+          '<div class="card' + (c.relay ? " relay" : "") + '">'
+          + '<div class="crow1"><span class="cname">' + c.name + '</span>'
+          + '<span class="cline">LINE ' + lineNo + '</span>'
+          + '<span class="via">VIA RELAY</span></div>'
+          + '<div class="crow2"><span class="rbig' + ((F.flicker && idx === 5) ? " flick" : "") + '">ROOM ' + c.room + '</span>'
+          + '<span class="rname2">' + ROOMS[c.room] + '</span></div>'
+          + '<div class="lamp"><div class="lampfill"></div></div>'
+          + '</div>';
+        c.cardEl = cardSlots[slot].firstChild;
+        c.fillEl = c.cardEl.querySelector(".lampfill");
+        jackEls[slot].classList.add("lit");
+        renderRelay();
+        return c;
+      }
+      function despawnCard(c) {
+        cardSlots[c.slot].innerHTML = '<div class="card ghost"></div>';
+        jackEls[c.slot].classList.remove("lit");
+        jackEls[c.slot].classList.remove("armed");
+      }
+      function renderLamp(c) {
+        if (!c.fillEl) return;
+        var pct = Math.max(0, c.lampMs / LAMP_MS * 100);
+        c.fillEl.style.width = pct + "%";
+        if (c.lampMs <= 4000) c.fillEl.classList.add("low"); else c.fillEl.classList.remove("low");
+      }
+      function renderRelay() {
+        var live = null, hasRelayCaller = false;
+        for (var i = 0; i < active.length; i++) {
+          if (active[i].relayLive) live = active[i];
+          if (active[i].relay && !active[i].relayLive) hasRelayCaller = true;
+        }
+        relayEl.classList.remove("locked", "ready", "live");
+        if (!F.relay) relayEl.classList.add("locked");
+        else if (live) relayEl.classList.add("live");
+        else relayEl.classList.add("ready");
+        var sh = $("relayCordShadow"), ln = $("relayCord");
+        if (live) {
+          var a = centerOf(jackEls[live.slot]), b = centerOf(relayEl);
+          var d = cordPath(a, b);
+          sh.setAttribute("d", d); ln.setAttribute("d", d);
+          sh.style.display = ""; ln.style.display = "";
+        } else {
+          sh.style.display = "none"; ln.style.display = "none";
+        }
+      }
+
+      /* ---------------- geometry / cord ---------------- */
+      function centerOf(el) {
+        var b = boardEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+        return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2 };
+      }
+      function boardPoint(e) {
+        var b = boardEl.getBoundingClientRect();
+        return { x: e.clientX - b.left, y: e.clientY - b.top };
+      }
+      function cordPath(a, b) {
+        var mx = (a.x + b.x) / 2, my = Math.max(a.y, b.y) + 34;
+        return "M " + a.x + " " + a.y + " Q " + mx + " " + my + " " + b.x + " " + b.y;
+      }
+      function drawDragCord() {
+        var sh = $("cordShadow"), ln = $("cordLine");
+        if (!drag || !drag.moved) { sh.style.display = "none"; ln.style.display = "none"; return; }
+        var src = drag.fromRelay ? centerOf(relayEl) : centerOf(jackEls[drag.caller.slot]);
+        var d = cordPath(src, drag.pt);
+        sh.setAttribute("d", d); ln.setAttribute("d", d);
+        sh.style.display = ""; ln.style.display = "";
+      }
+      function hitRoom(pt) {
+        for (var n = 1; n <= 6; n++) {
+          var r = roomEls[n].getBoundingClientRect(), b = boardEl.getBoundingClientRect();
+          var x = pt.x + b.left, y = pt.y + b.top;
+          if (x >= r.left - 5 && x <= r.right + 5 && y >= r.top - 5 && y <= r.bottom + 5) return n;
+        }
+        return 0;
+      }
+      function hitRelay(pt) {
+        var r = relayEl.getBoundingClientRect(), b = boardEl.getBoundingClientRect();
+        var x = pt.x + b.left, y = pt.y + b.top;
+        return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6;
+      }
+
+      /* ---------------- juice ---------------- */
+      function burst(el, colors) {
+        try {
+          var app = $("app").getBoundingClientRect(), r = el.getBoundingClientRect();
+          var cx = r.left - app.left + r.width / 2, cy = r.top - app.top + r.height / 2;
+          var fx = $("fx");
+          for (var i = 0; i < 12; i++) {
+            var p = document.createElement("div");
+            p.className = "particle";
+            p.style.background = colors[i % colors.length];
+            p.style.left = cx + "px"; p.style.top = cy + "px";
+            fx.appendChild(p);
+            var ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.5;
+            var dist = 42 + Math.random() * 46;
+            var dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 12;
+            var anim = p.animate([
+              { transform: "translate(-50%,-50%) rotate(0deg)", opacity: 1 },
+              { transform: "translate(" + (dx - 4) + "px," + (dy - 4) + "px) rotate(" + (Math.random() * 260 - 130) + "deg)", opacity: 0 }
+            ], { duration: 480 + Math.random() * 220, easing: "cubic-bezier(.1,.8,.3,1)" });
+            (function (node) { anim.onfinish = function () { node.remove(); }; })(p);
+          }
+        } catch (e) { /* juice is best-effort */ }
+      }
+      function flashShake() {
+        try {
+          var f = $("flash");
+          f.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.25 }, { opacity: 0 }], { duration: 340, easing: "ease-out" });
+          boardEl.animate([
+            { transform: "translate(0,0)" }, { transform: "translate(-7px,2px)" },
+            { transform: "translate(6px,-2px)" }, { transform: "translate(-5px,-1px)" },
+            { transform: "translate(4px,1px)" }, { transform: "translate(0,0)" }
+          ], { duration: 320, easing: "ease-in-out" });
+        } catch (e) { /* juice is best-effort */ }
+      }
+
+      /* ---------------- game flow ---------------- */
+      function showPanel(kicker, title, body, btnText, action) {
+        $("panelKicker").textContent = kicker || "";
+        $("panelTitle").textContent = title || "";
+        $("panelTitle").style.display = title ? "" : "none";
+        $("panelBody").textContent = body || "";
+        $("panelBtn").textContent = btnText;
+        panelAction = action;
+        overlayEl.classList.add("show");
+      }
+      function hidePanel() { overlayEl.classList.remove("show"); panelAction = null; }
+
+      function showStory() {
+        phase = "story";
+        if (storyStep === 1) {
+          showPanel("", "", "The Starlight Exchange went dead years ago. Tonight the board lights up again.", "NEXT", function () {
+            storyStep = 2; showStory();
+          });
+        } else {
+          showPanel("", "", "The ghosts still want to talk. You are the last operator.", "NEXT", function () {
+            phase = "howto";
+            showPanel("", "", "Drag a cord from the lit caller jack to the room jack on their card before the lamp dies.", "START", function () {
+              hidePanel();
+              spawnCaller(0, "A");
+              startTour();
+            });
+          });
+        }
+      }
+
+      var TOUR = [
+        { text: "This jack is lit. Drag a cord from it.", target: function () { return jackEls.A; } },
+        { text: "The card says which room they want.", target: function () { return cardSlots.A.firstChild; } },
+        { text: "The lamp is their patience. It burns down.", target: function () { var c = callerBySlot("A"); return c && c.cardEl ? c.cardEl.querySelector(".lamp") : null; } }
+      ];
+      function startTour() {
+        phase = "tour"; tourStep = 1; applyTour();
+      }
+      function clearSpots() {
+        var s = document.querySelectorAll(".spot");
+        for (var i = 0; i < s.length; i++) s[i].classList.remove("spot");
+      }
+      function applyTour() {
+        clearSpots();
+        var step = TOUR[tourStep - 1];
+        if (!step) return;
+        var t = step.target();
+        if (t) t.classList.add("spot");
+        $("tourText").textContent = step.text;
+        $("tourBtn").textContent = tourStep === 3 ? "START" : "NEXT";
+        $("tourbar").classList.add("show");
+      }
+      function tourNext() {
+        if (phase !== "tour") return;
+        sndClick();
+        if (tourStep >= 3) {
+          clearSpots();
+          $("tourbar").classList.remove("show");
+          tourStep = 0;
+          phase = "play";
+          return;
+        }
+        tourStep++;
+        applyTour();
+      }
+
+      function showLaw(n, cb) {
+        phase = "law";
+        var def = LAW_DEFS[n];
+        lawsArr.unshift(def.title);
+        if (n === 1) F.two = true;
+        if (n === 2) F.relay = true;
+        if (n === 3) {
+          F.flicker = true;
+          var c6 = null;
+          for (var i = 0; i < active.length; i++) if (active[i].idx === 5) c6 = active[i];
+          if (c6 && c6.cardEl) c6.cardEl.querySelector(".rbig").classList.add("flick");
+        }
+        renderLaws();
+        renderRelay();
+        afterLaw = cb || null;
+        showPanel("LAW " + n, def.title, def.body, "CONTINUE", function () {
+          hidePanel();
+          phase = "play";
+          var f = afterLaw; afterLaw = null;
+          if (f) f();
+        });
+      }
+
+      function advanceWave() {
+        if (ended) return;
+        if (resolved >= 6) { finishRun(); return; }
+        if (resolved === 1) { spawnCaller(1, "A"); return; }
+        if (resolved === 2) {
+          showLaw(1, function () { spawnCaller(2, "A"); spawnCaller(3, "B"); });
+          return;
+        }
+        if (resolved === 4) {
+          showLaw(2, function () { spawnCaller(4, "A"); spawnCaller(5, "B"); });
+          return;
+        }
+      }
+      function finishRun() {
+        if (connected >= 6) endGame("win");
+        else endGame("quiet");
+      }
+      function endGame(kind) {
+        if (ended) return;
+        ended = true;
+        selected = null; drag = null; drawDragCord();
+        clearArmed();
+        if (kind === "win") {
+          phase = "win";
+          showPanel("", "ALL LINES THROUGH", "THE EXCHANGE HUMS AGAIN", "RETRY", retry);
+        } else if (kind === "lose") {
+          phase = "lose";
+          showPanel("", "TAKEN BY THE STATIC", "CONNECTED " + connected + " OF 6", "RETRY", retry);
+        } else {
+          phase = "lose";
+          showPanel("", "THE LINES GO QUIET", "CONNECTED " + connected + " OF 6", "RETRY", retry);
+        }
+      }
+      function retry() {
+        connected = 0; resolved = 0; hearts = 3;
+        lawsArr = []; F = { two: false, relay: false, flicker: false };
+        active = []; selected = null; drag = null; ended = false;
+        cardSlots.A.innerHTML = '<div class="card ghost"></div>';
+        cardSlots.B.innerHTML = '<div class="card ghost"></div>';
+        jackEls.A.classList.remove("lit", "armed");
+        jackEls.B.classList.remove("lit", "armed");
+        renderHearts(); renderPips(); renderLaws(); renderRelay();
+        setMsg("");
+        hidePanel();
+        phase = "play";
+        spawnCaller(0, "A");
+      }
+
+      function resolveCaller(c) {
+        active = active.filter(function (x) { return x !== c; });
+        resolved++;
+        if (selected === c.slot) selected = null;
+        despawnCard(c);
+        renderRelay();
+        if (ended) return;
+        if (hearts <= 0) { endGame("lose"); return; }
+        if (c.idx === 4 && !F.flicker) {
+          var mabelActive = false;
+          for (var i = 0; i < active.length; i++) if (active[i].idx === 5) mabelActive = true;
+          if (mabelActive) {
+            showLaw(3, function () { if (resolved >= 6) finishRun(); });
+            return;
+          }
+        }
+        if (active.length === 0) advanceWave();
+      }
+
+      function loseHeart() {
+        hearts--;
+        renderHearts();
+      }
+
+      function connectCaller(c, roomN) {
+        connected++;
+        renderPips();
+        setMsg("CONNECTED!");
+        sndChime();
+        burst(roomEls[roomN], ["#ff2e88", "#ffd60a", "#8fe3c8"]);
+        resolveCaller(c);
+      }
+      function wrongPlug() {
+        loseHeart();
+        setMsg("WRONG ROOM");
+        sndBuzz();
+        flashShake();
+        if (hearts <= 0) endGame("lose");
+      }
+      function plugToRoom(c, n) {
+        if (!c) return;
+        if (c.relay && !c.relayLive) {
+          setMsg("NEEDS RELAY");
+          sndSnap();
+          return;
+        }
+        if (n === c.room) connectCaller(c, n);
+        else wrongPlug();
+      }
+      function plugToRelay(c) {
+        if (!c || !F.relay) return;
+        if (c.relay && !c.relayLive) {
+          c.relayLive = true;
+          selected = c.slot;
+          renderRelay();
+          setMsg("RELAY LIVE");
+          sndClick();
+          burst(relayEl, ["#ff9f1c", "#ffd60a"]);
+        }
+      }
+      function onTimeout(c) {
+        if (active.indexOf(c) === -1) return;
+        loseHeart();
+        setMsg("LINE DIED");
+        sndDie();
+        flashShake();
+        resolveCaller(c);
+      }
+
+      /* ---------------- lamp loop ---------------- */
+      setInterval(function () {
+        if (phase !== "play") return;
+        var dead = [];
+        for (var i = 0; i < active.length; i++) {
+          var c = active[i];
+          c.lampMs -= 100;
+          if (c.lampMs <= 0) { c.lampMs = 0; dead.push(c); }
+          renderLamp(c);
+        }
+        for (var j = 0; j < dead.length; j++) onTimeout(dead[j]);
+      }, 100);
+
+      /* ---------------- input: pointer ---------------- */
+      function clearArmed() {
+        jackEls.A.classList.remove("armed");
+        jackEls.B.classList.remove("armed");
+        relayEl.classList.remove("armed");
+      }
+      function arm(c, fromRelay) {
+        selected = c ? c.slot : null;
+        clearArmed();
+        if (c) {
+          if (fromRelay) relayEl.classList.add("armed");
+          else jackEls[c.slot].classList.add("armed");
+        }
+      }
+      function beginDrag(c, fromRelay, e) {
+        drag = { caller: c, fromRelay: fromRelay, sx: e.clientX, sy: e.clientY, moved: false, pt: boardPoint(e) };
+      }
+      jackEls.A.addEventListener("pointerdown", function (e) {
+        if (phase !== "tour" && phase !== "play") return;
+        if (phase !== "play") return;
+        var c = callerBySlot("A");
+        if (c) { e.preventDefault(); beginDrag(c, false, e); }
+      });
+      jackEls.B.addEventListener("pointerdown", function (e) {
+        if (phase !== "play") return;
+        var c = callerBySlot("B");
+        if (c) { e.preventDefault(); beginDrag(c, false, e); }
+      });
+      relayEl.addEventListener("pointerdown", function (e) {
+        if (phase !== "play" || !F.relay) return;
+        var live = null, i;
+        for (i = 0; i < active.length; i++) if (active[i].relayLive) live = active[i];
+        if (live) { e.preventDefault(); beginDrag(live, true, e); return; }
+        var sel = selected ? callerBySlot(selected) : null;
+        if (sel && sel.relay && !sel.relayLive) { e.preventDefault(); plugToRelay(sel); }
+      });
+      Object.keys(roomEls).forEach(function (k) {
+        roomEls[k].addEventListener("pointerdown", function (e) {
+          if (phase !== "play") return;
+          if (drag) return;
+          if (selected) {
+            e.preventDefault();
+            plugToRoom(callerBySlot(selected), parseInt(k, 10));
+          }
+        });
+      });
+      window.addEventListener("pointermove", function (e) {
+        if (!drag) return;
+        drag.pt = boardPoint(e);
+        if (Math.abs(e.clientX - drag.sx) > 8 || Math.abs(e.clientY - drag.sy) > 8) drag.moved = true;
+        drawDragCord();
+      });
+      window.addEventListener("pointerup", function (e) {
+        if (!drag) return;
+        var d = drag; drag = null;
+        $("cordShadow").style.display = "none";
+        $("cordLine").style.display = "none";
+        if (phase !== "play") return;
+        var pt = boardPoint(e);
+        if (!d.moved) {
+          // tap: arm the source
+          arm(d.caller, d.fromRelay);
+          sndClick();
+          return;
+        }
+        if (!d.fromRelay && hitRelay(pt)) { plugToRelay(d.caller); return; }
+        var n = hitRoom(pt);
+        if (n) plugToRoom(d.caller, n);
+      });
+      window.addEventListener("pointercancel", function () {
+        drag = null;
+        $("cordShadow").style.display = "none";
+        $("cordLine").style.display = "none";
+      });
+
+      /* ---------------- input: keyboard ---------------- */
+      window.addEventListener("keydown", function (e) {
+        if (phase !== "play") return;
+        var k = e.key;
+        if (k === "Escape") { selected = null; clearArmed(); return; }
+        if (!/^[0-9]$/.test(k)) return;
+        var d = parseInt(k, 10);
+        if (selected === null) {
+          if (d === 1 && callerBySlot("A")) { arm(callerBySlot("A"), false); sndClick(); }
+          else if (d === 2 && callerBySlot("B")) { arm(callerBySlot("B"), false); sndClick(); }
+          return;
+        }
+        var c = callerBySlot(selected);
+        if (!c) { selected = null; clearArmed(); return; }
+        if (d === 0) { plugToRelay(c); return; }
+        if (d >= 1 && d <= 6) plugToRoom(c, d);
+      });
+
+      /* ---------------- chrome buttons ---------------- */
+      $("panelBtn").addEventListener("click", function () { if (panelAction) { sndClick(); panelAction(); } });
+      $("tourBtn").addEventListener("click", tourNext);
+      $("muteBtn").addEventListener("click", function () {
+        muted = !muted;
+        $("muteBtn").classList.toggle("muted", muted);
+        $("muteBtn").setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+        if (!muted) sndClick();
+      });
+      window.addEventListener("resize", renderRelay);
+
+      /* ---------------- init ---------------- */
+      cardSlots.A.innerHTML = '<div class="card ghost"></div>';
+      cardSlots.B.innerHTML = '<div class="card ghost"></div>';
+      renderHearts();
+      renderPips();
+      renderLaws();
+      renderRelay();
+      showStory();
+
+      /* ---------------- probing hooks ---------------- */
+      window.S = {};
+      Object.defineProperties(window.S, {
+        phase:     { get: function () { return phase; } },
+        connected: { get: function () { return connected; } },
+        resolved:  { get: function () { return resolved; } },
+        hearts:    { get: function () { return hearts; } },
+        laws:      { get: function () { return lawsArr.slice(); } },
+        tourStep:  { get: function () { return tourStep; } },
+        muted:     { get: function () { return muted; } },
+        active:    { get: function () {
+          return active.map(function (c) {
+            return {
+              slot: c.slot, name: c.name, room: c.room,
+              relay: !!c.relay, lampSecs: Math.round(c.lampMs / 100) / 10,
+              relayLive: !!c.relayLive
+            };
+          });
+        } },
+        selected:  { get: function () { return selected; } },
+        message:   { get: function () { return msgEl.textContent; } }
+      });
+    </script>
+  </body>
+</html>

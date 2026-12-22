@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Daily Game — The Sleepwalker's Bridge (2026-12-13)</title>
+<style>
+  :root{
+    --bg:#FFD21F; --panel:#FFF8E7; --ink:#141414; --line:#141414;
+    --pink:#FF5C96; --pink-soft:#FFC2D9; --teal:#00A896; --teal-deep:#0B6E63;
+    --gold:#FFB800; --red:#E63946; --wood:#B07A3F;
+    --shadow:#141414;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1B1B38; --panel:#2C2C52; --ink:#FFF6DE; --line:#FFF6DE;
+      --pink:#FF7FAD; --pink-soft:#7A3355; --teal:#2DD4BF; --teal-deep:#5EEAD4;
+      --gold:#FFC93C; --red:#FF6B7A; --shadow:#000000;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Arial Black","Segoe UI",Arial,sans-serif;
+    overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{min-height:2.75rem; font-family:inherit; cursor:pointer;}
+  #app{
+    position:relative; height:100dvh; max-width:520px; margin:0 auto;
+    display:flex; flex-direction:column; gap:8px; padding:8px;
+    overflow:hidden;
+  }
+  .panel{
+    background:var(--panel); border:3px solid var(--line);
+    box-shadow:5px 5px 0 var(--shadow);
+  }
+  /* ---------- top bar ---------- */
+  #topbar{
+    flex:0 0 54px; display:flex; align-items:center; gap:8px; padding:4px 10px;
+    overflow:hidden;
+  }
+  #topbar .title{font-size:15px; line-height:1.05; letter-spacing:.2px; flex:1 1 auto; min-width:0;}
+  #topbar .title small{display:block; font-size:10px; font-family:Arial,sans-serif; font-weight:700; letter-spacing:1px;}
+  #hearts{display:flex; gap:2px; flex:0 0 auto; font-size:22px; line-height:1;}
+  #hearts .h{color:var(--red);}
+  #hearts .h.lost{color:#8a8a8a;}
+  @media (prefers-color-scheme: dark){ #hearts .h.lost{color:#6d6d8f;} }
+  #muteBtn{
+    flex:0 0 auto; min-width:44px; padding:0 8px; font-size:18px;
+    background:var(--teal); color:#06231F; border:3px solid var(--line);
+    box-shadow:3px 3px 0 var(--shadow);
+  }
+  @media (prefers-color-scheme: dark){ #muteBtn{color:#06231F;} }
+  /* ---------- message bar ---------- */
+  #msgbar{
+    flex:0 0 46px; display:flex; align-items:center; padding:4px 10px;
+    font-family:Arial,sans-serif; font-weight:700; font-size:14px; line-height:1.2;
+    background:var(--ink); color:var(--panel); border:3px solid var(--line);
+    box-shadow:5px 5px 0 var(--shadow); overflow:hidden;
+  }
+  @media (prefers-color-scheme: dark){ #msgbar{background:var(--panel); color:var(--ink);} }
+  /* ---------- scene ---------- */
+  #sceneWrap{flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
+    background:linear-gradient(to bottom,#232C6B 0%,#232C6B 50%,#0E7C86 50%,#0E7C86 100%);}
+  #sceneWrap.shake{animation:shake .45s linear;}
+  @keyframes shake{
+    0%,100%{transform:translate(0,0);} 15%{transform:translate(-7px,2px);}
+    30%{transform:translate(6px,-2px);} 45%{transform:translate(-5px,-1px);}
+    60%{transform:translate(5px,2px);} 75%{transform:translate(-3px,0);}
+  }
+  #flash{
+    position:absolute; inset:0; background:#E63946; opacity:0; pointer-events:none; z-index:5;
+  }
+  #flash.on{animation:flashA .5s ease-out;}
+  @keyframes flashA{0%{opacity:.55;}100%{opacity:0;}}
+  #scene{width:100%; height:100%; display:block;}
+  .tilehit{cursor:pointer;}
+  /* ---------- plank bar ---------- */
+  #plankbar{
+    flex:0 0 46px; display:flex; align-items:center; gap:8px; padding:4px 10px; overflow:hidden;
+  }
+  #plankbar .lbl{font-size:12px; flex:0 0 auto;}
+  #pips{display:flex; gap:4px; flex:0 0 auto;}
+  .pip{width:22px; height:14px; background:var(--wood); border:2px solid var(--line);}
+  .pip.used{background:transparent; opacity:.35;}
+  #plankbar .hint{margin-left:auto; font-family:Arial,sans-serif; font-weight:700; font-size:11px; text-align:right; flex:0 1 auto;}
+  /* ---------- laws strip ---------- */
+  #laws{
+    flex:0 0 40px; display:flex; align-items:center; gap:6px; padding:4px 8px; overflow:hidden;
+  }
+  #laws .lbl{font-size:11px; flex:0 0 auto;}
+  .chip{
+    flex:0 0 auto; font-size:11px; padding:5px 7px; border:2px solid var(--line);
+    background:var(--pink-soft); color:#141414; white-space:nowrap;
+  }
+  .chip:nth-child(odd){background:#BDEBE4; color:#0B2E2A;}
+  #laws .none{font-family:Arial,sans-serif; font-weight:700; font-size:12px; opacity:.75;}
+  /* ---------- overlays (one at a time) ---------- */
+  #modal{
+    position:absolute; inset:0; z-index:20; display:none;
+    align-items:center; justify-content:center; padding:18px;
+    background:rgba(10,10,30,.62);
+  }
+  #modal.show{display:flex;}
+  .card{
+    width:100%; max-width:400px; background:var(--panel); color:var(--ink);
+    border:4px solid var(--line); box-shadow:8px 8px 0 var(--shadow); padding:20px 18px;
+    text-align:center; max-height:100%; overflow:hidden;
+  }
+  .card .kick{font-size:12px; letter-spacing:2px; background:var(--gold); color:#141414; display:inline-block; padding:4px 10px; border:2px solid var(--line);}
+  .card h1{font-size:24px; margin:12px 0 8px; line-height:1.15;}
+  .card h2{font-size:20px; margin:12px 0 8px; line-height:1.2;}
+  .card p{font-family:Arial,sans-serif; font-weight:700; font-size:16px; line-height:1.45; margin:8px 0 16px;}
+  .bigbtn{
+    background:var(--pink); color:#141414; border:3px solid var(--line);
+    box-shadow:4px 4px 0 var(--shadow); font-size:16px; padding:10px 26px; min-width:150px;
+  }
+  .bigbtn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow);}
+  .card .heartline{font-size:26px; color:var(--red); margin:4px 0;}
+  /* tour */
+  #spot{
+    position:absolute; z-index:15; display:none; pointer-events:none;
+    border:4px solid var(--gold); box-shadow:0 0 0 9999px rgba(10,10,30,.6);
+  }
+  #tourCard{
+    position:absolute; z-index:16; display:none; left:10px; right:10px; bottom:10px;
+    background:var(--panel); color:var(--ink); border:3px solid var(--line);
+    box-shadow:5px 5px 0 var(--shadow); padding:12px;
+  }
+  #tourCard p{font-family:Arial,sans-serif; font-weight:700; font-size:15px; line-height:1.4; margin:0 0 10px;}
+  #tourCard .row{display:flex; justify-content:space-between; align-items:center;}
+  #tourCard .step{font-size:11px; letter-spacing:1px;}
+  @media (prefers-reduced-motion: reduce){
+    #sceneWrap.shake{animation:none;} #flash.on{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar" class="panel">
+    <div class="title">SLEEPWALKER'S BRIDGE<small id="walkerLbl">WALKER 1 OF 6</small></div>
+    <div id="hearts" aria-label="Hearts"></div>
+    <button id="muteBtn" aria-label="Toggle sound">♪</button>
+  </header>
+
+  <div id="msgbar" role="status">Tap a gap to lay a plank before the sleepwalker steps into it.</div>
+
+  <div id="sceneWrap" class="panel">
+    <svg id="scene" viewBox="0 0 390 470" preserveAspectRatio="xMidYMid meet" aria-label="Bridge scene">
+      <!-- night sky -->
+      <rect x="0" y="0" width="390" height="292" fill="#232C6B"/>
+      <g fill="#FFF6DE">
+        <circle cx="28" cy="26" r="2"/><circle cx="70" cy="52" r="1.6"/><circle cx="120" cy="20" r="2"/>
+        <circle cx="168" cy="44" r="1.5"/><circle cx="215" cy="18" r="2"/><circle cx="262" cy="56" r="1.6"/>
+        <circle cx="52" cy="86" r="1.5"/><circle cx="150" cy="76" r="1.7"/><circle cx="238" cy="88" r="1.4"/>
+        <circle cx="20" cy="118" r="1.4"/><circle cx="300" cy="96" r="1.5"/>
+        <circle cx="90" cy="150" r="1.6"/><circle cx="200" cy="140" r="1.4"/><circle cx="320" cy="160" r="1.7"/>
+        <circle cx="40" cy="196" r="1.4"/><circle cx="150" cy="186" r="1.5"/><circle cx="255" cy="205" r="1.4"/>
+      </g>
+      <circle cx="336" cy="36" r="19" fill="#FFE98A" stroke="#141414" stroke-width="3"/>
+      <circle cx="329" cy="30" r="4" fill="#F2D06B"/><circle cx="343" cy="43" r="3" fill="#F2D06B"/>
+      <!-- river -->
+      <rect x="0" y="288" width="390" height="182" fill="#0E7C86"/>
+      <g stroke="#3FD0C9" stroke-width="3" fill="none" stroke-linecap="round">
+        <path d="M8 316 q10 -6 20 0 t20 0"/><path d="M120 336 q10 -6 20 0 t20 0"/>
+        <path d="M250 314 q10 -6 20 0 t20 0"/><path d="M60 372 q10 -6 20 0 t20 0"/>
+        <path d="M300 368 q10 -6 20 0 t20 0"/><path d="M180 396 q10 -6 20 0 t20 0"/>
+        <path d="M40 428 q10 -6 20 0 t20 0"/><path d="M260 432 q10 -6 20 0 t20 0"/>
+      </g>
+      <!-- banks -->
+      <rect x="0" y="270" width="34" height="22" fill="#3E7C43" stroke="#141414" stroke-width="3"/>
+      <rect x="356" y="270" width="34" height="22" fill="#3E7C43" stroke="#141414" stroke-width="3"/>
+      <!-- bridge posts -->
+      <g fill="#6E4A22" stroke="#141414" stroke-width="2">
+        <rect x="42" y="282" width="8" height="40"/><rect x="140" y="282" width="8" height="48"/>
+        <rect x="238" y="282" width="8" height="48"/><rect x="336" y="282" width="8" height="40"/>
+      </g>
+      <g id="deckLayer"></g>
+      <g id="railLayer"></g>
+      <g id="fxLayer"></g>
+      <g id="walkerLayer"></g>
+      <g id="hitLayer"></g>
+      <!-- lantern on far bank -->
+      <g>
+        <circle cx="373" cy="216" r="24" fill="#FFD21F" opacity=".28"/>
+        <rect x="370" y="224" width="6" height="48" fill="#4A3220" stroke="#141414" stroke-width="2"/>
+        <rect x="361" y="206" width="24" height="22" fill="#FFD21F" stroke="#141414" stroke-width="3"/>
+        <rect x="357" y="201" width="32" height="7" fill="#141414"/>
+        <circle cx="373" cy="217" r="5" fill="#FFF3B0" stroke="#141414" stroke-width="2"/>
+      </g>
+    </svg>
+    <div id="flash"></div>
+  </div>
+
+  <div id="plankbar" class="panel">
+    <span class="lbl">PLANKS</span>
+    <div id="pips"></div>
+    <span class="hint">←→ MOVE · SPACE PLANKS</span>
+  </div>
+
+  <div id="laws" class="panel">
+    <span class="lbl">LAWS</span>
+    <span class="none" id="lawsNone">None yet</span>
+    <span id="lawChips" style="display:contents"></span>
+  </div>
+
+  <div id="spot"></div>
+  <div id="tourCard">
+    <p id="tourText"></p>
+    <div class="row"><span class="step" id="tourStep"></span><button class="bigbtn" id="tourBtn">NEXT</button></div>
+  </div>
+
+  <div id="modal"><div class="card" id="modalCard"></div></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var TILE_N=12, DECK_Y=270, TILE_W=390/12;
+function tileX(t){ return t*TILE_W + TILE_W/2; }
+
+var $=function(id){return document.getElementById(id);};
+var msgbar=$('msgbar'), heartsEl=$('hearts'), pipsEl=$('pips'),
+    deckLayer=$('deckLayer'), railLayer=$('railLayer'), walkerLayer=$('walkerLayer'),
+    hitLayer=$('hitLayer'), fxLayer=$('fxLayer'), sceneWrap=$('sceneWrap'),
+    modal=$('modal'), modalCard=$('modalCard'), spot=$('spot'), tourCard=$('tourCard');
+
+function setMsg(t){ msgbar.textContent=t; }
+
+/* ---------- audio ---------- */
+var audioCtx=null, muted=false;
+function beep(freq,dur,type,vol,slideTo){
+  if(muted) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'square'; o.frequency.setValueAtTime(freq,audioCtx.currentTime);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,audioCtx.currentTime+dur);
+    g.gain.setValueAtTime(vol||.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+var sfx={
+  knock:function(){ beep(180,.07,'square',.10); },
+  plank:function(){ beep(140,.12,'triangle',.14,70); },
+  step:function(){ beep(320,.04,'sine',.03); },
+  deny:function(){ beep(110,.12,'sawtooth',.07); },
+  splash:function(){ beep(600,.4,'sine',.12,80); },
+  home:function(){ beep(523,.12,'square',.07); setTimeout(function(){beep(784,.18,'square',.07);},110); },
+  win:function(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.18,'square',.08);},i*130); }); },
+  lose:function(){ beep(300,.5,'sawtooth',.09,60); },
+  law:function(){ beep(440,.12,'square',.08); setTimeout(function(){beep(660,.16,'square',.08);},120); }
+};
+$('muteBtn').addEventListener('click',function(){
+  muted=!muted; this.textContent=muted?'✕':'♪'; this.setAttribute('aria-label', muted?'Unmute sound':'Mute sound');
+  if(!muted) sfx.knock();
+});
+
+/* ---------- state ---------- */
+var S=null;
+function freshRun(){
+  return {
+    phase:'story', storyIdx:0, tourIdx:0,
+    crossing:1, hearts:3, laws:[],
+    gaps:{}, planked:{}, stock:6,
+    walkers:[], cursor:2, hammerTile:-1, hammerTimer:null,
+    stepTimer:null, playing:false, rotTile:-1, rotted:false, fallLock:false
+  };
+}
+function stepMs(){ return S.laws.indexOf('fast')>=0 ? 700 : 900; }
+function hasTwo(){ return S.laws.indexOf('two')>=0; }
+function hasWide(){ return S.laws.indexOf('wide')>=0; }
+function hasRot(){ return S.laws.indexOf('rot')>=0; }
+
+var LAWS=[
+  {id:'fast', name:'FASTER WALK', desc:'The walkers hurry now.'},
+  {id:'two',  name:'TWO WALKERS', desc:'A second sleepwalker joins the crossing.'},
+  {id:'wide', name:'WIDE GAPS', desc:'Some gaps gape wide now — two tiles, two planks.'},
+  {id:'rot',  name:'ROTTEN PLANKS', desc:'Old planks rot mid-crossing. Watch for new gaps.'}
+];
+
+/* ---------- gap generation ---------- */
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+function genGaps(){
+  var gaps={}, tries=0;
+  while(tries++<400){
+    gaps={};
+    if(hasWide()){
+      var d=2+Math.floor(Math.random()*8); // double gap start 2..9
+      gaps[d]=1; gaps[d+1]=1;
+      var singles=[];
+      var cand=shuffle([2,3,4,5,6,7,8,9,10].slice());
+      for(var i=0;i<cand.length && singles.length<3;i++){
+        var c=cand[i], ok=true;
+        if(Math.abs(c-d)<=1||Math.abs(c-(d+1))<=1) ok=false;
+        for(var k=0;k<singles.length;k++) if(Math.abs(c-singles[k])<2) ok=false;
+        if(ok) singles.push(c);
+      }
+      if(singles.length<3) continue;
+      singles.forEach(function(s){ gaps[s]=1; });
+      return gaps;
+    } else {
+      var picks=[], pool=shuffle([2,3,4,5,6,7,8,9,10].slice());
+      for(var m=0;m<pool.length && picks.length<4;m++){
+        var p=pool[m], ok2=true;
+        for(var n=0;n<picks.length;n++) if(Math.abs(p-picks[n])<2) ok2=false;
+        if(ok2) picks.push(p);
+      }
+      if(picks.length<4) continue;
+      picks.forEach(function(s){ gaps[s]=1; });
+      return gaps;
+    }
+  }
+  return {2:1,4:1,6:1,8:1};
+}
+
+/* ---------- rendering ---------- */
+function renderHearts(){
+  var h='';
+  for(var i=0;i<3;i++) h+='<span class="h'+(i<S.hearts?'':' lost')+'">♥</span>';
+  heartsEl.innerHTML=h;
+  $('walkerLbl').textContent='WALKER '+Math.min(S.crossing,6)+' OF 6';
+}
+function renderPips(){
+  var h='';
+  for(var i=0;i<6;i++) h+='<span class="pip'+(i<S.stock?'':' used')+'"></span>';
+  pipsEl.innerHTML=h;
+}
+function renderLaws(){
+  var chips=$('lawChips'); chips.innerHTML='';
+  $('lawsNone').style.display=S.laws.length?'none':'';
+  for(var i=S.laws.length-1;i>=0;i--){
+    var law=LAWS.filter(function(l){return l.id===S.laws[i];})[0];
+    var s=document.createElement('span'); s.className='chip'; s.textContent=law.name;
+    chips.appendChild(s);
+  }
+}
+function minWalkerPos(){
+  var m=null;
+  S.walkers.forEach(function(w){ if(w.active&&!w.done){ if(m===null||w.pos<m) m=w.pos; } });
+  return m;
+}
+function renderScene(){
+  var d='';
+  // rails (behind deck front edge, above walkers' feet)
+  var r='<path d="';
+  for(var t=0;t<TILE_N;t++){ var x=t*TILE_W; r+='M'+x+' 242 Q '+(x+TILE_W/2)+' 252 '+(x+TILE_W)+' 242 '; }
+  r+='" stroke="#8A5A2B" stroke-width="4" fill="none"/>';
+  r+='<g fill="#6E4A22" stroke="#141414" stroke-width="2">';
+  for(var b=0;b<=TILE_N;b+=3){ r+='<rect x="'+(b*TILE_W-3)+'" y="232" width="6" height="40"/>'; }
+  r+='</g>';
+  railLayer.innerHTML=r;
+  // deck tiles
+  for(var i=0;i<TILE_N;i++){
+    var x=i*TILE_W;
+    if(S.gaps[i] && !S.planked[i]){
+      // broken stubs at gap edges
+      d+='<rect x="'+x+'" y="'+DECK_Y+'" width="5" height="13" fill="#8A5A2B" stroke="#141414" stroke-width="2"/>';
+      d+='<rect x="'+(x+TILE_W-5)+'" y="'+DECK_Y+'" width="5" height="13" fill="#8A5A2B" stroke="#141414" stroke-width="2"/>';
+    } else if(S.planked[i]){
+      d+='<rect x="'+(x+1)+'" y="'+(DECK_Y-3)+'" width="'+(TILE_W-2)+'" height="15" fill="#E8B04B" stroke="#141414" stroke-width="2.5"/>';
+      d+='<circle cx="'+(x+7)+'" cy="'+DECK_Y+4+'" r="1.8" fill="#141414"/><circle cx="'+(x+TILE_W-7)+'" cy="'+DECK_Y+4+'" r="1.8" fill="#141414"/>';
+    } else {
+      d+='<rect x="'+x+'" y="'+DECK_Y+'" width="'+TILE_W+'" height="13" fill="#B07A3F" stroke="#141414" stroke-width="2"/>';
+      d+='<line x1="'+(x+5)+'" y1="'+(DECK_Y+6)+'" x2="'+(x+TILE_W-5)+'" y2="'+(DECK_Y+6)+'" stroke="#8A5A2B" stroke-width="2"/>';
+    }
+    if(S.hammerTile===i){
+      d+='<rect x="'+(x+1)+'" y="'+(DECK_Y-3)+'" width="'+(TILE_W-2)+'" height="15" fill="#E8B04B" opacity=".45" stroke="#141414" stroke-width="2.5"/>';
+      d+='<g transform="translate('+(x+TILE_W-4)+' '+(DECK_Y-16)+') rotate(35)"><rect x="-3" y="-12" width="7" height="11" fill="#C0C0C0" stroke="#141414" stroke-width="2"/><rect x="-1.5" y="-1" width="4" height="13" fill="#8A5A2B" stroke="#141414" stroke-width="1.5"/></g>';
+    }
+  }
+  // cursor
+  if(S.phase==='play'){
+    var cx=S.cursor*TILE_W;
+    d+='<rect x="'+(cx+1)+'" y="218" width="'+(TILE_W-2)+'" height="68" fill="none" stroke="#FFB800" stroke-width="4"/>';
+  }
+  deckLayer.innerHTML=d;
+  // walkers
+  var w='';
+  S.walkers.forEach(function(wk){
+    if(!wk.active) return;
+    var wx=tileX(wk.pos), base=DECK_Y - (wk.falling? -wk.fallY : 0);
+    var sheet=wk.pink?'#FFC2D9':'#FFF8E7', cap=wk.pink?'#00A896':'#FF5C96';
+    var op=wk.falling? Math.max(0,1-wk.fallY/60):1;
+    w+='<g transform="translate('+wx+' '+base+')" opacity="'+op+'">';
+    w+='<path d="M-11 0 L-11 -26 Q-11 -40 0 -40 Q11 -40 11 -26 L11 0 L6 0 L4 -5 L1 0 L-3 0 L-5 -5 L-8 0 Z" fill="'+sheet+'" stroke="#141414" stroke-width="2.5"/>';
+    w+='<path d="M-9 -36 Q0 -50 10 -37 L4 -34 Q12 -28 13 -22 Q6 -30 -2 -31 Q-9 -31 -9 -36 Z" fill="'+cap+'" stroke="#141414" stroke-width="2"/>';
+    w+='<circle cx="12" cy="-21" r="3" fill="#FFE98A" stroke="#141414" stroke-width="1.5"/>';
+    w+='<path d="M-6 -26 q3 3 6 0 M3 -26 q3 3 6 0" stroke="#141414" stroke-width="2" fill="none" stroke-linecap="round"/>';
+    w+='<path d="M10 -18 L22 -14 M10 -12 L22 -10" stroke="#141414" stroke-width="3" stroke-linecap="round"/>';
+    w+='<path d="M10 -18 L22 -14 M10 -12 L22 -10" stroke="'+sheet+'" stroke-width="1.6" stroke-linecap="round"/>';
+    w+='</g>';
+  });
+  walkerLayer.innerHTML=w;
+  // hit areas
+  var hits='';
+  for(var j=0;j<TILE_N;j++){
+    hits+='<rect class="tilehit" data-tile="'+j+'" x="'+(j*TILE_W)+'" y="208" width="'+TILE_W+'" height="80" fill="transparent"/>';
+  }
+  hitLayer.innerHTML=hits;
+  var rects=hitLayer.querySelectorAll('.tilehit');
+  for(var q=0;q<rects.length;q++){
+    rects[q].addEventListener('click',function(){
+      var t=parseInt(this.getAttribute('data-tile'),10);
+      S.cursor=t; tryPlank(t);
+    });
+  }
+  renderHearts(); renderPips(); renderLaws();
+}
+function splashFX(x){
+  var s='<g fill="#BDF3EE" stroke="#0B6E63" stroke-width="1.5">';
+  s+='<circle cx="'+(x-12)+'" cy="302" r="5"/><circle cx="'+x+'" cy="296" r="6"/><circle cx="'+(x+12)+'" cy="302" r="5"/>';
+  s+='<circle cx="'+(x-7)+'" cy="288" r="3"/><circle cx="'+(x+8)+'" cy="286" r="3"/>';
+  s+='</g>';
+  fxLayer.innerHTML=s;
+  setTimeout(function(){ fxLayer.innerHTML=''; },650);
+}
+
+/* ---------- planking ---------- */
+function tryPlank(t){
+  if(S.phase!=='play'||!S.playing||S.fallLock) return;
+  if(S.hammerTile>=0) return; // taps during hammering ignored
+  if(!S.gaps[t]||S.planked[t]){ sfx.deny(); return; }
+  var m=minWalkerPos();
+  if(m!==null && t<=m){ sfx.deny(); setMsg('Too late — that gap is behind them.'); return; }
+  if(S.stock<=0){ sfx.deny(); setMsg('Out of planks!'); return; }
+  S.hammerTile=t; sfx.knock(); renderScene();
+  S.hammerTimer=setTimeout(function(){
+    S.hammerTile=-1;
+    if(S.gaps[t]&&!S.planked[t]){
+      S.planked[t]=1; S.stock--; sfx.plank(); setMsg('Plank laid. Keep them moving.');
+    }
+    renderScene();
+  },350);
+}
+
+/* ---------- crossing flow ---------- */
+function clearStepTimer(){ if(S.stepTimer){ clearTimeout(S.stepTimer); S.stepTimer=null; } }
+function setupCrossing(){
+  clearStepTimer();
+  if(S.hammerTimer){ clearTimeout(S.hammerTimer); S.hammerTimer=null; }
+  S.gaps=genGaps(); S.planked={}; S.stock=6; S.hammerTile=-1;
+  S.rotted=false; S.fallLock=false;
+  S.rotTile=hasRot()? 4+Math.floor(Math.random()*4) : -1;
+  S.walkers=[
+    {pos:0, active:true, done:false, pink:false, falling:false, fallY:0},
+    {pos:0, active:false, done:false, pink:true, falling:false, fallY:0}
+  ];
+  var firstGap=2; for(var i=2;i<=10;i++){ if(S.gaps[i]){ firstGap=i; break; } }
+  S.cursor=firstGap;
+  S.playing=true;
+  renderScene();
+  setMsg('Tap a gap to lay a plank before the sleepwalker steps into it.');
+  S.stepTimer=setTimeout(stepTick, 1200+stepMs());
+}
+function stepTick(){
+  if(S.phase!=='play'||!S.playing) return;
+  var fell=false;
+  S.walkers.forEach(function(wk){
+    if(fell||!wk.active||wk.done) return;
+    wk.pos++; sfx.step();
+    if(wk.pos>=11){ wk.pos=11; wk.done=true; sfx.home(); return; }
+    if(S.gaps[wk.pos]&&!S.planked[wk.pos]){ fell=true; doFall(wk); }
+  });
+  if(fell) return;
+  // spawn second walker
+  if(hasTwo()&&!S.walkers[1].active&&S.walkers[0].pos>=3&&!S.walkers[0].done){
+    S.walkers[1].active=true; S.walkers[1].pos=0;
+    setMsg('A second sleepwalker steps on.');
+  }
+  // rotten planks
+  if(hasRot()&&!S.rotted){
+    var lead=-1;
+    S.walkers.forEach(function(wk){ if(wk.active&&!wk.done&&wk.pos>lead) lead=wk.pos; });
+    if(lead>=S.rotTile&&S.rotTile>0){
+      S.rotted=true;
+      var cand=[];
+      for(var t=lead+1;t<11;t++){ if(!S.gaps[t]) cand.push(t); }
+      if(cand.length){
+        var rt=cand[Math.floor(Math.random()*cand.length)];
+        S.gaps[rt]=1; sfx.deny();
+        setMsg('A plank rots away ahead!');
+      }
+    }
+  }
+  renderScene();
+  if(S.walkers.every(function(wk){ return wk.done||!wk.active; }) &&
+     S.walkers[0].done && (!hasTwo()||S.walkers[1].done)){
+    crossingComplete(); return;
+  }
+  S.stepTimer=setTimeout(stepTick, stepMs());
+}
+function doFall(wk){
+  S.fallLock=true; clearStepTimer();
+  wk.falling=true; sfx.splash();
+  var fl=$('flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+  sceneWrap.classList.remove('shake'); void sceneWrap.offsetWidth; sceneWrap.classList.add('shake');
+  splashFX(tileX(wk.pos));
+  var steps=0;
+  var iv=setInterval(function(){
+    wk.fallY+=12; steps++; renderScene();
+    if(steps>=5){
+      clearInterval(iv);
+      S.hearts--; renderHearts();
+      if(S.hearts<=0){ endRun(false); return; }
+      setMsg('Splash! A heart is lost.');
+      wk.falling=false; wk.fallY=0; wk.pos=0;
+      S.fallLock=false; renderScene();
+      S.stepTimer=setTimeout(stepTick, 1200);
+    }
+  },70);
+}
+function crossingComplete(){
+  S.playing=false; clearStepTimer();
+  var doneCrossing=S.crossing;
+  if(doneCrossing>=6){ endRun(true); return; }
+  S.crossing++;
+  if(doneCrossing>=1&&doneCrossing<=4){
+    var law=LAWS[doneCrossing-1];
+    if(S.laws.indexOf(law.id)<0) S.laws.push(law.id);
+    S.phase='law'; sfx.law(); renderScene();
+    showModal(
+      '<span class="kick">NEW LAW</span><h2>'+law.name+'</h2><p>'+law.desc+'</p>'+
+      '<button class="bigbtn" id="mBtn">CONTINUE</button>'
+    );
+    $('mBtn').addEventListener('click',function(){
+      hideModal(); S.phase='play'; setupCrossing();
+    });
+  } else {
+    setMsg('Walker home! Next crossing.');
+    S.phase='play'; setupCrossing();
+  }
+}
+function endRun(won){
+  S.phase=won?'win':'lose'; S.playing=false; clearStepTimer();
+  if(won) sfx.win(); else sfx.lose();
+  renderScene();
+  showModal(
+    (won?'<span class="kick">DAWN</span><h1>THE LANTERN STAYS LIT</h1><p>Six sleepwalkers home. The bridge holds one more night.</p>'
+        :'<span class="kick">DAWN</span><h1>THE RIVER KEEPS THEM</h1><p>The bridge stands empty. The lantern gutters out.</p>')+
+    '<button class="bigbtn" id="mBtn">RETRY</button>'
+  );
+  $('mBtn').addEventListener('click',restartRun);
+}
+function restartRun(){
+  hideModal();
+  var keepMuted=muted;
+  S=freshRun(); muted=keepMuted;
+  S.phase='play';
+  setupCrossing();
+}
+
+/* ---------- modal ---------- */
+function showModal(html){ modalCard.innerHTML=html; modal.classList.add('show'); }
+function hideModal(){ modal.classList.remove('show'); }
+
+/* ---------- story & tour ---------- */
+var STORY=[
+  'The footbridge over the drowned river rotted years ago. Six sleepwalkers cross it every night, eyes closed, toward the far lantern.',
+  'You are the last keeper of the bridge. Lay planks in the gaps before they step — or the river takes them.'
+];
+var TOUR=[
+  {text:'The sleepwalker steps on, eyes closed. Watch the next gap.', target:'scene'},
+  {text:'Tap a gap to lay a plank. Each plank costs one from your stock.', target:'gap'},
+  {text:'Six walkers to guide home. A fall costs a heart.', target:'header'}
+];
+function showStory(){
+  S.phase='story';
+  showModal(
+    '<span class="kick">NIGHT FALLS</span><p>'+STORY[S.storyIdx]+'</p>'+
+    '<button class="bigbtn" id="mBtn">'+(S.storyIdx===0?'NEXT':'BEGIN')+'</button>'
+  );
+  $('mBtn').addEventListener('click',function(){
+    sfx.knock();
+    if(S.storyIdx===0){ S.storyIdx=1; showStory(); }
+    else { hideModal(); startTour(); }
+  });
+}
+function startTour(){
+  S.phase='tour'; S.tourIdx=0;
+  // set up crossing 1 behind the tour (paused)
+  S.gaps=genGaps(); S.planked={}; S.stock=6;
+  S.walkers=[
+    {pos:0, active:true, done:false, pink:false, falling:false, fallY:0},
+    {pos:0, active:false, done:false, pink:true, falling:false, fallY:0}
+  ];
+  var fg=2; for(var i=2;i<=10;i++){ if(S.gaps[i]){ fg=i; break; } }
+  S.cursor=fg; S.playing=false;
+  renderScene();
+  showTourStep();
+}
+function tourTargetRect(kind){
+  var app=$('app').getBoundingClientRect();
+  var el, r;
+  if(kind==='header'){ el=$('topbar'); r=el.getBoundingClientRect(); }
+  else if(kind==='scene'){ el=$('sceneWrap'); r=el.getBoundingClientRect(); }
+  else {
+    // first gap tile inside the SVG
+    var svg=$('scene').getBoundingClientRect();
+    var fg=S.cursor;
+    var scaleX=svg.width/390, scaleY=svg.height/470;
+    // account for slice cropping: approximate using viewBox mapping with slice
+    var scale=Math.min(scaleX,scaleY);
+    var offX=(svg.width-390*scale)/2, offY=(svg.height-470*scale)/2;
+    return {left:svg.left-app.left+offX+fg*TILE_W*scale-2, top:svg.top-app.top+offY+212*scale,
+            width:TILE_W*scale+4, height:76*scale};
+  }
+  return {left:r.left-app.left-2, top:r.top-app.top-2, width:r.width+4, height:r.height+4};
+}
+function showTourStep(){
+  var step=TOUR[S.tourIdx];
+  var r=tourTargetRect(step.target);
+  spot.style.display='block';
+  spot.style.left=r.left+'px'; spot.style.top=r.top+'px';
+  spot.style.width=r.width+'px'; spot.style.height=r.height+'px';
+  $('tourText').textContent=step.text;
+  $('tourStep').textContent='STEP '+(S.tourIdx+1)+' OF 3';
+  $('tourBtn').textContent=S.tourIdx===2?'START':'NEXT';
+  tourCard.style.display='block';
+}
+$('tourBtn').addEventListener('click',function(){
+  sfx.knock();
+  if(S.tourIdx<2){ S.tourIdx++; showTourStep(); }
+  else{
+    spot.style.display='none'; tourCard.style.display='none';
+    S.phase='play'; setupCrossing();
+  }
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',function(e){
+  if((S.phase==='win'||S.phase==='lose')&&(e.key==='r'||e.key==='R')){ restartRun(); return; }
+  if(S.phase!=='play') return;
+  if(e.key==='ArrowLeft'){ S.cursor=Math.max(0,S.cursor-1); e.preventDefault(); renderScene(); }
+  else if(e.key==='ArrowRight'){ S.cursor=Math.min(11,S.cursor+1); e.preventDefault(); renderScene(); }
+  else if(e.key===' '){ e.preventDefault(); tryPlank(S.cursor); }
+});
+
+/* ---------- boot ---------- */
+S=freshRun();
+S.gaps={3:1,5:1,7:1,9:1};
+S.walkers=[
+  {pos:0, active:true, done:false, pink:false, falling:false, fallY:0},
+  {pos:0, active:false, done:false, pink:true, falling:false, fallY:0}
+];
+renderScene();
+showStory();
+})();
+</script>
+</body>
+</html>

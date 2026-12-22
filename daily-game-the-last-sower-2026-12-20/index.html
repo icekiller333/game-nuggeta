@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Daily Game — The Last Sower (2026-12-20)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --ink:#111111;
+    --sky:#4fd8e8;
+    --hud-ink:#111111;
+    --chip:#ffffff;
+    --yellow:#ffd23f;
+    --pink:#ff5d8f;
+    --hot-pink:#ff2e88;
+    --orange:#ff7b1c;
+    --teal:#00c2a8;
+    --mint:#8ff2df;
+    --ghost-pit:#7fe7dc;
+    --your-pit:#ffd23f;
+    --empty:#cfd8dc;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --sky:#0d2b3e; --hud-ink:#ffffff; }
+  }
+  html,body{ height:100%; }
+  body{
+    font-family:"Arial Black","Archivo Black",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--sky);
+    color:var(--hud-ink);
+    overflow:hidden;
+    height:100dvh;
+    padding:8px;
+    padding-bottom:max(8px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{ font-family:inherit; }
+  button:focus-visible{ outline:4px solid var(--hot-pink); outline-offset:2px; }
+
+  #app{
+    height:100%; max-width:1060px; margin:0 auto;
+    display:flex; flex-direction:column; gap:6px;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:relative; z-index:60;
+    display:flex; align-items:center; gap:8px; height:44px; flex:0 0 44px;
+  }
+  .chip{
+    background:var(--chip); color:var(--ink);
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    height:40px; display:flex; align-items:center; gap:7px;
+    padding:0 12px; font-size:15px; letter-spacing:.5px; white-space:nowrap;
+  }
+  #fieldChip .pips{ letter-spacing:3px; font-size:15px; color:var(--ink); }
+  #hearts{ font-size:21px; letter-spacing:3px; padding:0 10px; }
+  #hearts .full{ color:#c40036; }
+  #hearts .empty{ color:var(--ink); }
+  #hud .spacer{ flex:1; }
+  #soundBtn{
+    background:var(--yellow); color:var(--ink);
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    height:40px; min-height:40px; padding:0 14px;
+    font-size:13px; letter-spacing:.5px; cursor:pointer; white-space:nowrap;
+  }
+  #soundBtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+
+  /* ---------- Laws strip (space always reserved) ---------- */
+  #lawsStrip{
+    flex:0 0 28px; height:28px; visibility:hidden;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    overflow:hidden;
+  }
+  .lawChip{
+    background:var(--ink); color:var(--yellow);
+    border:3px solid var(--ink); box-shadow:3px 3px 0 rgba(17,17,17,.45);
+    font-size:11px; letter-spacing:.5px; padding:3px 9px; white-space:nowrap;
+  }
+  .lawChip:first-child{ background:var(--hot-pink); color:#ffffff; }
+
+  /* ---------- Message bar ---------- */
+  #message{
+    flex:0 0 42px; height:42px;
+    background:var(--ink); color:var(--yellow);
+    border:3px solid var(--ink); box-shadow:5px 5px 0 rgba(17,17,17,.45);
+    display:flex; align-items:center; justify-content:center;
+    font-size:21px; letter-spacing:1.5px; text-align:center; white-space:nowrap;
+    overflow:hidden;
+  }
+  #message.flash{ animation:msgFlash .45s steps(2,end) 2; }
+  @keyframes msgFlash{
+    0%,100%{ background:var(--ink); color:var(--yellow); }
+    50%{ background:var(--hot-pink); color:#ffffff; }
+  }
+
+  /* ---------- Board ---------- */
+  #board{
+    position:relative; flex:1 1 auto; min-height:0;
+    display:grid; grid-template-columns:62px 1fr 62px; gap:8px;
+  }
+  #center{ display:flex; flex-direction:column; gap:6px; min-width:0; min-height:0; }
+  .row{ flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+
+  .pit{
+    position:relative; overflow:hidden;
+    border:4px solid var(--ink); box-shadow:5px 5px 0 var(--ink);
+    color:var(--ink); padding:34px 4px 22px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .pit.ghost{
+    background:
+      repeating-linear-gradient(0deg, transparent 0 24px, rgba(17,17,17,.16) 24px 28px),
+      var(--ghost-pit);
+  }
+  .pit.yours{
+    background:
+      repeating-linear-gradient(0deg, transparent 0 24px, rgba(17,17,17,.16) 24px 28px),
+      var(--your-pit);
+    cursor:pointer; -webkit-text-fill-color:var(--ink);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .pit.yours:nth-child(2){ background-color:#ffb703; }
+  .pit.yours:nth-child(3){ background-color:#ffcf56; }
+  .pit.yours:nth-child(4){ background-color:#ffa62b; }
+  .pit.yours:not(:disabled):hover{ transform:translate(-2px,-2px); box-shadow:7px 7px 0 var(--ink); }
+  .pit.yours:not(:disabled):active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--ink); }
+  .pit.empty{
+    background:
+      repeating-linear-gradient(0deg, transparent 0 24px, rgba(17,17,17,.14) 24px 28px),
+      var(--empty);
+    color:var(--ink); box-shadow:3px 3px 0 var(--ink); cursor:default;
+  }
+  .pit:disabled{ color:var(--ink); -webkit-text-fill-color:var(--ink); opacity:1; }
+  #board[data-turn="you"] .pit.yours:not(:disabled){ box-shadow:5px 5px 0 var(--hot-pink), 5px 5px 0 2px var(--ink); }
+  #board[data-turn="ghost"] .pit.ghost{ box-shadow:5px 5px 0 var(--teal), 5px 5px 0 2px var(--ink); }
+
+  .badge{
+    position:absolute; top:5px; right:5px; z-index:3;
+    min-width:29px; height:29px; padding:0 5px;
+    background:var(--ink); color:#ffffff; -webkit-text-fill-color:#ffffff;
+    border:2px solid var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; line-height:1;
+  }
+  .keyTag{
+    position:absolute; bottom:5px; left:5px; z-index:3;
+    width:22px; height:22px;
+    background:#ffffff; color:var(--ink); border:2px solid var(--ink);
+    display:flex; align-items:center; justify-content:center; font-size:12px;
+  }
+  .pit.empty .keyTag{ background:#ffffff; color:var(--ink); }
+
+  .hintSlot{
+    position:absolute; bottom:5px; right:5px; z-index:4;
+    display:flex; gap:3px; align-items:center; min-height:27px;
+  }
+  .hint{
+    min-width:27px; height:27px; padding:0 4px;
+    border:3px solid var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; line-height:1; color:var(--ink);
+    animation:hintBob .8s ease-in-out infinite alternate;
+  }
+  .hint.star{ background:var(--yellow); font-size:17px; }
+  .hint.capture{ background:var(--hot-pink); color:#ffffff; -webkit-text-fill-color:#ffffff; font-size:13px; }
+  .hint.dot{ background:#ffffff; min-width:18px; width:18px; height:18px; border-radius:50%; padding:0; }
+  .hint.dot i{ width:8px; height:8px; border-radius:50%; background:var(--ink); display:block; }
+  @keyframes hintBob{ from{ transform:translateY(0) rotate(-3deg);} to{ transform:translateY(-3px) rotate(3deg);} }
+
+  .pipsBox{
+    display:flex; flex-wrap:wrap; gap:3px;
+    align-items:center; justify-content:center; align-content:center;
+    max-height:100%; overflow:hidden; pointer-events:none;
+  }
+  .seed{
+    width:12px; height:17px; flex:0 0 auto;
+    border:2px solid var(--ink);
+    border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;
+    position:relative;
+  }
+  .seed::after{
+    content:""; position:absolute; left:2px; top:3px;
+    width:3px; height:6px; border-radius:50%; background:rgba(255,255,255,.85);
+  }
+  .pipsBox.many .seed{ width:9px; height:13px; }
+  .pipsBox.lots .seed{ width:7px; height:10px; border-width:1.5px; }
+
+  .pop{ animation:popAnim .28s ease; }
+  @keyframes popAnim{
+    0%{ transform:scale(1); } 40%{ transform:scale(1.07) rotate(-1deg); } 100%{ transform:scale(1); }
+  }
+  .shake{ animation:shakeAnim .5s ease; }
+  @keyframes shakeAnim{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-5px) rotate(-1deg); }
+    45%{ transform:translateX(5px) rotate(1deg); }
+    70%{ transform:translateX(-4px); }
+  }
+
+  /* ---------- Middle strip ---------- */
+  #middle{
+    flex:0 0 46px; height:46px;
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    padding:0 4px; overflow:hidden;
+  }
+  .sprouts{ display:flex; gap:10px; align-items:flex-end; }
+  #turnChip{
+    background:#ffffff; color:var(--ink);
+    border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+    font-size:13px; letter-spacing:1px; padding:5px 12px; white-space:nowrap;
+  }
+  .flowArrow{ font-size:20px; color:var(--hud-ink); letter-spacing:2px; white-space:nowrap; }
+
+  /* ---------- Barns ---------- */
+  .barn{
+    position:relative; overflow:hidden;
+    border:4px solid var(--ink); box-shadow:5px 5px 0 var(--ink);
+    color:var(--ink);
+    display:flex; flex-direction:column; align-items:center;
+    padding:0 4px 8px;
+  }
+  .barn.ghostBarn{ background:var(--mint); }
+  .barn.yourBarn{ background:#ff8fab; }
+  .roof{ width:calc(100% + 8px); height:34px; flex:0 0 34px; display:block; }
+  .barnFace{ width:44px; height:48px; flex:0 0 auto; margin-top:2px; }
+  .barnSilo{ width:40px; height:48px; flex:0 0 auto; margin-top:2px; }
+  .barnLabel{
+    font-size:12px; letter-spacing:.5px; text-align:center; line-height:1.25;
+    margin-top:4px; color:var(--ink);
+  }
+  .barnBadge{
+    margin-top:6px; min-width:40px; height:40px; padding:0 6px;
+    background:var(--ink); color:#ffffff; border:3px solid var(--ink);
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+    flex:0 0 auto;
+  }
+  .barnPips{
+    margin-top:8px; flex:1 1 auto; min-height:0; width:100%;
+    display:flex; flex-wrap:wrap; gap:3px;
+    align-content:flex-start; justify-content:center; overflow:hidden;
+  }
+
+  /* ---------- Particles ---------- */
+  #particles{ position:absolute; inset:0; pointer-events:none; z-index:20; overflow:hidden; }
+  .particle{
+    position:absolute; width:12px; height:12px;
+    border:2px solid var(--ink);
+    animation:burst .72s ease-out forwards;
+  }
+  @keyframes burst{
+    0%{ transform:translate(-50%,-50%) rotate(0deg) scale(1); opacity:1; }
+    100%{ transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(.4); opacity:0; }
+  }
+
+  /* ---------- Spotlight (tour) ---------- */
+  .spotlight{
+    outline:5px solid var(--hot-pink); outline-offset:3px;
+    box-shadow:0 0 0 8px #ffffff, 8px 8px 0 var(--ink) !important;
+    z-index:15; position:relative;
+    animation:spotPulse .7s ease-in-out infinite alternate;
+  }
+  @keyframes spotPulse{ from{ outline-offset:2px; } to{ outline-offset:6px; } }
+
+  /* ---------- Overlay card ---------- */
+  #overlay{
+    position:fixed; inset:0; z-index:50;
+    background:rgba(10,25,35,.58);
+    display:flex; align-items:center; justify-content:center;
+    padding:64px 16px 16px;
+  }
+  #overlay[hidden]{ display:none; }
+  .card{
+    background:#ffffff; color:var(--ink);
+    border:4px solid var(--ink); box-shadow:9px 9px 0 var(--ink);
+    max-width:440px; width:100%; max-height:100%; overflow:hidden;
+    padding:20px 22px 22px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+  }
+  .card .art{ width:92px; height:100px; }
+  .card h1{ font-size:27px; line-height:1.15; letter-spacing:.5px; color:var(--ink); }
+  #ovSub{
+    background:var(--hot-pink); color:#ffffff;
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    font-size:16px; letter-spacing:1px; padding:6px 14px;
+  }
+  #ovSub[hidden]{ display:none; }
+  .card p{ font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-weight:700;
+    font-size:18px; line-height:1.45; color:var(--ink); }
+  .bigBtn{
+    background:var(--teal); color:var(--ink);
+    border:4px solid var(--ink); box-shadow:5px 5px 0 var(--ink);
+    font-size:18px; letter-spacing:1.5px;
+    min-height:52px; padding:10px 34px; cursor:pointer;
+  }
+  .bigBtn:active{ transform:translate(3px,3px); box-shadow:2px 2px 0 var(--ink); }
+
+  /* ---------- Tour box ---------- */
+  #tourBox{
+    position:fixed; z-index:55; left:50%; transform:translateX(-50%);
+    width:min(330px, calc(100vw - 28px));
+    background:#ffffff; color:var(--ink);
+    border:4px solid var(--ink); box-shadow:7px 7px 0 var(--ink);
+    padding:14px 16px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:11px;
+  }
+  #tourBox[hidden]{ display:none; }
+  #tourBox.pos-top{ top:138px; }
+  #tourBox.pos-bottom{ bottom:max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+  #tourBox.pos-left{ left:14px; transform:none; top:138px; }
+  #tourText{ font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-weight:800;
+    font-size:18px; line-height:1.35; color:var(--ink); }
+  #tourBtn{
+    background:var(--yellow); color:var(--ink);
+    border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink);
+    font-size:15px; letter-spacing:1.5px; min-height:44px; padding:8px 30px; cursor:pointer;
+  }
+  #tourBtn:active{ transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink); }
+
+  /* ---------- Wider screens ---------- */
+  @media (min-width:760px){
+    #board{ grid-template-columns:152px 1fr 152px; gap:14px; }
+    .row{ gap:14px; }
+    .barnLabel{ font-size:16px; }
+    .barnFace,.barnSilo{ width:72px; height:78px; }
+    .roof{ height:52px; flex-basis:52px; }
+    .seed{ width:16px; height:23px; }
+    .pipsBox.many .seed{ width:12px; height:17px; }
+    .pipsBox.lots .seed{ width:9px; height:13px; }
+    .badge{ min-width:38px; height:38px; font-size:21px; }
+    #message{ font-size:26px; }
+    .card h1{ font-size:33px; }
+  }
+  /* ---------- Short screens (e.g. 390x600) ---------- */
+  @media (max-height:640px){
+    #hud{ height:40px; flex-basis:40px; }
+    .chip,#soundBtn{ height:37px; }
+    #lawsStrip{ flex-basis:25px; height:25px; }
+    #message{ flex-basis:37px; height:37px; font-size:18px; }
+    #middle{ flex-basis:38px; height:38px; }
+    .roof{ height:26px; flex-basis:26px; }
+    .barnFace,.barnSilo{ width:36px; height:39px; }
+    .barnBadge{ min-width:35px; height:35px; font-size:19px; margin-top:4px; }
+    #tourBox.pos-top,#tourBox.pos-left{ top:122px; }
+    .card{ padding:14px 18px 16px; gap:9px; }
+    .card .art{ width:64px; height:70px; }
+    .card h1{ font-size:23px; }
+    .card p{ font-size:16px; }
+  }
+  @media (max-width:430px){
+    body{ padding:6px; padding-bottom:max(6px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+    #board{ grid-template-columns:60px 1fr 60px; gap:6px; }
+    .row{ gap:6px; }
+    .chip{ font-size:13px; padding:0 8px; gap:5px; }
+    #hearts{ font-size:19px; padding:0 7px; }
+    #soundBtn{ font-size:12px; padding:0 9px; }
+    .barnLabel{ font-size:11px; }
+    .flowArrow{ display:none; }
+    #middle{ justify-content:center; }
+    .sprouts{ display:none; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .hint,.spotlight{ animation:none; }
+    .pop,.shake,#message.flash{ animation-duration:.01s; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="chip" id="fieldChip">FIELD 1 <span class="pips" id="fieldPips" aria-hidden="true">○○</span></div>
+    <div class="chip" id="hearts" role="img" aria-label="Hearts 2"></div>
+    <div class="spacer"></div>
+    <button id="soundBtn" type="button" aria-label="Toggle sound">SOUND ON</button>
+  </header>
+
+  <div id="lawsStrip" aria-hidden="true"></div>
+  <div id="message" role="status" aria-live="polite">YOUR SOW</div>
+
+  <section id="board" data-turn="you" aria-label="Sowing board">
+    <div class="barn ghostBarn" id="barnGhost" role="img" aria-label="Ghost barn, 0 seeds">
+      <svg class="roof" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="0,34 50,2 100,34" fill="#00a99d" stroke="#111111" stroke-width="4"/>
+      </svg>
+      <svg class="barnFace" viewBox="0 0 90 100" aria-hidden="true">
+        <path d="M18 92 L18 42 Q18 14 45 14 Q72 14 72 42 L72 92 L60 82 L50 92 L40 82 L29 92 Z"
+              fill="#ffffff" stroke="#111111" stroke-width="4"/>
+        <ellipse cx="45" cy="17" rx="34" ry="8" fill="#ff7b1c" stroke="#111111" stroke-width="4"/>
+        <path d="M28 15 Q30 2 45 2 Q60 2 62 15 Z" fill="#ffb703" stroke="#111111" stroke-width="4"/>
+        <circle cx="34" cy="46" r="5" fill="#111111"/>
+        <circle cx="56" cy="46" r="5" fill="#111111"/>
+        <ellipse cx="45" cy="60" rx="6" ry="8" fill="#111111"/>
+        <circle cx="25" cy="58" r="5" fill="#ff8fab"/>
+        <circle cx="65" cy="58" r="5" fill="#ff8fab"/>
+      </svg>
+      <div class="barnLabel">GHOST<br>BARN</div>
+      <div class="barnBadge" id="barnBadgeGhost">0</div>
+      <div class="barnPips" id="barnPipsGhost"></div>
+    </div>
+
+    <div id="center">
+      <div class="row" id="ghostRow" aria-label="Ghost furrows"></div>
+      <div id="middle">
+        <span class="flowArrow" aria-hidden="true">◀◀◀</span>
+        <span class="sprouts" aria-hidden="true">
+          <svg width="26" height="30" viewBox="0 0 26 30"><path d="M13 30 L13 14" stroke="#111" stroke-width="3"/><path d="M13 14 Q2 14 2 3 Q13 3 13 14" fill="#00c2a8" stroke="#111" stroke-width="2.5"/><path d="M13 12 Q24 12 24 1 Q13 1 13 12" fill="#7fe7dc" stroke="#111" stroke-width="2.5"/></svg>
+          <svg width="26" height="30" viewBox="0 0 26 30"><path d="M13 30 L13 14" stroke="#111" stroke-width="3"/><path d="M13 14 Q2 14 2 3 Q13 3 13 14" fill="#ffd23f" stroke="#111" stroke-width="2.5"/><path d="M13 12 Q24 12 24 1 Q13 1 13 12" fill="#ff8fab" stroke="#111" stroke-width="2.5"/></svg>
+        </span>
+        <span id="turnChip">↺ YOUR TURN</span>
+        <span class="sprouts" aria-hidden="true">
+          <svg width="26" height="30" viewBox="0 0 26 30"><path d="M13 30 L13 14" stroke="#111" stroke-width="3"/><path d="M13 14 Q2 14 2 3 Q13 3 13 14" fill="#ff8fab" stroke="#111" stroke-width="2.5"/><path d="M13 12 Q24 12 24 1 Q13 1 13 12" fill="#00c2a8" stroke="#111" stroke-width="2.5"/></svg>
+          <svg width="26" height="30" viewBox="0 0 26 30"><path d="M13 30 L13 14" stroke="#111" stroke-width="3"/><path d="M13 14 Q2 14 2 3 Q13 3 13 14" fill="#7fe7dc" stroke="#111" stroke-width="2.5"/><path d="M13 12 Q24 12 24 1 Q13 1 13 12" fill="#ffd23f" stroke="#111" stroke-width="2.5"/></svg>
+        </span>
+        <span class="flowArrow" aria-hidden="true">▶▶▶</span>
+      </div>
+      <div class="row" id="yourRow" aria-label="Your furrows"></div>
+    </div>
+
+    <div class="barn yourBarn" id="barnYou" role="img" aria-label="Your barn, 0 seeds">
+      <svg class="roof" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="0,34 50,2 100,34" fill="#ff5d1f" stroke="#111111" stroke-width="4"/>
+      </svg>
+      <svg class="barnSilo" viewBox="0 0 90 100" aria-hidden="true">
+        <rect x="24" y="34" width="42" height="60" fill="#ffffff" stroke="#111111" stroke-width="4"/>
+        <path d="M20 36 L45 12 L70 36 Z" fill="#ffd23f" stroke="#111111" stroke-width="4"/>
+        <rect x="36" y="62" width="18" height="32" fill="#00c2a8" stroke="#111111" stroke-width="4"/>
+        <path d="M36 62 L54 94 M54 62 L36 94" stroke="#111111" stroke-width="3"/>
+        <circle cx="45" cy="48" r="7" fill="#ff5d8f" stroke="#111111" stroke-width="3"/>
+      </svg>
+      <div class="barnLabel">YOUR<br>BARN</div>
+      <div class="barnBadge" id="barnBadgeYou">0</div>
+      <div class="barnPips" id="barnPipsYou"></div>
+    </div>
+
+    <div id="particles"></div>
+  </section>
+</div>
+
+<div id="overlay" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <svg class="art" viewBox="0 0 90 100" aria-hidden="true">
+      <path d="M18 92 L18 42 Q18 14 45 14 Q72 14 72 42 L72 92 L60 82 L50 92 L40 82 L29 92 Z"
+            fill="#e8fff9" stroke="#111111" stroke-width="4"/>
+      <ellipse cx="45" cy="17" rx="34" ry="8" fill="#ff7b1c" stroke="#111111" stroke-width="4"/>
+      <path d="M28 15 Q30 2 45 2 Q60 2 62 15 Z" fill="#ffb703" stroke="#111111" stroke-width="4"/>
+      <circle cx="34" cy="46" r="5" fill="#111111"/>
+      <circle cx="56" cy="46" r="5" fill="#111111"/>
+      <ellipse cx="45" cy="60" rx="6" ry="8" fill="#111111"/>
+      <circle cx="25" cy="58" r="5" fill="#ff8fab"/>
+      <circle cx="65" cy="58" r="5" fill="#ff8fab"/>
+      <ellipse cx="14" cy="78" rx="6" ry="9" fill="#ffd23f" stroke="#111111" stroke-width="3" transform="rotate(-18 14 78)"/>
+      <ellipse cx="77" cy="74" rx="6" ry="9" fill="#ff5d8f" stroke="#111111" stroke-width="3" transform="rotate(18 77 74)"/>
+    </svg>
+    <h1 id="ovTitle">THE LAST SOWER</h1>
+    <div id="ovSub" hidden></div>
+    <p id="ovText"></p>
+    <button class="bigBtn" id="ovBtn" type="button">CONTINUE</button>
+  </div>
+</div>
+
+<div id="tourBox" hidden>
+  <p id="tourText"></p>
+  <button id="tourBtn" type="button">NEXT</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Board order (sowing order, counterclockwise):
+     pits 0-3 = your furrows left-to-right (bottom row)
+     pits 4-7 = ghost furrows right-to-left (top row, 4 = top-right, 7 = top-left)
+     barns[0] = your barn (right), barns[1] = ghost barn (left)
+     Opposite furrow of i is 7 - i (same visual column).            */
+  var POS = [0,1,2,3,"B0",4,5,6,7,"B1"];
+  var POS_INDEX = {0:0,1:1,2:2,3:3,4:5,5:6,6:7,7:8};
+
+  var LAWS = {
+    2:{ title:"GHOST HUNTS CAPTURES", line:"The ghost now hunts captures and extra sows." },
+    3:{ title:"GHOST PLANS AHEAD",    line:"The ghost now plans your reply too." }
+  };
+
+  var STORY = [
+    { title:"THE LAST SOWER", btn:"CONTINUE",
+      text:"The seed field died with its farmer, but every spring his ghost still comes to sow it." },
+    { title:"THE LAST SOWER", btn:"CONTINUE",
+      text:"Beat him at his own sowing, and the field — and its harvest — are yours." },
+    { title:"HOW TO SOW", btn:"START",
+      text:"Tap one of your four furrows to sow its seeds one by one around the board, landing your last seed in your barn to sow again or in an empty furrow to capture, and finish with more seeds in your barn than the ghost to win the field." }
+  ];
+
+  var TOUR = [
+    { text:"Your furrows. Tap one to sow.", target:"yourRow",  pos:"pos-top" },
+    { text:"Your barn. Last seed here? Sow again.", target:"barnYou", pos:"pos-left" },
+    { text:"Land last in an empty furrow to capture opposite.", target:"ghostRow", pos:"pos-bottom" }
+  ];
+
+  var S = {
+    phase:"story",          // story | tour | play | law | end
+    field:1, fieldsWon:0, fieldsLost:0,
+    pits:[3,3,3,3,3,3,3,3], barns:[0,0],
+    turn:"you", laws:[],
+    animating:false, soundOn:true,
+    storyStep:0, tourStep:0, pendingLaw:null, ghostScheduled:false
+  };
+
+  /* ---------- DOM ---------- */
+  function $(id){ return document.getElementById(id); }
+  var boardEl=$("board"), messageEl=$("message"), lawsStrip=$("lawsStrip"),
+      fieldChip=$("fieldChip"), fieldPips=$("fieldPips"), heartsEl=$("hearts"),
+      soundBtn=$("soundBtn"), turnChip=$("turnChip"),
+      overlay=$("overlay"), ovTitle=$("ovTitle"), ovSub=$("ovSub"),
+      ovText=$("ovText"), ovBtn=$("ovBtn"),
+      tourBox=$("tourBox"), tourText=$("tourText"), tourBtn=$("tourBtn"),
+      particlesEl=$("particles");
+
+  var pitEls=[], pitBadges=[], pitPips=[], hintSlots=[];
+  var barnEls=[$("barnYou"),$("barnGhost")];
+  var barnBadges=[$("barnBadgeYou"),$("barnBadgeGhost")];
+  var barnPipsEls=[$("barnPipsYou"),$("barnPipsGhost")];
+
+  function makePit(idx, isYours){
+    var el=document.createElement(isYours?"button":"div");
+    el.className="pit "+(isYours?"yours":"ghost");
+    if(isYours) el.type="button";
+    el.dataset.idx=idx;
+    var hint=document.createElement("span"); hint.className="hintSlot"; hint.setAttribute("aria-hidden","true");
+    var badge=document.createElement("span"); badge.className="badge";
+    var pips=document.createElement("span"); pips.className="pipsBox"; pips.setAttribute("aria-hidden","true");
+    el.appendChild(hint); el.appendChild(badge); el.appendChild(pips);
+    if(isYours){
+      var key=document.createElement("span"); key.className="keyTag"; key.textContent=String(idx+1);
+      key.setAttribute("aria-hidden","true"); el.appendChild(key);
+      el.addEventListener("click",function(){ playerSow(idx); });
+    }
+    pitEls[idx]=el; pitBadges[idx]=badge; pitPips[idx]=pips; hintSlots[idx]=hint;
+    return el;
+  }
+  // Ghost row renders left-to-right visually: 7,6,5,4. Your row: 0,1,2,3.
+  [7,6,5,4].forEach(function(i){ $("ghostRow").appendChild(makePit(i,false)); });
+  [0,1,2,3].forEach(function(i){ $("yourRow").appendChild(makePit(i,true)); });
+
+  /* ---------- Audio ---------- */
+  var audioCtx=null;
+  function beep(freq,dur,type,delay,vol){
+    if(!S.soundOn) return;
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return;
+      if(!audioCtx) audioCtx=new AC();
+      if(audioCtx.state==="suspended") audioCtx.resume();
+      var t=audioCtx.currentTime+(delay||0);
+      var osc=audioCtx.createOscillator(), g=audioCtx.createGain();
+      osc.type=type||"square"; osc.frequency.setValueAtTime(freq,t);
+      g.gain.setValueAtTime(vol||0.06,t);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.09));
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t+(dur||0.09)+0.02);
+    }catch(e){ /* silent */ }
+  }
+  function sndSow(step,side){ beep((side===0?520:250)+step*45,0.08,"square",0,0.05); }
+  function sndCapture(){ [660,880,1320].forEach(function(f,i){ beep(f,0.13,"triangle",i*0.09,0.09); }); }
+  function sndExtra(){ beep(880,0.11,"triangle",0,0.08); beep(1174,0.16,"triangle",0.1,0.08); }
+  function sndClick(){ beep(720,0.07,"square",0,0.05); }
+  function sndWin(){ [523,659,784,1046].forEach(function(f,i){ beep(f,0.2,"triangle",i*0.14,0.09); }); }
+  function sndLose(){ [392,330,262,196].forEach(function(f,i){ beep(f,0.24,"triangle",i*0.16,0.09); }); }
+
+  /* ---------- Helpers ---------- */
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  function sideRange(side){ return side===0?[0,1,2,3]:[4,5,6,7]; }
+  function sideSum(pits,side){
+    var r=sideRange(side); return pits[r[0]]+pits[r[1]]+pits[r[2]]+pits[r[3]];
+  }
+  function setMessage(txt,flash){
+    messageEl.textContent=txt;
+    if(flash){
+      messageEl.classList.remove("flash"); void messageEl.offsetWidth;
+      messageEl.classList.add("flash");
+    }
+  }
+  function pop(el){
+    if(!el) return;
+    el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+  }
+  function shake(el){
+    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+  }
+  var SEED_COLORS=["#ff5d8f","#ffb703","#00c2a8","#ff7b1c","#4fd8e8","#ffd23f"];
+  function fillPips(box,count,cap){
+    box.innerHTML="";
+    box.classList.toggle("many",count>8&&count<=16);
+    box.classList.toggle("lots",count>16);
+    var n=Math.min(count,cap||24);
+    for(var i=0;i<n;i++){
+      var s=document.createElement("span");
+      s.className="seed";
+      s.style.background=SEED_COLORS[i%SEED_COLORS.length];
+      s.style.transform="rotate("+(((i*47)%41)-20)+"deg)";
+      box.appendChild(s);
+    }
+  }
+  function burst(el){
+    try{
+      var br=boardEl.getBoundingClientRect(), r=el.getBoundingClientRect();
+      var cx=r.left-br.left+r.width/2, cy=r.top-br.top+r.height/2;
+      var colors=["#ff2e88","#ffd23f","#00c2a8","#ff7b1c","#ffffff"];
+      for(var i=0;i<16;i++){
+        var p=document.createElement("span");
+        p.className="particle";
+        var ang=(i/16)*Math.PI*2+Math.random()*0.4, dist=46+Math.random()*58;
+        p.style.left=cx+"px"; p.style.top=cy+"px";
+        p.style.background=colors[i%colors.length];
+        p.style.setProperty("--dx",(Math.cos(ang)*dist)+"px");
+        p.style.setProperty("--dy",(Math.sin(ang)*dist-18)+"px");
+        p.style.setProperty("--rot",((Math.random()*360-180)|0)+"deg");
+        if(i%3===0) p.style.borderRadius="50%";
+        particlesEl.appendChild(p);
+        (function(node){ setTimeout(function(){ node.remove(); },780); })(p);
+      }
+    }catch(e){ /* particles are decoration */ }
+  }
+
+  /* ---------- Pure move simulation (AI + hints) ---------- */
+  function simulate(pitsIn,barnsIn,side,idx){
+    var pits=pitsIn.slice(), barns=barnsIn.slice();
+    var seeds=pits[idx]; pits[idx]=0;
+    var p=POS_INDEX[idx], last=null;
+    var oppBarn=side===0?"B1":"B0", ownBarn=side===0?"B0":"B1";
+    while(seeds>0){
+      p=(p+1)%POS.length;
+      if(POS[p]===oppBarn) continue;
+      if(POS[p]===ownBarn){ barns[side]++; last={kind:"barn",side:side}; }
+      else { pits[POS[p]]++; last={kind:"pit",idx:POS[p]}; }
+      seeds--;
+    }
+    var extra=!!(last&&last.kind==="barn");
+    var capture=0;
+    if(last&&last.kind==="pit"&&sideRange(side).indexOf(last.idx)>=0&&pits[last.idx]===1){
+      var opp=7-last.idx;
+      capture=1+pits[opp];
+      barns[side]+=capture; pits[last.idx]=0; pits[opp]=0;
+    }
+    var ended=(sideSum(pits,0)===0||sideSum(pits,1)===0);
+    if(ended){
+      barns[0]+=sideSum(pits,0); barns[1]+=sideSum(pits,1);
+      pits=[0,0,0,0,0,0,0,0];
+    }
+    return { pits:pits, barns:barns, extra:extra, capture:capture, ended:ended,
+             last:last, barnGain:barns[side]-barnsIn[side] };
+  }
+
+  /* ---------- Ghost AI ---------- */
+  function legalMoves(pits,side){
+    return sideRange(side).filter(function(i){ return pits[i]>0; });
+  }
+  function minimax(pits,barns,side,depth){
+    var diff=barns[1]-barns[0];
+    if(depth<=0) return diff;
+    var moves=legalMoves(pits,side);
+    if(!moves.length) return diff;
+    var best=(side===1)?-Infinity:Infinity;
+    for(var k=0;k<moves.length;k++){
+      var r=simulate(pits,barns,side,moves[k]);
+      var val=r.ended?(r.barns[1]-r.barns[0])
+                     :minimax(r.pits,r.barns,r.extra?side:1-side,depth-1);
+      if(side===1){ if(val>best) best=val; } else { if(val<best) best=val; }
+    }
+    return best;
+  }
+  function ghostChoose(){
+    var moves=legalMoves(S.pits,1);
+    if(!moves.length) return -1;
+    if(S.field===1){
+      return moves[Math.floor(Math.random()*moves.length)];
+    }
+    var bestIdx=moves[0], bestScore=-Infinity;
+    for(var k=0;k<moves.length;k++){
+      var idx=moves[k], r=simulate(S.pits,S.barns,1,idx), score;
+      if(S.field===2){
+        // Greedy: immediate barn gain (captures included) + extra-turn value.
+        score=r.barnGain+(r.extra?1.5:0);
+      }else{
+        // 2-ply minimax on barn difference (ghost - you).
+        score=r.ended?(r.barns[1]-r.barns[0])
+                      :minimax(r.pits,r.barns,r.extra?1:0,1);
+      }
+      if(score>bestScore){ bestScore=score; bestIdx=idx; } // first best wins ties
+    }
+    return bestIdx;
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderHints(){
+    for(var i=0;i<8;i++) hintSlots[i].innerHTML="";
+    var active=(S.phase==="play"||S.phase==="tour")&&S.turn==="you"&&!S.animating;
+    if(!active) return;
+    for(var src=0;src<4;src++){
+      if(S.pits[src]<=0) continue;
+      var r=simulate(S.pits,S.barns,0,src);
+      var h=document.createElement("span");
+      if(r.extra){
+        h.className="hint star"; h.textContent="★";
+        h.title="Sow again"; hintSlots[src].appendChild(h);
+      }else if(r.capture>0){
+        h.className="hint capture"; h.textContent="✸+"+r.capture;
+        h.title="Capture +"+r.capture; hintSlots[src].appendChild(h);
+      }else if(r.last&&r.last.kind==="pit"){
+        h.className="hint dot"; h.innerHTML="<i></i>";
+        h.title="Last seed lands here"; hintSlots[r.last.idx].appendChild(h);
+      }
+    }
+  }
+
+  function render(){
+    // HUD
+    fieldChip.firstChild.textContent="FIELD "+S.field+" ";
+    fieldPips.textContent=(S.fieldsWon>=1?"●":"○")+(S.fieldsWon>=2?"●":"○");
+    var hearts=2-S.fieldsLost, hHtml="";
+    for(var i=0;i<2;i++){
+      hHtml+='<span class="'+(i<hearts?"full":"empty")+'">'+(i<hearts?"♥":"♡")+"</span>";
+    }
+    heartsEl.innerHTML=hHtml;
+    heartsEl.setAttribute("aria-label","Hearts "+hearts);
+    soundBtn.textContent=S.soundOn?"SOUND ON":"SOUND OFF";
+
+    // Laws strip: reserved space, newest first
+    lawsStrip.innerHTML="";
+    S.laws.forEach(function(title){
+      var c=document.createElement("span"); c.className="lawChip"; c.textContent=title;
+      lawsStrip.appendChild(c);
+    });
+    lawsStrip.style.visibility=S.laws.length?"visible":"hidden";
+    lawsStrip.setAttribute("aria-hidden",S.laws.length?"false":"true");
+
+    // Board
+    boardEl.dataset.turn=S.turn;
+    turnChip.textContent=S.turn==="you"?"↺ YOUR TURN":"↺ GHOST TURN";
+    for(var idx=0;idx<8;idx++){
+      var count=S.pits[idx], el=pitEls[idx];
+      pitBadges[idx].textContent=count;
+      fillPips(pitPips[idx],count,24);
+      el.classList.toggle("empty",count===0);
+      if(idx<4){
+        el.disabled=!(S.phase==="play"&&S.turn==="you"&&!S.animating&&count>0);
+        el.setAttribute("aria-label","Your furrow "+(idx+1)+", "+count+" seeds");
+      }else{
+        el.setAttribute("aria-label","Ghost furrow, "+count+" seeds");
+        el.setAttribute("role","img");
+      }
+    }
+    for(var b=0;b<2;b++){
+      barnBadges[b].textContent=S.barns[b];
+      fillPips(barnPipsEls[b],S.barns[b],18);
+      barnEls[b].setAttribute("aria-label",(b===0?"Your":"Ghost")+" barn, "+S.barns[b]+" seeds");
+    }
+    renderHints();
+  }
+
+  /* ---------- Overlays / tour ---------- */
+  function showOverlay(title,sub,text,btn){
+    ovTitle.textContent=title;
+    if(sub){ ovSub.textContent=sub; ovSub.hidden=false; } else { ovSub.hidden=true; }
+    ovText.textContent=text;
+    ovBtn.textContent=btn;
+    overlay.hidden=false;
+    try{ ovBtn.focus({preventScroll:true}); }catch(e){ ovBtn.focus(); }
+  }
+  function hideOverlay(){ overlay.hidden=true; }
+
+  function showStory(){
+    var card=STORY[S.storyStep];
+    showOverlay(card.title,null,card.text,card.btn);
+  }
+  function clearSpotlights(){
+    ["yourRow","ghostRow","barnYou","barnGhost"].forEach(function(id){
+      $(id).classList.remove("spotlight");
+    });
+  }
+  function showTour(){
+    clearSpotlights();
+    var step=TOUR[S.tourStep];
+    $(step.target).classList.add("spotlight");
+    tourText.textContent=step.text;
+    tourBox.className=step.pos;
+    tourBox.hidden=false;
+    render();
+    try{ tourBtn.focus({preventScroll:true}); }catch(e){ tourBtn.focus(); }
+  }
+  function endTour(){
+    clearSpotlights();
+    tourBox.hidden=true;
+    S.phase="play";
+    setMessage("YOUR SOW");
+    render();
+  }
+
+  /* ---------- Flow ---------- */
+  function resetField(){
+    S.pits=[3,3,3,3,3,3,3,3];
+    S.barns=[0,0];
+    S.turn="you";
+    S.animating=false;
+    S.ghostScheduled=false;
+  }
+  function retryRun(){
+    S.field=1; S.fieldsWon=0; S.fieldsLost=0; S.laws=[]; S.pendingLaw=null;
+    resetField();
+    S.phase="play";
+    hideOverlay(); tourBox.hidden=true; clearSpotlights();
+    setMessage("YOUR SOW");
+    render();
+  }
+
+  function endField(){
+    var won=S.barns[0]>S.barns[1]; // tie = ghost's field
+    if(won) S.fieldsWon++; else S.fieldsLost++;
+    var score=S.barns[0]+"-"+S.barns[1];
+    render();
+    if(S.fieldsWon>=2||S.fieldsLost>=2){
+      S.phase="end";
+      var played=S.fieldsWon+S.fieldsLost;
+      if(S.fieldsWon>=2){
+        setMessage("THE FIELD IS YOURS!",true); sndWin(); burst(barnEls[0]);
+        showOverlay("THE FIELD IS YOURS!","FIELDS "+S.fieldsWon+" OF "+played,
+                    "The harvest is yours.","RETRY");
+      }else{
+        setMessage("GHOST KEEPS HIS FIELD",true); sndLose(); burst(barnEls[1]);
+        showOverlay("THE GHOST KEEPS HIS FIELD","FIELDS "+S.fieldsWon+" OF "+played,
+                    "The ghost sows on.","RETRY");
+      }
+      render();
+      return;
+    }
+    S.phase="law";
+    S.pendingLaw=LAWS[S.field+1];
+    var title=(won?"FIELD WON ":"FIELD LOST ")+score;
+    setMessage(title,true);
+    if(won) sndExtra(); else sndLose();
+    showOverlay(title,S.pendingLaw.title,S.pendingLaw.line,"CONTINUE");
+    render();
+  }
+
+  function continueLaw(){
+    S.field+=1;
+    if(S.pendingLaw) S.laws=[S.pendingLaw.title].concat(S.laws);
+    S.pendingLaw=null;
+    resetField();
+    S.phase="play";
+    hideOverlay();
+    setMessage("YOUR SOW");
+    render();
+  }
+
+  /* ---------- Animated sowing ---------- */
+  function playerSow(idx){
+    if(S.phase!=="play"||S.turn!=="you"||S.animating||S.pits[idx]<=0) return;
+    performMove(0,idx);
+  }
+
+  function scheduleGhost(keepMessage){
+    if(S.ghostScheduled) return;
+    S.ghostScheduled=true;
+    setTimeout(function(){
+      S.ghostScheduled=false;
+      if(S.phase!=="play"||S.turn!=="ghost"||S.animating) return;
+      if(!keepMessage) setMessage("GHOST SOWS");
+      render();
+      setTimeout(function(){
+        if(S.phase!=="play"||S.turn!=="ghost"||S.animating) return;
+        var idx=ghostChoose();
+        if(idx>=0) performMove(1,idx);
+      },480);
+    },420);
+  }
+
+  async function performMove(side,idx){
+    S.animating=true;
+    render();
+    var seeds=S.pits[idx];
+    S.pits[idx]=0;
+    render(); pop(pitEls[idx]);
+    beep(side===0?340:210,0.09,"square",0,0.05);
+    await sleep(170);
+
+    var p=POS_INDEX[idx], last=null, step=0;
+    var oppBarn=side===0?"B1":"B0", ownBarn=side===0?"B0":"B1";
+    while(seeds>0){
+      p=(p+1)%POS.length;
+      if(POS[p]===oppBarn) continue;
+      step++;
+      if(POS[p]===ownBarn){
+        S.barns[side]++; last={kind:"barn",side:side};
+        render(); pop(barnEls[side]);
+      }else{
+        S.pits[POS[p]]++; last={kind:"pit",idx:POS[p]};
+        render(); pop(pitEls[POS[p]]);
+      }
+      sndSow(step,side);
+      seeds--;
+      await sleep(side===0?180:230);
+    }
+
+    var extra=!!(last&&last.kind==="barn");
+    var capture=0;
+    if(last&&last.kind==="pit"&&sideRange(side).indexOf(last.idx)>=0&&S.pits[last.idx]===1){
+      var opp=7-last.idx;
+      capture=1+S.pits[opp];
+      await sleep(200);
+      S.pits[last.idx]=0; S.pits[opp]=0; S.barns[side]+=capture;
+      render();
+      burst(pitEls[last.idx]); burst(barnEls[side]); shake(barnEls[side]); pop(barnEls[side]);
+      sndCapture();
+      setMessage(side===0?("CAPTURE +"+capture+"!"):("GHOST CAPTURE +"+capture+"!"),true);
+      await sleep(680);
+    }
+
+    if(sideSum(S.pits,0)===0||sideSum(S.pits,1)===0){
+      S.barns[0]+=sideSum(S.pits,0);
+      S.barns[1]+=sideSum(S.pits,1);
+      S.pits=[0,0,0,0,0,0,0,0];
+      S.animating=false;
+      render(); pop(barnEls[0]); pop(barnEls[1]);
+      setMessage("HARVEST TIME",true);
+      beep(784,0.16,"triangle",0,0.08); beep(1046,0.22,"triangle",0.13,0.08);
+      await sleep(800);
+      endField();
+      return;
+    }
+
+    S.animating=false;
+    if(extra){
+      sndExtra(); pop(barnEls[side]);
+      if(side===0){
+        setMessage("SOW AGAIN!",true);
+        render();
+      }else{
+        setMessage("GHOST AGAIN!",true);
+        render();
+        scheduleGhost(true);
+      }
+      return;
+    }
+
+    S.turn=(side===0)?"ghost":"you";
+    if(S.turn==="ghost"){
+      setMessage("GHOST SOWS");
+      render();
+      scheduleGhost(true);
+    }else{
+      setMessage("YOUR SOW");
+      render();
+    }
+  }
+
+  /* ---------- Controls ---------- */
+  ovBtn.addEventListener("click",function(){
+    sndClick();
+    if(S.phase==="story"){
+      S.storyStep++;
+      if(S.storyStep>=STORY.length){
+        hideOverlay();
+        S.phase="tour"; S.tourStep=0;
+        setMessage("YOUR SOW");
+        showTour();
+      }else{
+        showStory();
+      }
+    }else if(S.phase==="law"){
+      continueLaw();
+    }else if(S.phase==="end"){
+      retryRun();
+    }
+  });
+
+  tourBtn.addEventListener("click",function(){
+    sndClick();
+    S.tourStep++;
+    if(S.tourStep>=TOUR.length) endTour();
+    else showTour();
+  });
+
+  function toggleSound(){
+    S.soundOn=!S.soundOn;
+    render();
+    if(S.soundOn) sndClick();
+  }
+  soundBtn.addEventListener("click",toggleSound);
+
+  document.addEventListener("keydown",function(e){
+    if(e.repeat) return;
+    var k=(e.key||"").toLowerCase();
+    if(k==="m"){ toggleSound(); return; }
+    if(k>="1"&&k<="4"){ playerSow(parseInt(k,10)-1); return; }
+    if(k==="r"&&S.phase==="end"){ sndClick(); retryRun(); }
+  });
+
+  /* ---------- Probing ---------- */
+  window.SOWER={};
+  Object.defineProperty(window.SOWER,"state",{
+    enumerable:true,
+    get:function(){
+      return {
+        phase:S.phase,
+        field:S.field,
+        fieldsWon:S.fieldsWon,
+        fieldsLost:S.fieldsLost,
+        hearts:2-S.fieldsLost,
+        pits:S.pits.slice(),
+        barns:S.barns.slice(),
+        turn:S.turn,
+        laws:S.laws.slice()
+      };
+    }
+  });
+
+  /* ---------- Boot ---------- */
+  setMessage("YOUR SOW");
+  render();
+  showStory();
+})();
+</script>
+</body>
+</html>
