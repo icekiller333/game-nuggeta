@@ -1,0 +1,934 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neon Jukebox 3D</title>
+<meta name="claude:search" content="A 3D cyberpunk jukebox that plays 245 original arcade game tunes. Browse and favorite tracks, play at random or shuffle, seek on a waveform, change playback speed and switch neon color themes. A glowing music player with a reactive equalizer.">
+<style>
+:root{color-scheme:dark;--c:#2af5ff;--m:#ff2bd6;--y:#ffe14a;--bg:#06030e;--glass:rgba(18,10,36,.82);--line:rgba(160,140,255,.22);--ink:#f2fbff;--dim:#9b92c4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}[hidden]{display:none!important}
+button{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;min-height:42px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;transition:border-color .15s,background .15s,transform .1s}
+button:hover{border-color:var(--c)}button:active{transform:scale(.95)}
+button[aria-pressed=true]{color:var(--c);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+button:focus-visible,input:focus-visible,#wave:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+svg{width:20px;height:20px;fill:currentColor;flex:none}svg.s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+input[type=range]{accent-color:var(--m);min-width:0;flex:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>#app{position:fixed;inset:0;display:flex;flex-direction:column}#main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+#stage{position:relative;flex:1;min-height:150px;touch-action:none}#stage canvas{display:block;position:absolute;inset:0}
+#top{position:absolute;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+h1{margin:0;font-size:13px;font-weight:800;letter-spacing:.34em;color:var(--c);text-shadow:0 0 12px var(--c)}#count{font-size:11px;color:var(--dim);text-shadow:0 0 6px #000}
+#tools{display:flex;gap:6px;pointer-events:auto}#tools button{width:40px;min-height:40px;padding:0;background:var(--glass)}
+@media(min-width:900px){#app{flex-direction:row}}</style>
+<div id="app"><div id="main">
+<div id="stage"><div id="top"><div><h1>NEON JUKEBOX</h1><div id="count">245 tracks · drag to spin</div></div>
+<div id="tools"><button id="theme" aria-label="Change color theme" title="Color theme"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.4.2-2.8 1.8-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7 12.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></button>
+<button id="view" aria-label="Change camera view" title="Camera view"><svg class="s" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+<button id="full" aria-label="Full screen" title="Full screen"><svg class="s" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div></div>
+<style>#dock{margin:0 8px calc(8px + env(safe-area-inset-bottom));padding:10px 12px;background:var(--glass);border:1px solid var(--line);border-radius:22px;box-shadow:0 0 30px color-mix(in srgb,var(--m) 22%,transparent);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:720px){#dock{width:min(760px,calc(100% - 24px));margin-inline:auto}}
+#np{display:flex;gap:10px;align-items:center}#art{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:800 14px ui-monospace,monospace;color:#10051c;background:linear-gradient(135deg,var(--c),var(--m));flex:none}
+#txt{flex:1;min-width:0}#title{font-size:17px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#meta{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fav{width:42px;padding:0}#fav[aria-pressed=true]{color:var(--m);border-color:var(--m)}
+#wave{display:block;width:100%;height:38px;cursor:pointer;touch-action:none}#times{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:var(--dim);margin-top:-6px}
+#transport{display:flex;justify-content:space-between;align-items:center}#transport button{width:48px;height:48px;padding:0;border-radius:50%}
+#transport #play{width:66px;height:66px;border:0;color:#14031f;background:linear-gradient(135deg,var(--c),var(--m));box-shadow:0 0 22px color-mix(in srgb,var(--m) 70%,transparent)}#play svg{width:28px;height:28px}#play.busy{animation:pulse .7s infinite alternate}@keyframes pulse{to{opacity:.45}}
+#sp{display:flex;gap:8px;align-items:center}#rate{font:700 13px ui-monospace,monospace;color:var(--y);width:44px;text-align:right}#presets{display:flex;gap:4px}#presets button,#pitch{min-height:30px;padding:0 8px;font-size:12px;border-radius:9px}
+#bottom{display:flex;gap:6px}#bottom button{flex:1;padding:0 6px;white-space:nowrap}
+#msg{font-size:12px;color:var(--y);text-align:center}#msg:empty{display:none}
+@media(max-width:480px){#presets button:not([data-r="1"]){display:none}}
+@media(max-height:640px){#dock{gap:5px;padding:8px}#art{display:none}#wave{height:28px}#transport #play{width:54px;height:54px}#transport button{height:42px}}</style>
+<div id="dock">
+<div id="np"><div id="art">♫</div><div id="txt"><div id="title">Pick a tune</div><div id="meta">Press play or roll the dice</div></div><button id="fav" aria-pressed="false" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 21 3.500 12.800a5 5 0 0 1 7-7.100l1.500 1.400 1.500-1.400a5 5 0 0 1 7 7.100z"/></svg></button></div>
+<canvas id="wave" tabindex="0" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"></canvas><div id="times"><span id="t0">0:00</span><span id="t1">0:00</span></div>
+<div id="transport"><button id="shuf" aria-pressed="false" aria-label="Shuffle"><svg class="s" viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.500-1.500 4.500-3.200M13.500 10.200C14.500 8.500 16 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+<button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM20 5v14L9 12z"/></svg></button>
+<button id="play" aria-label="Play"></button>
+<button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM4 5l11 7-11 7z"/></svg></button>
+<button id="loop" aria-pressed="false" aria-label="Loop"><svg class="s" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/></svg></button></div>
+<div id="sp"><input id="speed" type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Playback speed"><span id="rate">1.00×</span><span id="presets"><button data-r="0.75">¾</button><button data-r="1">1×</button><button data-r="1.25">1¼</button><button data-r="1.5">1½</button></span><button id="pitch" aria-pressed="true" title="Keep pitch when changing speed">Pitch lock</button></div>
+<div id="bottom"><button id="rand"><svg class="s" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="3"/></svg>Random</button><button id="open"><svg class="s" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Tracks</button>
+<button id="vbtn" aria-pressed="false">Volume</button><button id="save" hidden><svg class="s" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>WAV</button></div>
+<div id="vrow" hidden><input id="vol" type="range" min="0" max="1" step=".02" value="1" aria-label="Volume" style="width:100%"></div>
+<div id="msg" role="status"></div></div></div>
+<style>#lib{position:fixed;left:0;right:0;bottom:0;top:12%;z-index:3;background:#0c061c;border:1px solid var(--line);border-radius:22px 22px 0 0;display:flex;flex-direction:column;gap:8px;padding:12px 10px env(safe-area-inset-bottom)}
+@media(min-width:900px){#lib{position:static;display:flex!important;width:340px;flex:none;border-radius:0;border-width:0 0 0 1px;padding-top:14px}#close,#open{display:none!important}}
+.r{display:flex;gap:6px}#q{flex:1;min-width:0;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:42px;font-size:16px}
+#chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:4px;scrollbar-width:none}#chips button{min-height:32px;font-size:12px;white-space:nowrap;border-radius:99px;flex:none}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;min-height:0}
+#list button{flex:none;justify-content:flex-start;text-align:left;border-color:transparent;background:none;padding:6px 8px;gap:10px;min-height:48px;content-visibility:auto;contain-intrinsic-size:auto 48px}
+#list i{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 11px ui-monospace,monospace;background:hsl(var(--h) 80% 60%/.18);color:hsl(var(--h) 90% 75%);flex:none}
+#list span{flex:1;min-width:0}#list b,#list small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list small{color:var(--dim);font-size:11px}
+#list button.on{background:color-mix(in srgb,var(--m) 16%,transparent);border-color:var(--m)}#list em{font-style:normal;color:var(--m)}</style>
+<aside id="lib" hidden aria-label="Track library"><div class="r"><input id="q" type="search" placeholder="Search 245 tracks" aria-label="Search tracks"><button id="close" aria-label="Close">✕</button></div><div id="chips"></div><div id="list"></div></aside></div>
+<audio id="a" preload="auto"></audio>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
+<script id="eng">
+// Arcade tune engine: identical output in the browser and in Node. No samples, all synthesized.
+const SR = 44100;
+const MODES = {maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],dor:[0,2,3,5,7,9,10],mix:[0,2,4,5,7,9,10],
+  lyd:[0,2,4,6,7,9,11],phr:[0,1,3,5,7,8,10],har:[0,2,3,5,7,8,11],dom:[0,1,4,5,7,8,10]};
+// [title, emotion, game, key(midi), mode, bars(bpm = bars*4), lead, groove, bass, backing, progA, progB, hookA, hookB, swing]
+// Hooks span 2 bars: scale degrees, ' = octave up, , = octave down, - = hold, . = rest. 16 tokens = 8ths, 32 = 16ths.
+const TRACKS = [
+["Coin Drop Parade","Joyful","Platformer",60,"maj",32,"sq25","rock","bounce","stab","1564","4516","5 5 . 3 5 . 1' - 6 5 . 3 2 - . .","4 . 6 . 1' - 6 . 5 . 7 . 2' - . ."],
+["Bubblegum Bounce","Joyful","Puzzle",65,"maj",30,"bell","pop","oom","arp","1645","4536","1 3 5 . 6 5 3 . 1 3 5 . 2 - . .","6 - 5 4 3 - . . 5 - 4 3 2 - . .",0.18],
+["Sunny Side Sprint","Joyful","Runner",62,"maj",40,"sq50","four","octave","stab","1451","6451","3 . 3 4 5 . 5 . 6 5 4 3 5 - . .","1' . 7 . 6 - 5 . 4 . 5 . 6 - . ."],
+["High Score Hooray","Triumphant","Any: new record",60,"maj",34,"brass","march","oom","stab","1451","4156","1 . 1 1 3 . 5 . 1' - - . 5 - . .","6 . 6 6 1' . 6 . 5 - 3 - 5 - . ."],
+["Champion Circuit","Triumphant","Racing",57,"maj",38,"saw","rock","pump","pad","1546","4415","5 - 1' - 2' 1' 7 1' 5 - - - . 3 4 5","6 - - 5 4 - 3 - 2 - 3 4 5 - - ."],
+["Boss Down","Triumphant","Victory screen",63,"maj",28,"brass","halftime","long","arp","4516","1451","3 5 1' - . 7 1' 2' 3' - 1' - 5 - . .","4' 3' 2' - 1' - 6 - 7 - 1' 2' 1' - . ."],
+["Turbo Tiger","Adrenaline","Racing",64,"min",42,"saw","four","octave","arp","1673","4517","1 1 . 1 3 . 4 . 5 - 4 3 1 . 7, .","8 . 7 . 5 . 4 5 . 4 3 . 4 - . ."],
+["Neon Overdrive","Adrenaline","Racing",57,"min",44,"sq25","four","pump","arp","1637","6715","5 . 5 4 5 . 1' . 7 . 5 . 4 3 . .","6 6 . 6 7 . 1' . 2' - 1' 7 5 - . ."],
+["Laser Rush","Adrenaline","Space shooter",62,"min",44,"sq12","break","pump","stab","1166","4455","1' 7 5 1' 7 5 4 5 . . 3 4 5 - . .","4 5 6 . 6 5 4 . 5 6 7 . 2' - . ."],
+["Rocket Snack","Silly","Casual",67,"maj",30,"reed","shuffle","walk","stab","1625","4425","1 . 5 . 4# . 5 . 3 . 1 . 2 5, 1 .","4 4 . 6 4 . 2 . 5 5 . 7 5 . . .",0.3],
+["Banana Peel Boogie","Silly","Party",65,"mix",32,"reed","shuffle","walk","stab","1141","5415","1 3 5 6 7b 6 5 . 1 . 1 . 3 2 1 .","5 . 5 . 6 . 5 . 4 . 4 . 2 - . .",0.33],
+["Wobbly Robot","Silly","Puzzle",60,"lyd",28,"sq12","pop","bounce","none","1212","4321","1 . 4 . 1 . 5 . . 4 3 . 2 4 1 .","6 . 2 . 6 . 2 . 5 . 1 . 5 4 2 .",0.15],
+["Haunted High Jinks","Spooky-fun","Maze",57,"har",32,"organ","pop","oom","stab","1451","4151","1 . 3 . 5 . 6 5 4# 5 . 3 1 - . .","4 . 6 . 4 . 3 . 2 . 7, . 3 - . ."],
+["Skeleton Shuffle","Spooky-fun","Platformer",62,"min",30,"bell","shuffle","walk","none","1145","6655","5 1' 5 1' 6 5 . . 4 7 4 7 5 4 . .","3 . 4 . 5 - 6 . 5 . 4 . 2 - . .",0.3],
+["Vampire Disco","Spooky-fun","Rhythm",59,"har",32,"saw","disco","octave","stab","1145","6451","1 . 1 7, 1 . 3 . 2 . 2 1 7, - . .","6 - 5 . 6 - 5 . 4 . 3 . 2 - . ."],
+["Pixel Pirates","Adventurous","Action",62,"dor",36,"reed","march","oom","stab","1714","3715","1 1 5, 1 2 3 . 2 1 . 7, . 1 - . .","3 3 4 5 . 7 . 5 4 . 3 . 4 - . ."],
+["Treasure Map","Adventurous","RPG",65,"mix",30,"reed","pop","bounce","arp","1741","4715","1 - 2 3 5 - 3 . 4 - 3 2 1 - . .","6 - 5 4 5 - . 3 7 - 6 5 6 - . ."],
+["Skyward Quest","Adventurous","Flying",60,"lyd",34,"sq50","rock","pump","pad","1215","6425","1 5 - 4 5 - 1' - 7 - 5 4 5 - . .","3' - 2' 1' 7 - 5 . 6 - 7 1' 2' - . ."],
+["Dragon Gauntlet","Heroic","Boss battle",52,"phr",40,"brass","break","pump","stab","1212","6721","1' . 1' . 2' 1' 7 . 5 . 5 . 6 5 4 .","3 4 5 - 3 4 5 - 6 7 8 - 2' - . ."],
+["Final Boss Fiesta","Heroic","Boss battle",57,"har",40,"saw","break","octave","arp","1645","4375","1 3 5 1' 7 . 5 . 6 5 4 3 5 - . .","1' - 7 6 5 - 4 . 3 . 4 . 7 - . ."],
+["Knight Shift","Heroic","RPG",62,"min",36,"brass","march","pump","pad","1637","4675","1 - . 1 5 - 4 3 4 - . 3 2 - . .","8 - 7 6 7 - 5 . 6 - 5 4 5 - . ."],
+["Jelly Jamboree","Playful","Casual",67,"maj",32,"pluck","pop","bounce","arp","1415","6251","5 3 . 5 3 . 6 5 . 4 2 . 4 2 . .","1 2 3 . 2 3 4 . 3 4 5 . 5 - . ."],
+["Hamster Wheel","Playful","Puzzle",60,"maj",38,"sq25","pop","octave","stab","1625","1625","1 2 3 1 2 3 4 2 3 4 5 3 4 5 6 .","8 7 6 8 7 6 5 7 6 5 4 6 5 - . ."],
+["Penguin Slide","Playful","Platformer",65,"lyd",32,"bell","shuffle","bounce","stab","1251","3625","5 . 8 7 . 5 4 . 5 . 2 3 . 1 . .","3 . 5 . 7 - 6 . 4 . 6 . 5 - . .",0.25],
+["Midnight Arcade","Cool","Menu",57,"dor",28,"pluck","funk","synco","stab","1414","3425",". 5 . 7 8 . 7 5 . 4 . 3 1 - . .","3 - . 5 4 - . 3 2 - . 4 5 - . ."],
+["Laid-Back Laser","Cool","Pool / darts",62,"mix",28,"reed","funk","synco","stab","1717","4417","1 . 3 . . 5 . 7b - 6 5 . 3 1 . .","4 . . 6 . 4 . 8 . 7 . 5 6 - . .",0.2],
+["Funky Joystick","Cool","Fighting",64,"dor",28,"sq25","funk","synco","stab","1144","3411","1 . 1 . . 8 . 7 5 . . 4 . 5 . . 1 . 1 . . 8 . 7 5 . 4 3 1 - . .","3 . 5 . 7 . 5 3 4 . 6 . 8 . . . 5 . 4 . 3 . 4 5 1 - - . . . . ."],
+["Heartbeat Hopper","Romantic","Dating sim",65,"maj",30,"bell","pop","bounce","pad","1634","4536","3 - 5 8 7 - 5 . 6 - 5 3 5 - . .","6 - 8 7 6 - 5 . 4 - 6 5 3 - . ."],
+["Cherry Blossom Dash","Romantic","Runner",62,"maj",36,"pluck","pop","pump","arp","4536","2516","5 6 8 - 6 5 6 - 3 5 6 - 5 - . .","2' - 8 6 8 - 6 . 5 - 6 8 9 - . ."],
+["Starlight Skate","Dreamy","Sports",63,"lyd",30,"bell","halftime","long","arp","1215","6521","5 - - 7 8 - 5 - 4 - 5 - 2 - . .","3 - 5 - 9 - 8 7 5 - 4 - 5 - . ."],
+["Cloud Hopper","Dreamy","Platformer",60,"maj",32,"sq50","pop","bounce","arp","4361","4325","6 - 8 - 5 - . 3 4 - 6 - 5 - . .","8 - 7 6 5 - 7 . 6 - 5 4 5 - . ."],
+["Deep Sea Disco","Mysterious","Underwater",57,"dor",30,"pluck","disco","synco","pad","1414","3414","5 . . 4# 5 . 1 . . . 3 4 5 - . .","7 - . 5 6 - . 4 5 - . 3 4 - . ."],
+["Secret Level","Mysterious","Bonus stage",61,"phr",32,"sq12","break","synco","arp","1212","6721","1 2 1 . 5 . 4 . 3 2 . 3 1 - . .","6 . 5 . 7 . 6 . 4 . 3 . 2 - . ."],
+["Pharaoh's Pinball","Mysterious","Pinball",62,"dom",34,"reed","disco","oom","stab","1212","4721","1 2 3 4 5 - 6 5 4 3 2 3 1 - . .","5 . 8 . 7 6 5 . 4 5 6 . 5 - . ."],
+["Tick Tock Panic","Tense-fun","Time attack",59,"min",42,"sq12","four","pump","stab","1155","6655","5 5 . 5 5 . 6 5 4 4 . 4 4 . 5 4","8 . 8 . 7 7 . . 9 . 9 . 7 - . ."],
+["Lava Floor","Tense-fun","Platformer",55,"har",42,"saw","break","octave","stab","1415","6545","1 . 2 3 . 3 . 4 5 . 6 5 . 4# 5 .","8 . 7 . 6 . 5 . 4 . 5 6 7 - . ."],
+["Last Life","Determined","Action",57,"min",38,"sq25","rock","pump","pad","1673","4565","1' - 5 . 5 4 5 . 6 - 3 - 4 - . .","4 5 6 - . 6 7 8 9 - 8 7 5 - . ."],
+["Never Give Up","Determined","Fighting",52,"min",36,"saw","rock","pump","stab","1637","6745","5 - 5 4 3 - 1 . 3 - 4 5 4 - . .","8 - 8 7 5 - . 4 5 - 7 8 9 - . ."],
+["Combo Breaker","Aggressive-fun","Fighting",50,"phr",36,"saw","break","synco","stab","1121","6721","1 1 . 8 . 1 2 . 1 1 . 5 . 4 2 .","3 . 3 . 5 . 4 3 2 . 2 . 3 2 1 ."],
+["Monster Truck Mosh","Aggressive-fun","Racing",52,"min",34,"brass","rock","pump","none","1167","4467","1 . 1 3 . 4 5b . 4 . 3 . 1 7, 1 .","4 . 4 . 5 . 7 . 8 - 7 5 7 - . ."],
+["Carnival Caper","Festive","Party",60,"maj",36,"organ","march","oom","stab","1514","4125","5 4# 5 6 5 . 3 . 4 3# 4 5 4 . 2 .","6 . 8 . 5 . 8 . 4 3 2 3 5 - . ."],
+["Samba Stomp","Festive","Rhythm",65,"maj",30,"pluck","samba","synco","stab","1625","4536",". 5 5 . 6 5 . 3 . 4 4 . 5 4 . 2",". 8 . 6 8 . 6 . . 7 . 5 7 - . ."],
+["Ticket Jackpot","Festive","Redemption",67,"maj",40,"bell","disco","octave","arp","1454","6425","8 5 8 5 9 5 9 5 10 - 8 - 5 - . .","6 8 10 - 8 - 6 . 5 7 9 - 7 - . ."],
+["Tiny Victory","Hopeful","Level clear",62,"maj",30,"sq50","pop","bounce","arp","1546","4515","1 2 3 - 5 - 3 . 2 3 4 - 6 - 5 .","6 - 5 6 8 - 5 . 4 - 3 4 5 - . ."],
+["Comeback Kid","Hopeful","Sports",64,"maj",36,"saw","rock","pump","pad","6415","4565",". 3 5 8 - 7 5 . . 1 4 6 - 5 3 .","8 - 6 . 9 - 7 . 10 - 8 - 9 - . ."],
+["Rainy Day Replay","Bittersweet","Continue screen",57,"min",32,"pluck","pop","bounce","arp","6451","4536","3' - 2' 1' 5 - . . 1' - 7 1' 5 - 3 .","6 - 5 4 3 - . 5 6 - 7 8 5 - . ."],
+["Game Over Groove","Bittersweet","Game over",62,"dor",28,"reed","funk","walk","stab","1474","3425","5 - 4 3 . 1 . . 4 - 3 2 . 7, 1 .","7 - 5 . 6 - 4 . 5 . 4 3 2 - . .",0.22],
+["Insert Coin","Excited","Attract mode",60,"mix",38,"sq25","four","octave","arp","1741","4571","1 3 5 8 . 8 . . 7b 8 7b 5 . 4 5 .","4 6 8 . 5 7 9 . 7 . 8 . 9 - . ."],
+["Power-Up Party","Excited","Power-up mode",64,"maj",44,"sq12","four","bounce","arp","1415","4565","1 3 5 8 2 4 6 9 3 5 7 10 8 - . .","8 . 8 7 6 . 8 . 9 . 9 8 7 . 9 ."],
+["Credits Roll","Nostalgic","End credits",60,"maj",32,"sq50","pop","walk","arp","1364","4536","3 - 5 - 8 - 7 6 5 - 3 - 6 - 5 .","4 - 6 - 8 - 6 - 5 - 3 - 2 - - ."],
+["Torchlight Crawl", "Dungeon", "Dungeon entrance", 50, "phr", 28, "pluck", "tribal", "synco", "choir", "1212", "6721", "1 . 1 2 1 . 5 . 4 . 3 2 1 - . .", "5 - 6 5 4 - 3 . 4 . 5 4 2 - . ."],
+["Goblin Tunnels", "Dungeon", "Dungeon crawl", 57, "har", 32, "reed", "stomp", "oom", "ost", "1415", "6545", "1 1 3 . 2 2 4 . 3 4 5 6 5 - 4# .", "8 . 7 6 5 . . . 6 . 5 4 3 - 2 ."],
+["Dripping Catacombs", "Dungeon", "Underground", 52, "min", 30, "bell", "trapx", "long", "choir", "1614", "4565", "5 . . 8 . . 7 . 6 . 5 . 3 - . .", "4 . . 6 . . 8 . 7 . . 5 . - . ."],
+["Mimic Chest", "Dungeon", "Treasure room", 55, "har", 34, "sq12", "stomp", "walk", "none", "1545", "4151", "1 . 7, 1 . 3 . 1 5 4# 5 . . 1' . .", "6 . 5# 6 . 4 . . 5 . 4# 5 . 3 . ."],
+["Crystal Cavern", "Dungeon", "Cave level", 59, "dor", 32, "bell", "halftime", "synco", "ost", "1414", "3425", "1 5 8 - 7 5 4 - 1 4 6 - 5 - . .", "3 7 10 - 9 - 7 . 8 - 6 - 5 - . ."],
+["Sewer Scramble", "Dungeon", "Sewer level", 53, "dor", 36, "reed", "break", "walk", "stab", "1474", "4415", "1 . 3 4 5b 5 . 4 . 3 1 . 7, 1 . .", "5 . 7 . 8 7 5 . 4 5b 5 . 3 - . ."],
+["Spider Hollow", "Dungeon", "Creature den", 54, "har", 38, "pluck", "gallop", "ost", "ost", "1156", "4451", "1 3 2 3 1 3 2 3 4 6 5 4# 5 - . .", "8 7 6 5 7 6 5 4 6 5 4 3 5 - . ."],
+["Forgotten Crypt", "Dungeon", "Crypt", 48, "phr", 30, "organ", "tribal", "oom", "choir", "1621", "4321", "1 - . 2 1 - 5 - 6 - 5 4 5 - . .", "8 - 7 - 6 . 7 6 5 - 4 - 2 - . ."],
+["Trapdoor Tango", "Dungeon", "Trap room", 57, "har", 32, "reed", "march", "oom", "stab", "1451", "4151", "1 . . 1 3 . 2 1 5 . . 5 6 . 5 4#", "4 . . 4 6 . 5 4 3 . . 2 1 - . ."],
+["Deeper We Go", "Dungeon", "Descending floors", 52, "min", 36, "sq25", "stomp", "pump", "ost", "1765", "4325", "8 . 7 . 6 . 5 . 6 . 5 . 4 . 3 .", "4 . 5 . 6 . 7 . 8 . 9 . 10 - . ."],
+["Ogre Stomp", "Boss", "Mini boss", 45, "phr", 32, "gtr", "stomp", "pump", "power", "1121", "6721", "1 . 1 . 2 1 . . 1 . 1 . 4 3 2 .", "6 - 5 - 4 . 3 4 5 - 4 - 2 - . ."],
+["Iron Colossus", "Boss", "Giant boss", 50, "min", 30, "brass", "tribal", "gallop", "power", "1167", "4467", "1 - - 5 - - 4 3 4 - - 1 - - . .", "8 - - 7 - - 5 - 6 - 7 - 8 - . ."],
+["Hydra Heads", "Boss", "Multi-phase boss", 52, "har", 40, "gtr", "double", "gallop", "ost", "1615", "4575", "1 3 5 1 3 5 6 5 4# 5 . 4# 5 - . .", "8 6 4 8 6 4 . . 9 7 5 9 7 5 . ."],
+["Lich King Jam", "Boss", "Magic boss", 49, "har", 34, "organ", "gallop", "octave", "choir", "1465", "4155", "5 - 8 - 7# 8 5 - 6 - 5 4# 5 - . .", "8 9 10 - 9 8 7# - 8 - 6 - 5 - . ."],
+["Mecha Mayhem", "Boss", "Robot boss", 52, "phr", 36, "gtr", "double", "ost", "power", "1212", "3421", "1 1 . 1 1 . 8 . 1 1 . 1 2 . 4 .", "5 . 5 6 5 . 3 . 4 . 4 5 4 . 2 ."],
+["Kraken Rising", "Boss", "Sea boss", 47, "min", 32, "brass", "tribal", "synco", "choir", "1634", "6745", "1 3 5 - 6 5 8 - 7 - 5 - 4 - . .", "6 8 10 - 9 8 7 - 8 - 7 - 5 - . ."],
+["Phoenix Fury", "Boss", "Flying boss", 57, "har", 42, "saw", "double", "octave", "ost", "1645", "4375", "5 8 7# 8 10 - 8 - 5 8 7# 8 9 - 7# .", "10 - 9 8 9 - 8 7# 8 - 6 - 5 - . ."],
+["The Warden", "Boss", "Gatekeeper", 46, "dom", 32, "brass", "stomp", "pump", "power", "1212", "4721", "1 . 2 . 3 - 2 1 4 . 3 . 2 - 1 .", "5 . 6 . 7 - 6 5 8 . 7 . 6 - 5 ."],
+["Sand Serpent", "Boss", "Desert boss", 50, "dom", 38, "reed", "gallop", "synco", "ost", "1217", "4721", "1 2 3 2 3 4 5 4 6 5 4 3 2 3 1 .", "8 - 7 6 7 6 5 . 6 5 4 3 4 - . ."],
+["Clockwork Tyrant", "Boss", "Puzzle boss", 54, "har", 36, "sq25", "trapx", "ost", "ost", "1515", "4645", "1 5 1 6 1 5 1 4# 1 5 1 3 2 - . .", "4 8 4 9 4 8 4 7 6 8 6 9 8 - . ."],
+["The Last Door", "Final", "Final area", 50, "min", 28, "brass", "halftime", "long", "choir", "6715", "4565", "1 - - - 5 - - - 4 - 3 - 4 5 - .", "6 - - - 8 - - - 7 - 8 - 9 - - ."],
+["World Ender", "Final", "Final boss", 49, "har", 44, "gtr", "double", "gallop", "choir", "1645", "4375", "8 - 7# 8 5 - 3 - 6 - 5 4# 5 - . .", "10 - 9 8 11 - 10 9 8 - 7# - 8 - . ."],
+["Fallen Emperor", "Final", "Final boss", 47, "min", 36, "organ", "gallop", "pump", "choir", "1637", "4675", "5 - 4 3 1 - 5 - 6 - 5 4 5 - . .", "8 - 7 8 9 - 7 - 10 - 9 8 9 - . ."],
+["Final Form", "Final", "Phase two", 52, "phr", 42, "gtr", "double", "ost", "power", "1121", "6721", "1 1 8 1 1 9 8 1 1 1 8 1 5 4 3 2", "6 . 8 . 10 9 8 . 7 . 5 . 6 - 5 ."],
+["Starfall Verdict", "Final", "Space finale", 57, "min", 40, "saw", "four", "octave", "ost", "6715", "4536", "3 - 5 8 10 - 9 8 7 - 5 . 9 - . .", "8 - 6 8 11 - 10 8 9 - 7 . 10 - . ."],
+["Edge of Everything", "Final", "Last stand", 54, "min", 38, "sq50", "rock", "pump", "choir", "1673", "4515", "8 - 5 8 9 - 8 7 6 - 4 6 7 - . .", "11 - 10 8 10 - 9 7 8 - 7 5 8 - . ."],
+["Crown of Ashes", "Final", "Final duel", 48, "har", 34, "brass", "tribal", "gallop", "power", "1415", "6545", "1 - 5 - 4# 5 6 - 5 - 3 - 2 1 7, .", "8 - 6 - 5 6 8 - 7# - 5 - 8 - . ."],
+["Godslayer Groove", "Final", "Secret boss", 45, "dor", 36, "gtr", "break", "synco", "choir", "1474", "3415", "1 . 8 7 5 . 4 5b 5 . 4 3 1 - . .", "3 . 10 9 7 . 5 . 6 . 8 . 9 - . ."],
+["Zero Hour Anthem", "Final", "Final wave", 52, "min", 40, "saw", "double", "pump", "ost", "1637", "4567", "5 5 . 8 7 . 5 . 6 6 . 9 8 - . .", "8 8 . 11 10 . 8 . 9 9 . 12 11 - . ."],
+["Dawn After Battle", "Final", "Final victory", 55, "maj", 32, "brass", "march", "oom", "choir", "1564", "4515", "1 . 3 5 8 - 7 . 6 - 8 - 5 - . .", "6 . 8 10 11 - 10 . 9 - 7 - 8 - . ."],
+["Gates Open", "Arena", "Arena intro", 50, "mix", 30, "brass", "stomp", "pump", "power", "1741", "4471", "1 1 . 5 . . 4 5 7b . 5 . 4 5 . .", "8 8 . 7b . . 5 . 6 . 5 . 4 - . ."],
+["Crowd Chant", "Arena", "Versus screen", 52, "min", 32, "gtr", "stomp", "pump", "power", "1167", "4467", "5 - 5 - 8 - 7 5 4 - 4 - 5 - . .", "8 - 8 - 10 - 9 8 7 - 7 - 8 - . ."],
+["Gladiator Groove", "Arena", "Melee arena", 49, "dom", 34, "reed", "tribal", "synco", "stab", "1212", "4721", "1 . 1 3 2 . 1 . 3 . 3 5 4 3 2 .", "5 . 5 7 6 . 5 . 4 . 3 . 2 - 1 ."],
+["Cage Match", "Arena", "Fighting", 45, "phr", 36, "gtr", "break", "synco", "power", "1121", "6721", "1 . 1 4 . 1 5 . 1 . 1 4 . 2 1 .", "3 . 3 6 . 3 7 . 5 . 4 . 3 . 2 ."],
+["Knockout Kings", "Arena", "Boxing", 53, "dor", 30, "brass", "funkx", "synco", "stab", "1414", "3425", ". 8 8 . 7 5 . 4 5 . . 3 1 - . .", ". 10 10 . 9 7 . 6 8 . . 5 4 - . ."],
+["Turbo Coliseum", "Arena", "Vehicle arena", 57, "min", 42, "saw", "four", "octave", "ost", "1637", "6745", "1 . 5 1 . 5 . 6 1 . 5 1 . 4 3 .", "8 . 7 8 . 5 . . 9 . 8 9 . 7 . ."],
+["Round One Fight", "Arena", "Round start", 52, "mix", 38, "sq25", "rock", "pump", "power", "1714", "4415", "1 3 5 7b 8 - 8 - 7b 8 7b 5 4 - 5 .", "4 6 8 9 11 - 11 - 9 . 8 . 9 - . ."],
+["Tag Team Takedown", "Arena", "Co-op arena", 55, "min", 36, "gtr", "gallop", "pump", "power", "1763", "4475", "1 1 3 4 5 - 4 3 2 2 4 5 6 - 5 4", "8 - 5 - 7 - 4 - 6 - 3 - 5 - . ."],
+["Spotlight Slam", "Arena", "Champion entrance", 50, "min", 32, "brass", "trapx", "synco", "choir", "1615", "4565", "1 - . 1 8 - . 7 6 - . 5 3 - . .", "4 - . 4 11 - . 10 9 - . 7 8 - . ."],
+["Sudden Death Derby", "Arena", "Overtime", 54, "har", 44, "sq25", "double", "octave", "stab", "1145", "6645", "5 8 5 8 6 8 6 8 7# 8 7# 9 8 - . .", "8 10 8 10 9 11 9 11 10 8 9 7# 8 - . ."],
+["All In", "High Stakes", "Betting round", 53, "har", 32, "pluck", "funkx", "walk", "stab", "1451", "4625", "1 . . 3 5 . 4# 5 6 . . 5 3 - . .", "4 . . 6 8 . 7 6 5 . . 7# 8 - . ."],
+["Sixty Seconds Left", "High Stakes", "Countdown", 57, "min", 44, "sq12", "four", "pump", "ost", "1155", "6675", "1 1 5 1 1 5 1 1 6 1 1 5 4 3 2 .", "8 8 5 8 8 5 8 8 9 8 7 8 9 - . ."],
+["Bomb Defusal", "High Stakes", "Timed puzzle", 52, "phr", 36, "sq12", "trapx", "ost", "none", "1212", "6721", "1 . . 2 1 . . 2 1 . 2 . 4 . . .", "5 . . 6 5 . . 6 7 . 8 . 9 . . ."],
+["Heist in Progress", "High Stakes", "Stealth action", 50, "dor", 30, "pluck", "funkx", "walk", "stab", "1414", "3425", "1 . 3 . 4 5b 5 . . 8 . 7 5 . 3 .", "3 . 5 . 7 . 8 . . 10 . 9 7 - . ."],
+["One Heart Left", "High Stakes", "Low health", 54, "min", 40, "sq25", "heart", "pump", "choir", "1673", "4565", "8 . 8 7 5 - . . 6 . 6 5 3 - . .", "9 . 9 8 6 - . . 7 . 8 . 9 - . ."],
+["Rising Water", "High Stakes", "Escape", 49, "har", 38, "reed", "break", "ost", "ost", "1245", "4575", "1 2 3 1 2 3 4 2 3 4 5 3 4 5 6 4#", "8 7# 8 5 9 8 9 6 10 9 10 7# 8 - . ."],
+["Collapse Sequence", "High Stakes", "Self-destruct", 52, "phr", 42, "gtr", "double", "gallop", "power", "1221", "6721", "8 . 2 1 8 . 2 1 9 . 3 2 4 3 2 1", "6 . 6 . 7 . 7 . 8 . 8 . 9 - . ."],
+["Double or Nothing", "High Stakes", "Jackpot gamble", 55, "dom", 34, "brass", "gallop", "oom", "stab", "1212", "4721", "1 3 . 2 4 . 3 5 . 4 6 . 5 - . .", "8 . 7 6 . 5 4 . 6 . 5 4 . 3 2 ."],
+["Photo Finish", "High Stakes", "Race final lap", 57, "maj", 44, "saw", "four", "octave", "arp", "1564", "4545", "1 2 3 5 . 5 . 6 5 6 8 9 . 8 . .", "10 - 9 8 9 - 8 6 8 - 9 - 10 - . ."],
+["Championship Point", "High Stakes", "Match point", 52, "min", 36, "brass", "heart", "pump", "ost", "6715", "4567", "1 . 1 . 5 - - . 4 . 5 . 8 - - .", "6 . 6 . 8 - - . 9 . 10 . 11 - - ."],
+["Map Unfolded", "Adventure", "World map", 62, "maj", 32, "flute", "trail", "bounce", "strum", "1415", "6415", "1 - 3 5 8 - 5 . 6 - 4 6 5 - . .", "8 - 7 6 5 - 3 . 4 - 5 6 5 - . ."],
+["Over the Ridge", "Adventure", "Overworld", 57, "mix", 34, "flute", "gallop", "pump", "strum", "1741", "4471", "5, - 1 2 3 - 5 . 4 3 2 4 3 - . .", "5 - 7b 8 9 - 8 . 7b - 5 4 5 - . ."],
+["Compass Spin", "Adventure", "Exploration", 65, "lyd", 30, "marimba", "trail", "bounce", "arp", "1215", "4321", "1 3 4 5 . 8 . 5 2 4 5 6 . 5 . .", "8 . 7 5 8 . 7 5 9 . 8 6 5 - . ."],
+["Rope Bridge", "Adventure", "Platformer", 60, "dor", 36, "pluck", "train", "synco", "strum", "1414", "3425", "1 1 . 3 4 . 5 . 8 . 7 5 4 - . .", "3 4 5 . 7 8 9 . 8 . 7 . 5 - . ."],
+["Sails Up", "Adventure", "Sea voyage", 55, "maj", 38, "brass", "march", "oom", "strum", "1564", "4515", "5 . 8 - 8 7 6 5 3 . 5 - 2 - . .", "6 . 8 - 10 9 8 6 5 . 8 - 9 - . ."],
+["Jungle Parade", "Adventure", "Jungle stage", 58, "mix", 32, "marimba", "samba", "synco", "kalim", "1171", "4417", "1 . 3 5 . 6 . 5 7b . 5 3 . 2 1 .", "4 . 6 8 . 9 . 8 5 . 7 8 . 5 . ."],
+["Lost City Beat", "Adventure", "Ruins", 52, "dom", 34, "reed", "tribal", "synco", "drone", "1212", "4721", "1 2 3 - 5 - 4 3 2 - 3 2 1 - . .", "5 - 6 7 8 - 7 6 5 - 4 6 5 - . ."],
+["Wind at Your Back", "Adventure", "Runner", 64, "maj", 40, "flute", "four", "octave", "strum", "1451", "6451", "3 5 8 - . 7 8 9 8 - 6 - 5 - . .", "10 - 9 8 6 - 8 . 9 - 8 7 8 - . ."],
+["Grappling Hook", "Adventure", "Action adventure", 57, "min", 36, "sq25", "break", "pump", "arp", "1637", "4675", "1 . 5 . 8 7 5 . 6 . 3 . 5 4 . .", "4 5 6 . 8 . 9 . 10 . 9 7 8 - . ."],
+["Summit Flag", "Adventure", "Level clear", 60, "maj", 32, "brass", "rock", "pump", "strum", "1456", "4515", "1 . 1 3 5 - 6 . 8 - 5 - 6 - . .", "8 . 8 9 10 - 8 . 9 - 7 - 8 - . ."],
+["Dune Runner", "Adventure", "Desert", 50, "dom", 38, "flute", "gallop", "ost", "drone", "1217", "4721", "5 - 6 5 4 3 2 3 1 - 2 3 2 - . .", "8 - 9 8 7 6 5 6 4 - 6 7 5 - . ."],
+["Glacier Trek", "Adventure", "Ice world", 67, "lyd", 28, "marimba", "trail", "long", "kalim", "1251", "6521", "8 - 5 - 9 - 5 . 11 - 9 8 5 - . .", "10 - 8 - 7 - 5 . 9 - 7 6 5 - . ."],
+["Next Horizon", "Adventure", "Chapter start", 62, "maj", 36, "sq50", "rock", "bounce", "strum", "6415", "4565", "3 3 . 5 6 - 8 . 5 5 . 3 2 - . .", "8 8 . 6 5 - 4 . 6 6 . 8 9 - . ."],
+["Root Tunnels", "Deep Hollow", "Underground forest", 52, "dor", 30, "marimba", "drip", "synco", "drone", "1414", "3415", "1 . . 5 . . 4 . 3 . 1 . 7, 1 . .", "3 . . 7 . . 6 . 5 . 4 . 5 - . ."],
+["Glowcap Grove", "Deep Hollow", "Mushroom forest", 57, "lyd", 32, "kalimba", "lofi", "bounce", "kalim", "1212", "4325", "1 5 4 5 2 6 4 6 5 . 8 . 4 - . .", "8 . 5 4 7 . 5 4 6 . 4 2 3 - . ."],
+["Echo Well", "Deep Hollow", "Deep cave", 50, "min", 28, "flute", "drip", "long", "choir", "1634", "4565", "5 - - 8 - 7 5 . 4 - - 3 - . . .", "6 - - 8 - 10 9 . 8 - - 7 - . . ."],
+["The Old Stump", "Deep Hollow", "Hidden area", 60, "dor", 34, "reed", "lofi", "walk", "strum", "1474", "3415", "1 2 3 . 5 . 3 . 4 3 2 . 1 . 7, .", "3 4 5 . 7 . 8 . 7 5 4 . 5 - . ."],
+["Moss and Marrow", "Deep Hollow", "Exploration", 48, "phr", 32, "organ", "tribal", "oom", "drone", "1212", "6721", "1 - 2 1 5 - . . 4 - 5 4 2 - . .", "5 - 6 5 8 - . . 7 - 6 5 4 - . ."],
+["Lantern Frogs", "Deep Hollow", "Swamp", 55, "mix", 30, "marimba", "shufflex", "walk", "none", "1141", "4415", "1 . 1 5, . 1 . 3 2 . 7b, . 1 . . .", "4 . 4 1 . 4 . 6 5 . 3 . 2 - . ."],
+["Beneath the Lake", "Deep Hollow", "Underwater cave", 58, "min", 32, "bell", "drip", "synco", "choir", "1673", "6745", "8 - 7 5 - . 3 4 5 - 4 3 - . . .", "10 - 9 7 - . 5 6 7 - 8 9 - . . ."],
+["Hollow Heartwood", "Deep Hollow", "Ancient tree", 53, "maj", 36, "flute", "trail", "bounce", "kalim", "1364", "4536", "3 - 2 1 5 - 3 . 6 - 5 3 2 - . .", "6 - 5 4 8 - 6 . 7 - 8 7 5 - . ."],
+["Crawlspace Bounce", "Deep Hollow", "Puzzle cave", 62, "har", 34, "pluck", "drip", "octave", "none", "1415", "4151", "1 . 5 . 4# 5 . . 3 . 6 . 5 . . .", "4 . 8 . 7# 8 . . 6 . 5 . 3 - . ."],
+["Geode Glimmer", "Deep Hollow", "Crystal mine", 65, "lyd", 38, "kalimba", "pop", "pump", "kalim", "1215", "6425", "5 8 9 8 11 - 9 . 8 5 4 5 2 - . .", "10 8 7 8 9 - 6 . 7 5 4 6 5 - . ."],
+["Badger Burrow", "Deep Hollow", "Creature den", 50, "dor", 36, "reed", "stomp", "walk", "strum", "1144", "3415", "1 1 . 2 3 . 1 . 5 5 . 4 3 . 2 .", "3 3 . 4 5 . 7 . 8 8 . 7 5 . . ."],
+["Fossil Floor", "Deep Hollow", "Dig site", 47, "min", 32, "marimba", "tribal", "ost", "drone", "1167", "4467", "1 . 3 1 . 4 . 5 . 4 3 . 1 . . .", "4 . 6 4 . 7 . 8 . 7 5 . 4 - . ."],
+["Way Back Up", "Deep Hollow", "Cave exit", 57, "maj", 40, "flute", "train", "pump", "strum", "1564", "4565", "1 2 3 5 6 - 5 . 3 5 6 8 9 - . .", "10 - 8 9 8 - 6 . 8 - 9 10 9 - . ."],
+["Mile Marker One", "Long Road", "Driving", 55, "maj", 32, "sq50", "train", "bounce", "strum", "1451", "4415", "3 . 3 2 1 - 5, . 1 . 2 . 3 - . .", "6 . 6 5 4 - 3 . 4 . 5 . 6 - . ."],
+["Dusty Boots", "Long Road", "Overworld walk", 60, "mix", 30, "reed", "shufflex", "oom", "strum", "1741", "4471", "5 - 6 5 3 . 1 . 2 . 3 2 1 - . .", "8 - 9 8 6 . 4 . 7b . 8 7b 5 - . ."],
+["Caravan Song", "Long Road", "Trading route", 52, "dom", 32, "flute", "tribal", "walk", "drone", "1212", "4721", "1 . 3 2 1 . 2 3 4 . 3 2 3 - . .", "5 . 7 6 5 . 6 7 8 . 7 6 5 - . ."],
+["Rail Rider", "Long Road", "Train stage", 57, "dor", 42, "pluck", "train", "octave", "strum", "1414", "3425", "1 1 3 1 4 1 3 1 5 4 3 1 7, - . .", "3 3 5 3 7 3 5 3 8 7 5 4 5 - . ."],
+["Open Highway", "Long Road", "Racing cruise", 64, "maj", 36, "saw", "rock", "pump", "pad", "1546", "4515", "5 - - 3 5 - 6 - 5 - 2 - 3 - . .", "6 - - 5 8 - 9 - 8 - 5 - 7 - . ."],
+["Wagon Wheels", "Long Road", "Frontier", 62, "maj", 34, "marimba", "shufflex", "oom", "strum", "1415", "1415", "1 3 5 3 6 5 3 1 2 4 6 4 5 - . .", "8 6 5 3 6 5 4 2 5 3 2 4 3 - . ."],
+["Pilgrim's Stride", "Long Road", "Long quest", 50, "dor", 32, "flute", "march", "pump", "drone", "1714", "3715", "1 - 5 - 4 5 3 - 2 - 7, - 1 - . .", "3 - 7 - 6 7 5 - 4 - 2 - 3 - . ."],
+["Switchback", "Long Road", "Mountain road", 59, "min", 38, "sq25", "gallop", "synco", "arp", "1673", "4517", "1 3 4 5 . 4 3 . 4 5 7 8 . 7 5 .", "8 7 5 4 . 5 7 . 9 8 7 5 . 4 . ."],
+["Hitchhiker's Hop", "Long Road", "Casual travel", 65, "mix", 30, "reed", "funkx", "walk", "stab", "1717", "4417", ". 3 5 . 6 7b . 6 5 . 3 . 1 - . .", ". 6 8 . 9 10 . 9 8 . 5 . 4 - . ."],
+["Far From Home", "Long Road", "Story travel", 57, "maj", 28, "flute", "trail", "long", "strum", "6415", "4536", "3 - 8 - 7 - 5 - 6 - 5 3 5 - - .", "6 - 11 - 10 - 8 - 9 - 8 6 7 - - ."],
+["Cart Track", "Long Road", "Mine cart", 55, "har", 44, "sq12", "train", "octave", "none", "1145", "6645", "1 2 3 4# 5 . 5 . 6 5 4# 5 3 . 1 .", "8 7# 8 9 10 . 8 . 9 8 7# 9 8 - . ."],
+["Second Wind", "Long Road", "Checkpoint", 60, "maj", 40, "brass", "four", "octave", "arp", "4516", "4156", "6 . 8 - 7 . 9 - 8 . 5 - 6 - . .", "8 . 6 - 5 . 3 - 7 . 9 - 8 - . ."],
+["Moonlit Alley", "Night Wandering", "City at night", 57, "dor", 28, "pluck", "lofi", "synco", "night", "1414", "3425", ". 5 8 . 9 8 7 5 . . 4 5 3 - . .", ". 7 10 . 11 10 9 7 . . 6 7 5 - . ."],
+["Firefly Trail", "Night Wandering", "Night forest", 65, "maj", 30, "kalimba", "lofi", "bounce", "night", "1634", "4525", "3 5 8 5 10 - 8 . 6 5 3 5 2 - . .", "4 6 8 6 11 - 9 . 8 6 5 3 5 - . ."],
+["Owl Post", "Night Wandering", "Night puzzle", 60, "min", 32, "flute", "drip", "walk", "night", "1451", "6745", "5 . 5 - . . 3 4 5 . 8 7 5 - . .", "8 . 8 - . . 6 7 8 . 10 9 7 - . ."],
+["Streetlamp Stroll", "Night Wandering", "Menu at night", 55, "maj", 32, "reed", "shufflex", "walk", "stab", "2516", "4536", "2 4 6 . 5 . 2 . 3 5 7 . 6 - . .", "6 . 5 4 3 . 5 . 6 . 7 8 5 - . ."],
+["Sleepwalker", "Night Wandering", "Dream stage", 62, "lyd", 28, "bell", "lofi", "long", "night", "1215", "6521", "5 - 4 - 8 - 5 . 6 - 4 - 2 - . .", "10 - 8 - 7 - 5 . 6 - 5 4 5 - . ."],
+["Neon Puddles", "Night Wandering", "Night city", 54, "min", 36, "saw", "disco", "synco", "pad", "6715", "4536", ". 1 3 5 8 - 7 5 . 4 . 5 3 - . .", ". 4 6 8 11 - 10 8 . 7 . 9 8 - . ."],
+["Campfire Embers", "Night Wandering", "Rest stop", 57, "maj", 30, "flute", "lofi", "bounce", "strum", "1564", "4415", "5 - 3 2 1 - 2 3 5 - 6 5 2 - . .", "8 - 6 5 4 - 5 6 8 - 9 8 5 - . ."],
+["Midnight Raccoon", "Night Wandering", "Stealth", 52, "har", 34, "marimba", "drip", "walk", "none", "1145", "6451", "1 . 7, . 1 . 3 . 4# 5 . . 1 . . .", "6 . 5 . 6 . 8 . 7# 8 . . 5 . . ."],
+["Lantern Festival", "Night Wandering", "Night market", 62, "maj", 36, "kalimba", "samba", "pump", "strum", "1415", "6425", "5 6 8 . 9 8 6 . 5 6 8 . 6 5 3 .", "10 9 8 . 9 8 6 . 8 6 5 . 6 8 . ."],
+["Star Counting", "Night Wandering", "Night sky", 67, "lyd", 32, "bell", "trail", "bounce", "night", "1251", "4325", "1 . 5 . 9 . 8 . 4 . 7 . 5 - . .", "11 . 9 . 8 . 5 . 7 . 4 . 3 - . ."],
+["Graveyard Jaunt", "Night Wandering", "Night graveyard", 50, "har", 32, "organ", "shufflex", "oom", "night", "1451", "4151", "1 3 5 . 6 . 5 . 4# 5 3 . 1 . . .", "4 6 8 . 9 . 8 . 7# 8 5 . 3 . . ."],
+["Last Lamp Home", "Night Wandering", "Ending walk", 58, "maj", 28, "flute", "lofi", "walk", "night", "1364", "4516", "3 - 5 - 6 5 3 . 2 - 3 - 1 - . .", "6 - 8 - 9 8 6 . 5 - 7 - 8 - . ."],
+["Press Start", "Title & Menu", "Title screen", 60, "maj", 32, "sq25", "four", "octave", "arp", "1564", "4515", "1 - 5 - 8 - 7 5 6 - 4 - 5 - . .", "8 . 8 9 10 - 8 . 9 . 7 . 5 - . ."],
+["Player One Ready", "Title & Menu", "Character select", 62, "mix", 30, "brass", "funkx", "synco", "stab", "1741", "4471", "1 1 . 5 . 3 4 5 7b - 5 . 4 - . .", "8 . 7b . 5 . 4 3 4 . 5 . 8 - . ."],
+["Menu Hop", "Title & Menu", "Main menu", 65, "maj", 32, "marimba", "pop", "bounce", "strum", "1625", "4536", "3 5 . 3 6 5 . . 2 4 . 2 5 4 . .", "6 8 . 6 5 . 3 . 4 6 . 8 5 - . ."],
+["Options Screen", "Title & Menu", "Settings", 57, "dor", 28, "kalimba", "lofi", "walk", "pad", "1414", "3425", "1 - 3 . 5 . 4 3 4 - 6 . 8 - . .", "7 - 5 . 3 . 5 . 6 - 4 . 5 - . ."],
+["Loading Wiggle", "Title & Menu", "Loading screen", 67, "lyd", 34, "pluck", "pop", "pump", "none", "1212", "4321", "1 2 4 . 1 2 4 . 2 3 5 . 4 2 . .", "8 7 5 . 8 7 5 . 6 5 4 . 5 - . ."],
+["Choose Your Fighter", "Title & Menu", "Character select", 52, "min", 36, "gtr", "stomp", "pump", "power", "1673", "4675", "1 . 1 3 4 . 5 . 8 - 7 5 4 - . .", "5 . 5 6 8 . 9 . 10 - 9 8 7 - . ."],
+["Difficulty Select", "Title & Menu", "Mode select", 55, "har", 32, "reed", "march", "oom", "stab", "1451", "6451", "5 . 5 4# 5 - 8 . 6 . 4 . 5 - . .", "8 . 7# . 6 . 5 . 4 . 3 2 1 - . ."],
+["Pause Button Bop", "Title & Menu", "Pause screen", 60, "maj", 28, "bell", "lofi", "long", "pad", "1364", "4545", "5 - - 3 6 - - 5 4 - - 2 3 - . .", "8 - - 6 5 - - 3 4 - 6 - 5 - . ."],
+["Leaderboard Lights", "Title & Menu", "High score table", 64, "maj", 36, "saw", "disco", "octave", "arp", "4536", "2516", "6 8 . 10 9 . 7 . 5 7 . 9 8 - . .", "4 6 . 8 9 . 7 . 10 . 8 . 5 - . ."],
+["Attract Mode Anthem", "Title & Menu", "Attract mode", 57, "maj", 40, "brass", "rock", "pump", "strum", "1456", "6415", "1 . 3 . 5 5 6 5 8 - 6 - 5 - . .", "10 - 9 8 6 - 8 . 9 - 7 - 8 - . ."],
+["Item Shop Shuffle", "Safe Haven", "Shop", 65, "maj", 30, "reed", "shufflex", "walk", "stab", "2516", "4425", "2 4 6 4 5 . 7 . 3 . 1 3 5 - . .", "6 . 4 6 8 . 6 . 5 . 2 5 7 - . ."],
+["Potion Seller", "Safe Haven", "Shop", 57, "dom", 32, "marimba", "tribal", "synco", "drone", "1212", "4721", "1 2 3 . 3 2 1 . 4 5 6 5 3 - . .", "8 . 7 6 7 . 6 5 6 . 5 4 5 - . ."],
+["Blacksmith Beat", "Safe Haven", "Forge", 50, "dor", 34, "pluck", "stomp", "oom", "strum", "1714", "3415", "1 1 . 5 . 4 3 . 2 2 . 4 1 - . .", "3 3 . 7 . 6 5 . 4 . 6 . 5 - . ."],
+["Save Point", "Safe Haven", "Checkpoint", 62, "maj", 28, "bell", "lofi", "long", "choir", "1451", "4565", "3 - 5 - 8 - - . 6 - 5 - 2 - . .", "8 - 6 - 9 - - . 10 - 8 - 7 - . ."],
+["Tavern Stomp", "Safe Haven", "Tavern", 55, "mix", 36, "reed", "stomp", "oom", "strum", "1741", "1451", "5 6 5 3 1 . 3 5 4 5 4 2 7b, . 2 .", "8 8 7b 8 5 . 3 . 4 4 5 4 3 - . ."],
+["Home Village", "Safe Haven", "Hub town", 60, "maj", 32, "flute", "trail", "bounce", "strum", "1564", "4515", "3 - 2 1 5 - . 5 6 - 5 4 3 - . .", "8 - 7 6 8 - . 5 9 - 8 7 8 - . ."],
+["Mini Game Madness", "Safe Haven", "Bonus game", 67, "maj", 40, "sq12", "four", "bounce", "stab", "1415", "4545", "1 3 1 5 1 3 1 5 6 8 6 4 5 . 5 .", "8 . 6 8 . 6 9 . 10 . 8 . 9 - . ."],
+["Fishing Hole", "Safe Haven", "Side activity", 58, "mix", 30, "kalimba", "lofi", "walk", "strum", "1417", "4415", "5 - . 3 4 - . 2 3 . 5 . 8 - . .", "6 - . 4 8 - . 6 7b . 6 . 5 - . ."],
+["Inn at Midnight", "Safe Haven", "Rest", 53, "maj", 28, "flute", "lofi", "long", "night", "1634", "4536", "5 - 8 - 7 6 5 - 3 - 6 - 5 - . .", "6 - 10 - 9 8 6 - 5 - 7 - 8 - . ."],
+["Pet Companion", "Safe Haven", "Pet screen", 64, "maj", 34, "marimba", "pop", "bounce", "kalim", "1451", "6251", "1 . 5, . 1 2 3 . 5 . 3 . 2 - . .", "6 . 3 . 6 7 8 . 9 . 7 . 5 - . ."],
+["Magma Mambo", "Elements", "Volcano stage", 52, "har", 36, "brass", "samba", "synco", "stab", "1415", "6545", "1 . 1 3 . 4# 5 . 6 . 5 4# 5 - . .", "8 . 8 7# . 6 5 . 6 . 7# . 8 - . ."],
+["Frostbite Frolic", "Elements", "Ice stage", 64, "min", 34, "bell", "train", "octave", "arp", "1637", "4675", "5 8 5 . 10 . 8 . 7 9 7 . 5 - . .", "4 6 8 . 11 . 10 . 9 7 9 . 8 - . ."],
+["Thunder Plains", "Elements", "Storm stage", 50, "min", 40, "saw", "gallop", "gallop", "power", "1677", "4675", "1 - 5 5 8 - 7 5 7 - 4 4 5 - . .", "8 - 8 8 10 - 9 8 11 - 9 7 8 - . ."],
+["Tidal Tumble", "Elements", "Water stage", 60, "lyd", 30, "flute", "drip", "bounce", "kalim", "1215", "6425", "5 6 5 4 5 - 8 . 6 7 6 5 2 - . .", "10 - 9 8 9 - 6 . 8 - 7 6 5 - . ."],
+["Quicksand Quickstep", "Elements", "Desert stage", 55, "dom", 36, "reed", "tribal", "ost", "drone", "1217", "4721", "3 2 1 . 3 4 5 . 6 5 4 3 2 - 1 .", "6 5 4 . 6 7 8 . 9 8 7 6 5 - . ."],
+["Cloudburst Run", "Elements", "Rain stage", 62, "maj", 38, "pluck", "break", "pump", "pad", "6415", "4536", "8 7 8 . 5 . 3 . 6 5 6 . 8 - . .", "11 10 11 . 8 . 6 . 9 8 9 . 7 - . ."],
+["Vine Swinger", "Elements", "Forest stage", 57, "dor", 34, "marimba", "samba", "synco", "strum", "1474", "3425", "1 . 5 . 8 7 5 . 4 . 7 . 5 4 . .", "3 . 7 . 10 9 7 . 8 . 6 . 5 - . ."],
+["Sandstorm Sprint", "Elements", "Desert race", 52, "dom", 42, "sq25", "double", "octave", "ost", "1212", "4721", "1 1 2 3 1 1 2 3 4 3 2 3 2 . 1 .", "5 5 6 7 8 . 7 6 5 6 5 4 3 - . ."],
+["Snowball Skirmish", "Elements", "Snow battle", 65, "maj", 36, "sq50", "march", "oom", "stab", "1451", "4125", "5 . 3 . 5 5 6 . 4 . 2 . 4 4 5 .", "8 . 6 . 8 . 9 . 5 6 7 8 9 - . ."],
+["Wind Temple", "Elements", "Air stage", 59, "lyd", 32, "flute", "trail", "ost", "choir", "1251", "3625", "1 - 5 - 9 - 8 . 7 - 4 - 5 - . .", "10 - 7 - 8 - 6 . 5 - 7 - 8 - . ."],
+["Liftoff Countdown", "Cosmos", "Launch", 52, "min", 40, "saw", "four", "pump", "ost", "1167", "4467", "1 . 1 . 3 . 3 . 4 . 4 . 5 - - .", "8 . 8 . 9 . 9 . 10 . 11 . 12 - . ."],
+["Asteroid Hopping", "Cosmos", "Space action", 57, "dor", 38, "sq12", "break", "synco", "arp", "1414", "3425", "1 8 . 5 . 7 8 . 4 . 6 . 5 3 . .", "3 10 . 7 . 9 10 . 8 . 7 . 5 - . ."],
+["Zero Gravity", "Cosmos", "Floating stage", 63, "lyd", 30, "bell", "halftime", "long", "choir", "1215", "6521", "1 - - 5 - - 8 - 9 - - 7 - - . .", "10 - - 8 - - 6 - 7 - - 9 8 - . ."],
+["Warp Speed", "Cosmos", "Space racing", 55, "min", 44, "saw", "double", "octave", "arp", "6715", "4567", "8 7 5 . 8 7 5 . 9 8 6 . 10 - . .", "11 10 8 . 11 10 8 . 12 . 11 . 12 - . ."],
+["Alien Bazaar", "Cosmos", "Space port", 58, "dom", 34, "sq25", "funkx", "synco", "none", "1212", "4721", "1 . 3 2 . 1 5 . 4 . 6 5 . 3 2 .", "8 . 7 6 . 5 7 . 6 . 5 4 . 3 . ."],
+["Mothership", "Cosmos", "Space boss", 46, "phr", 36, "gtr", "stomp", "ost", "choir", "1212", "6721", "1 - 1 2 1 - 5 . 6 - 5 4 2 - 1 .", "8 - 8 9 8 - 5 . 7 - 6 5 4 - . ."],
+["Comet Chaser", "Cosmos", "Flying", 61, "maj", 40, "sq50", "four", "octave", "arp", "1545", "4156", "3 5 8 - 10 - 8 . 7 9 11 - 9 - . .", "11 - 10 8 9 - 8 . 10 - 9 7 8 - . ."],
+["Lunar Lounge", "Cosmos", "Space menu", 56, "dor", 28, "kalimba", "lofi", "walk", "night", "1414", "3415", "5 - . 8 7 - . 5 4 - . 6 3 - . .", "7 - . 10 9 - . 7 8 - . 6 5 - . ."],
+["Robot Factory", "Cosmos", "Tech stage", 50, "min", 32, "sq12", "stomp", "ost", "stab", "1155", "6655", "1 . 1 . 5 . 1 . 4 . 4 3 . 1 . .", "6 . 6 . 8 . 6 . 5 . 5 4 . 2 . ."],
+["Nebula Dreams", "Cosmos", "Bonus stage", 65, "lyd", 32, "flute", "drip", "bounce", "kalim", "1212", "4325", "5 - 8 9 8 - 5 . 6 - 9 8 6 - . .", "11 - 9 8 7 - 5 . 6 - 5 4 5 - . ."],
+["Fanfare for Friends", "Endings", "Co-op win", 60, "maj", 32, "brass", "march", "oom", "stab", "1451", "4156", "5 5 5 . 8 - . . 6 6 6 . 9 - . .", "8 . 9 . 10 - 8 . 11 . 10 . 9 - . ."],
+["Stage Clear Jig", "Endings", "Level clear", 64, "maj", 38, "marimba", "pop", "octave", "strum", "1564", "4545", "1 2 3 1 3 4 5 3 5 6 7 5 8 - . .", "8 6 4 . 9 7 5 . 10 8 6 . 9 - . ."],
+["Trophy Room", "Endings", "Awards", 57, "maj", 30, "bell", "halftime", "long", "choir", "1364", "4515", "1 - 3 - 5 - 8 - 7 - 5 - 6 - . .", "8 - 6 - 5 - 3 - 4 - 6 - 5 - . ."],
+["Hero Returns", "Endings", "Story ending", 55, "maj", 34, "flute", "trail", "pump", "strum", "1456", "6415", "5, - 1 - 3 - 5 . 6 - 5 3 5 - . .", "8 - 7 - 6 - 5 . 4 - 5 6 8 - . ."],
+["Confetti Cannon", "Endings", "Celebration", 62, "maj", 40, "sq25", "disco", "octave", "stab", "1454", "6425", "8 . 8 5 8 . 10 . 9 . 9 6 9 . 11 .", "10 . 8 . 6 . 8 . 9 . 11 . 12 - . ."],
+["One More Round", "Endings", "Retry screen", 59, "dor", 36, "reed", "funkx", "walk", "stab", "1414", "3425", "1 3 . 4 5 . 8 . 7 5 . 4 5 - . .", "3 5 . 6 7 . 10 . 9 7 . 6 5 - . ."],
+["Until Next Time", "Endings", "Farewell", 53, "maj", 28, "flute", "lofi", "long", "pad", "1634", "4536", "8 - - 7 5 - 3 - 6 - - 5 3 - . .", "6 - - 5 3 - 6 - 5 - - 7 8 - . ."],
+["Bonus Tally", "Endings", "Score count", 67, "maj", 44, "sq12", "four", "bounce", "arp", "1415", "4565", "1 3 5 8 3 5 8 10 5 8 10 12 11 - . .", "12 . 10 8 11 . 9 7 10 . 8 6 9 - . ."],
+["True Ending", "Endings", "Secret ending", 58, "maj", 32, "sq50", "rock", "pump", "choir", "6415", "4565", "3 - 5 8 - . 7 8 9 - 8 6 5 - . .", "11 - 10 8 - . 9 10 11 - 12 9 10 - . ."],
+["The Last Coin", "Endings", "Final credits", 60, "maj", 36, "brass", "pop", "walk", "strum", "1564", "4151", "5 5 . 3 5 . 8 - 6 5 . 3 5 - . .", "6 . 8 . 10 - 8 . 9 . 7 . 8 - - ."],
+["Kingdom of Quarters", "Long Play", "Grand adventure", 60, "maj", 64, "brass", "rock", "bounce", "strum", "1564", "4516", "1 - 5 5 6 . 5 . 8 - 7 6 5 - . .", "6 . 8 . 9 - 8 6 5 . 3 . 5 - . .", 0.0, "3 3 4 5 . 8 . 7 6 6 5 4 . 5 . .", "8 - - 5 6 - - 3 4 - 5 - 2 - - ."],
+["Midnight Turbo Run", "Long Play", "Endless racer", 57, "min", 80, "saw", "four", "octave", "arp", "1637", "6745", "5 . 8 5 . 7 5 . 4 . 5 3 1 - . .", "8 8 . 10 9 . 8 . 7 7 . 9 8 - . .", 0.0, "1 . 3 . 5 . 7 . 8 7 5 4 5 - . .", "10 - 9 - 8 - 5 - 6 - 7 - 8 - . ."],
+["Funhouse Frenzy", "Long Play", "Party mode", 65, "mix", 68, "reed", "shufflex", "walk", "stab", "1741", "4415", "5 6 5 3 5 . 1 . 4 5 4 2 4 . 7b, .", "8 . 8 6 4 . 6 . 7b . 7b 5 3 . . .", 0.25, "1 1 3 . 5 5 7b . 6 5 4 3 1 . . .", "3 - 5 - 7b - 5 - 4 - 6 - 5 - . ."],
+["Castle of Echoes", "Long Play", "Long dungeon", 50, "har", 60, "organ", "tribal", "synco", "choir", "1415", "6545", "1 . 5 . 4# 5 . 3 . 1 . 7, 1 - . .", "6 - 5 4 5 - 8 . 7# 8 6 5 3 - . .", 0.0, "3 2 1 . 5 4 3 . 6 5 4 . 7# - 8 .", "8 - - 7# 6 - - 5 4 - - 3 2 - . ."],
+["Starship Serenade", "Long Play", "Space voyage", 63, "lyd", 56, "flute", "drip", "long", "kalim", "1215", "6425", "1 - 5 - 8 - 9 8 7 - 5 - 4 5 - .", "10 - 9 8 6 - 8 - 5 - 4 - 2 - . .", 0.0, "5 8 9 . 11 . 9 8 5 7 8 . 4 . . .", "3 - - 5 - - 7 - 8 - - 9 - - . ."],
+["Boss Rush Marathon", "Long Play", "Boss rush", 52, "phr", 84, "gtr", "double", "gallop", "power", "1212", "6721", "1 1 . 5 1 1 . 6 1 1 . 5 4 3 2 .", "8 - 7 6 5 . 6 . 7 - 6 5 4 . 2 .", 0.0, "1 2 3 4 5 . 8 . 2 3 4 5 6 . 9 .", "5 - - - 6 - 5 - 4 - - - 2 - 1 -"],
+["Festival of Lights", "Long Play", "Celebration", 62, "maj", 64, "marimba", "samba", "synco", "strum", "1625", "4536", ". 5 8 . 9 8 . 6 . 5 6 . 3 - . .", "8 . 6 8 . 10 . 9 . 8 6 . 5 - . .", 0.0, "1 3 . 5 6 . 8 . 6 5 . 3 2 . . .", "10 - 8 - 9 - 7 - 8 - 6 - 5 - . ."],
+["Wanderer at Dawn", "Long Play", "Open world", 55, "maj", 60, "flute", "trail", "bounce", "strum", "6415", "4536", "3 - 5 6 8 - 6 5 6 - 4 3 5 - . .", "8 - 10 9 8 - 6 . 7 - 9 8 7 - . .", 0.0, "1 2 3 - 2 3 5 - 3 5 6 - 8 - . .", "6 - - 3 5 - - 2 4 - - 1 3 - . ."],
+["Arena of Legends", "Long Play", "Tournament", 52, "min", 72, "brass", "stomp", "pump", "power", "1167", "4467", "1 - 1 5 - 4 5 . 8 - 7 5 7 - . .", "8 8 . 8 10 - 8 . 7 7 . 7 9 - . .", 0.0, "5 . 5 . 6 . 7 . 8 . 8 . 9 . 10 .", "4 - 3 - 1 - 5 - 6 - 5 - 4 - . ."],
+["Pixel Heart Ballad", "Long Play", "Love story finale", 58, "maj", 56, "bell", "pop", "walk", "pad", "1364", "4515", "5 - 8 - 7 6 5 - 3 - 6 5 3 - . .", "6 - 8 - 11 - 10 8 9 - 7 - 8 - . .", 0.0, "3 4 5 8 - 5 . . 4 5 6 9 - 6 . .", "1' - 7 5 6 - 3 - 4 - 2 - 1 - . ."],
+["Clockwork Carnival", "Long Play", "Mechanical funfair", 62, "har", 64, "organ", "march", "oom", "stab", "1451", "4151", "5 . 8 . 7# 8 5 . 6 . 5 4# 5 . 3 .", "8 7# 8 . 6 . 4 . 7# 6 5 . 3 - . .", 0.0, "1 1 3 . 4# 4# 5 . 8 8 6 . 5 . . .", "4 - 6 - 9 - 8 6 5 - 3 - 2 - . ."],
+["Canyon Chase", "Long Play", "Vehicle chase", 57, "dor", 76, "pluck", "train", "octave", "strum", "1414", "3425", "1 3 4 . 5 . 8 7 8 . 5 4 3 . 1 .", "10 . 9 8 7 . 5 . 9 . 8 7 5 . 4 .", 0.0, "5 - 8 - 9 8 7 - 8 - 5 - 4 - . .", "3 3 . 5 4 4 . 6 5 5 . 7 8 - . ."],
+["Aurora Glide", "Long Play", "Snow gliding", 65, "lyd", 60, "kalimba", "trail", "long", "choir", "1251", "6521", "8 - 5 4 5 - 9 - 8 - 7 - 5 - . .", "3 - 6 - 10 - 9 8 9 - 5 - 7 - . .", 0.0, "1 5 8 5 2 5 9 5 4 8 11 8 5 - . .", "9 - - 8 7 - - 5 6 - - 4 5 - . ."],
+["Rooftop Ninjas", "Long Play", "Stealth runner", 52, "phr", 72, "sq25", "break", "synco", "ost", "1212", "6721", "1 . 5 . 4 2 1 . 8 . 6 . 5 4 . .", "3 . 4 . 5 . 7 . 8 7 5 7 5 . . .", 0.0, "1 2 1 . 4 5 4 . 6 7 6 . 8 . . .", "5 . . 2 . . 4 . . 1 . . 2 1 . ."],
+["Harvest Hoedown", "Long Play", "Farm game", 55, "mix", 68, "reed", "shufflex", "oom", "strum", "1741", "1451", "1 3 5 5 6 5 3 1 4 6 8 6 5 - . .", "8 9 8 6 5 . 3 . 7b 8 7b 5 4 . 2 .", 0.25, "5 . 3 5 . 8 . . 7b . 5 7b . 5 . .", "2 4 6 4 3 5 8 5 4 6 7b 6 5 - . ."],
+["Titan Awakens", "Long Play", "Giant boss", 47, "min", 64, "gtr", "tribal", "gallop", "choir", "1637", "4675", "1 - - 1 3 - 4 - 5 - - 4 3 - 1 -", "8 - - 8 7 - 5 - 6 - - 7 8 - . .", 0.0, "5 5 5 . 8 - 7 . 4 4 4 . 7 - 5 .", "10 - 9 - 7 - 8 - 6 - 4 - 5 - . ."],
+["Submarine Swing", "Long Play", "Underwater", 58, "min", 56, "bell", "lofi", "walk", "kalim", "1451", "6745", "3 . 5 4 3 . 1 . 2 . 4 3 2 . 7, .", "8 - 6 5 8 - . 4 7 - 5 4 5 - . .", 0.2, "5 . . 8 5 . . 9 8 . . 6 5 - . .", "1 3 5 7 8 - 5 . 4 6 8 10 9 - . ."],
+["Solar Sprint", "Long Play", "Racing final", 64, "maj", 80, "saw", "four", "pump", "arp", "4516", "6415", "5 5 8 . 5 5 9 . 5 5 10 . 9 8 . .", "11 . 10 8 10 . 9 7 9 . 8 6 8 - . .", 0.0, "1 . 8 . 7 . 5 . 6 . 4 . 5 3 . .", "8 8 8 7 6 . 8 . 9 9 9 8 7 . 9 ."],
+["Lantern River", "Long Play", "Calm journey", 60, "maj", 56, "flute", "drip", "bounce", "strum", "1634", "4525", "5 - 6 5 3 - 1 - 2 - 3 5 2 - . .", "6 - 8 6 5 - 3 - 4 - 6 8 5 - . .", 0.0, "8 - - 9 8 - 5 - 6 - - 8 6 - 3 -", "1 2 3 5 - 6 5 3 2 3 5 8 - 6 . ."],
+["Grand Finale Parade", "Long Play", "Ultimate victory", 57, "maj", 72, "brass", "pop", "octave", "stab", "1564", "4545", "1 . 1 . 5 . 5 . 8 7 6 5 6 - . .", "8 . 8 . 10 . 10 . 11 10 9 8 9 - . .", 0.0, "3 5 6 . 3 5 6 . 8 9 10 . 8 - . .", "12 - 10 - 11 - 9 - 10 - 8 - 9 - . ."],
+["The Quarter Saga", "Long Play", "Epic campaign", 60, "maj", 96, "brass", "rock", "pump", "strum", "1564", "4515", "5 . 5 8 - 7 5 . 6 . 8 6 5 - . .", "9 - 8 . 6 - 5 . 8 - 7 . 5 - . .", 0.0, "1 2 3 5 . 3 5 8 . 5 8 10 9 - . .", "3 - - 6 5 - - 8 6 - - 4 5 - . .", "8 8 . 9 8 . 5 . 6 6 . 8 6 . 3 .", "10 - 8 9 - 7 8 - 6 7 - 5 8 - . ."],
+["Neon Skyline Drive", "Long Play", "Night racing", 57, "min", 120, "saw", "four", "octave", "arp", "6715", "4536", "3 . 5 . 8 7 8 . 5 . 4 3 4 - . .", "6 - 8 - 11 10 8 . 9 - 7 - 8 - . .", 0.0, "1 1 5 . 4 . 3 . 1 1 7 . 5 . . .", "8 - 9 - 10 - - 8 7 - 5 - 3 - . .", "5 8 5 8 9 . 7 . 4 7 4 7 8 . 5 .", "10 . . 9 8 . . 7 8 . . 5 4 3 . ."],
+["Circus of Sprockets", "Long Play", "Party marathon", 65, "mix", 90, "reed", "shufflex", "walk", "stab", "1741", "4415", "1 . 3 5 . 7b 5 . 8 . 5 3 1 - . .", "4 4 6 . 8 . 6 . 5 5 3 . 1 . . .", 0.25, "7b 8 7b 5 . 4 3 . 5 6 5 3 . 1 . .", "3 - 1 - 4 - 2 - 5 - 3 - 5 - . .", "8 . 8 . 6 5 6 . 7b . 7b . 5 4 5 .", "1 5 8 5 2 6 9 6 7b 5 4 2 1 - . ."],
+["Dungeon of a Thousand Steps", "Long Play", "Mega dungeon", 50, "phr", 84, "organ", "tribal", "synco", "choir", "1212", "6721", "1 . 2 . 1 . 5 . 4 . 5 4 2 - 1 .", "5 - 4 - 6 - 5 - 8 - 6 - 7 - . .", 0.0, "1 1 . 4 2 . 1 . 5 5 . 8 6 . 5 .", "8 - - 5 - - 6 - 4 - - 2 - - . .", "3 4 5 . 3 4 5 . 6 7 8 . 6 5 4 .", "9 . 8 . 6 . 5 . 4 . 5 . 2 - . ."],
+["Voyage of the Pixel Fleet", "Long Play", "Sea and sky", 55, "lyd", 102, "flute", "trail", "bounce", "strum", "1215", "6425", "1 - 3 4 5 - 8 - 9 8 7 - 5 - . .", "6 - 5 4 3 - 6 - 8 - 7 6 5 - . .", 0.0, "5 8 7 5 4 . 5 . 9 11 9 8 5 - . .", "3 . 3 5 . 5 8 . 4 . 4 6 . 6 9 .", "11 - - 9 8 - - 5 7 - - 6 5 - . .", "1 4 5 8 5 4 1 . 2 5 6 9 8 - . ."],
+["Colossus Rising", "Long Play", "Raid boss", 45, "min", 108, "gtr", "double", "gallop", "power", "1167", "4467", "1 . 5 . 8 . 7 5 4 . 3 . 1 . . .", "4 - 6 - 8 - 7 6 7 - 8 - 9 - . .", 0.0, "5 5 4 5 . 3 . 1 5 5 4 5 . 8 . .", "8 - 7 - 5 - - 4 3 - 4 - 5 - . .", "1 1 3 1 4 1 5 1 6 1 5 1 4 3 1 .", "10 . 10 9 8 . 7 . 11 . 11 10 9 - . ."],
+["Dreamland Express", "Long Play", "Dream journey", 63, "maj", 84, "kalimba", "train", "bounce", "kalim", "1634", "4525", "3 5 8 . 7 5 . 3 6 8 10 . 9 . . .", "8 - 6 5 . 6 . 8 9 - 7 6 . 5 . .", 0.0, "1 . 5 3 . 5 . 8 . 6 5 . 2 - . .", "5 - 8 - 10 9 8 - 4 - 6 - 8 - . .", "2 3 4 . 6 . 4 . 3 4 5 . 8 . . .", "11 10 9 8 . 5 . . 9 8 7 6 . 5 . ."],
+["Tournament of Titans", "Long Play", "Championship", 52, "min", 126, "brass", "stomp", "pump", "power", "1637", "4675", "5 . 5 5 8 - 5 . 7 . 7 7 9 - 7 .", "4 . 5 . 6 - 8 - 5 . 6 . 7 - . .", 0.0, "1 3 5 . 8 . 7 8 9 . 8 7 5 - . .", "10 - - 8 - - 5 - 9 - - 7 - - . .", "8 7 8 . 5 4 5 . 3 2 3 . 1 - . .", "6 6 . 5 4 . 8 . 7 7 . 6 5 . 9 ."],
+["Carnival at World's End", "Long Play", "Final festival", 58, "har", 114, "sq25", "samba", "synco", "stab", "1415", "6545", ". 5 6 . 5 4# 5 . 8 . 7# 6 5 . 3 .", "1 . 3 5 . 4# 5 . 6 . 4 . 5 - . .", 0.0, "8 . 7# 8 . 5 . . 6 . 5 6 . 3 . .", "3 4# 5 - 5 6 7# - 8 7# 6 - 5 - . .", "1' . 5 . 6 . 4# 5 . 3 . 4 . 2 1 .", "9 8 7# . 8 6 5 . 6 5 4# . 5 - . ."],
+["Home Before Sunrise", "Long Play", "Grand ending", 60, "maj", 90, "flute", "pop", "walk", "strum", "1364", "4536", "8 - 5 - 6 5 3 - 4 - 6 - 5 - . .", "6 - 8 9 8 - 5 - 7 8 9 - 8 - . .", 0.0, "3 . 5 . 8 . 10 . 9 . 8 . 5 - . .", "1 - - 5 3 - - 8 6 - - 4 5 - . .", "5 6 8 6 5 3 5 . 4 5 6 8 9 - . .", "10 - 9 - 8 - 6 - 5 - 3 - 1 - . ."],
+];
+function rng(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+const freq=m=>440*Math.pow(2,(m-69)/12);
+function parseHook(s){const t=s.split(/\s+/),step=32/t.length,notes=[];let last=null;
+  t.forEach((k,i)=>{if(k==='.'){last=null;return}if(k==='-'){if(last)last.len+=step;return}
+    const m=k.match(/^(\d+)([#b]?)(['’]*)(,*)$/);
+    last={at:i*step,len:step,deg:+m[1]-1+7*m[3].length-7*m[4].length,acc:m[2]==='#'?1:m[2]==='b'?-1:0};
+    // a flat/sharp already built into the mode is not applied twice
+    notes.push(last)});return notes}
+function renderTrack(idx){
+  if(TRACKS[idx].epic)return renderEpic(idx-(TRACKS.length-EPIC.length));
+  const [title,emo,game,key,mode,bars,lead,groove,bassSt,back,pA,pB,hA,hB,swing=0,hC,hD,hE,hG]=TRACKS[idx];
+  const long=!!hC,secs=hE?180:long?120:60;let lift=0;
+  const sc=MODES[mode],bpm=hE?bars*4/3:bars*(long?2:4),six=60/bpm/4,N=secs*SR,L=new Float32Array(N),R=new Float32Array(N),echo=new Float32Array(N),rand=rng(idx*7919+17);
+  const pitch=d=>key+lift+12*Math.floor(d/7)+sc[((d%7)+7)%7];
+  const time=step=>{const s=Math.floor(step);return (s + (s%4>=2?swing*1.6:0) + step-s)*six};
+  // every write wraps around the end, so tails fold into the start and the loop is seamless
+  function tone(midi,t,dur,type,vol,pan,send){
+    const f=freq(midi),start=Math.round(t*SR),rel={bell:.25,pluck:.12,pad:.3,organ:.05,choir:.35,marimba:.2,kalimba:.3,flute:.09}[type]||.04,n=Math.round((dur+rel)*SR),dt=f/SR;
+    const gl=vol*Math.cos((pan+1)*Math.PI/4),gr=vol*Math.sin((pan+1)*Math.PI/4);let ph=0,ph2=0,lp=0;
+    const blep=p=>p<dt?(p/=dt,p+p-p*p-1):p>1-dt?(p=(p-1)/dt,p*p+p+p+1):0;
+    const sq=(p,d)=>(p<d?1:-1)+blep(p)-blep((p+1-d)%1);
+    for(let i=0;i<n;i++){const s=i/SR;let v=0,e=Math.min(1,s/.004);if(s>dur)e*=Math.max(0,1-(s-dur)/rel);
+      const vib=(dur>.3&&s>.18&&(type==='reed'||type==='brass'||type==='sq50'))?1+.006*Math.sin(s*34):1;
+      ph+=dt*vib;ph-=Math.floor(ph);
+      switch(type){
+        case 'sq12':v=sq(ph,.125)*.8;break; case 'sq25':v=sq(ph,.25)*.75;break; case 'sq50':v=sq(ph,.5)*.62;break;
+        case 'saw':ph2+=dt*1.007;ph2-=Math.floor(ph2);v=(2*ph-1-blep(ph)+2*ph2-1)*.48;lp+=.45*(v-lp);v=lp*1.25;break;
+        case 'brass':v=2*ph-1-blep(ph);lp+=Math.min(.6,.06+s*6)*(v-lp);v=lp*1.2;e*=Math.min(1,s/.025);break;
+        case 'reed':v=sq(ph,.38);lp+=.28*(v-lp);v=lp;break;
+        case 'bell':v=Math.sin(6.2832*ph+2.2*Math.exp(-s*7)*Math.sin(6.2832*ph*3.01));e*=Math.exp(-s*3.2)*1.25;break;
+        case 'pluck':v=sq(ph,.3);lp+=(.05+.5*Math.exp(-s*14))*(v-lp);v=lp*1.5;e*=Math.exp(-s*3.5);break;
+        case 'organ':v=(Math.sin(6.2832*ph)+.6*Math.sin(12.566*ph)+.4*Math.sin(18.85*ph)+.25*Math.sin(25.13*ph))*.55;break;
+        case 'tri':{const tr=1-4*Math.abs(ph-.5);v=Math.round(tr*7.5)/7.5*.8+.3*Math.sin(6.2832*ph);break}
+        case 'gtr':ph2+=dt*.996;ph2-=Math.floor(ph2);v=sq(ph,.5)*.6+(2*ph2-1-blep(ph2))*.7;lp+=.35*(v-lp);v=Math.tanh(lp*2.6)*.7;break;
+        case 'choir':{ph2+=dt*1.005;ph2-=Math.floor(ph2);const a1=6.2832*ph,a2=6.2832*ph2;v=(Math.sin(a1)+Math.sin(a2)+.5*Math.sin(2*a1)+.35*Math.sin(3*a2))*.4;e*=Math.min(1,s/.16);break}
+        case 'flute':{const w=1+(s>.14?.007*Math.sin(s*33):0);ph2+=dt*w;ph2-=Math.floor(ph2);lp+=.2*(rand()*2-1-lp);v=Math.sin(6.2832*ph2)+.18*Math.sin(12.566*ph2)+lp*(.25+.6*Math.exp(-s*25));e*=Math.min(1,s/.035);break}
+        case 'marimba':v=Math.sin(6.2832*ph)*Math.exp(-s*6)+.35*Math.sin(25.13*ph)*Math.exp(-s*22);e*=1.5;break;
+        case 'kalimba':v=Math.sin(6.2832*ph+.9*Math.exp(-s*18)*Math.sin(6.2832*ph*5.4))*Math.exp(-s*4.5)+.2*Math.sin(12.566*ph)*Math.exp(-s*9);e*=1.45;break;
+        case 'pad':v=sq(ph,.5);lp+=.09*(v-lp);v=lp;e*=Math.min(1,s/.08);break;
+      }
+      e*=.75+.25*Math.exp(-s*12);
+      const j=(start+i)%N;v*=e;L[j]+=v*gl;R[j]+=v*gr;if(send)echo[j]+=v*vol*send;}
+  }
+  function drum(kind,t,vol){const start=Math.round(t*SR),len={kick:.22,snare:.17,hat:.04,open:.16,clap:.14,tom:.18,shaker:.06,crash:1.1}[kind],n=Math.round(len*SR);let ph=0,prev=0,lp=0;
+    for(let i=0;i<n;i++){const s=i/SR,w=rand()*2-1,hp=w-prev;prev=w;let v=0;
+      if(kind==='kick'){ph+=(48+130*Math.exp(-s*32))/SR;v=Math.sin(6.2832*ph)*Math.exp(-s*13)*1.3}
+      else if(kind==='snare'){ph+=185/SR;lp+=.55*(w-lp);v=lp*Math.exp(-s*20)+.5*Math.sin(6.2832*ph)*Math.exp(-s*30)}
+      else if(kind==='tom'){ph+=(100+90*Math.exp(-s*20))/SR;v=Math.sin(6.2832*ph)*Math.exp(-s*14)}
+      else if(kind==='clap'){v=hp*.5*Math.exp(-((s%.012)*220))*(s<.036?1:0)+hp*.45*Math.exp(-s*28)}
+      else if(kind==='shaker')v=hp*.4*Math.sin(Math.PI*s/len);
+      else if(kind==='crash')v=hp*.45*Math.exp(-s*3.5);
+      else v=hp*.45*Math.exp(-s*(kind==='open'?18:90));
+      v*=vol*Math.min(1,(len-s)*200);const j=(start+i)%N,side=kind==='hat'||kind==='shaker'?.3:0;L[j]+=v*(1-side);R[j]+=v*(1+side*.3)}
+  }
+  // form: intro 4, then A / B blocks, last block is a full hook with a fill back to the top
+  const intro=4,rest=bars-intro,sections=[];let left=rest;
+  const plan=long?[]:['A','A2','B','A','B','A2'];
+  if(hE){for(const p of ['A','A2','B','C','D','E','G','A','B','C','E','G','A','B']){if(left<=16)break;sections.push([p,8]);left-=8}sections.push(['F',left]);left=0}
+  else if(long){for(const p of ['A','A2','B','C','D','A']){sections.push([p,8]);left-=8}if(left>16){sections.push(['B',8]);left-=8}sections.push(['F',left]);left=0}for(const p of plan){if(left<=0)break;const len=Math.min(left,left>=16||p==='A'?8:left);sections.push([p,len]);left-=len}
+  while(left>0){const len=Math.min(left,8);sections.push(['A2',len]);left-=len}
+  sections.unshift(['I',intro]);
+  const A=parseHook(hA),B=parseHook(hB),C=long?parseHook(hC):null,D=long?parseHook(hD):null,E=hE?parseHook(hE):null,G=hE?parseHook(hG):null;
+  const degOf=c=>{const r=+c-1;return r>4?r-7:r};
+  let bar=0;
+  for(const [name,len] of sections){const isB=name==='B',prog=isB||name==='D'||name==='G'?pB:pA;
+    lift=name==='F'?2:0;
+    for(let b=0;b<len;b++,bar++){
+      const root=degOf(prog[b%4]),o=bar*16,last=b===len-1,tones=[root,root+2,root+4];
+      const at=(k,d)=>time(o+k)+(d||0);
+      // drums
+      const hit=(kind,steps,v)=>steps.forEach(k=>drum(kind,at(k),v));
+      const soft=name==='I'&&b<2,quiet=name==='D';
+      if(b===0&&name!=='I')drum('crash',at(0),.22);
+      if(quiet){drum('kick',at(0),.4);[4,12].forEach(k=>drum('shaker',at(k),.2));if(b>=4)[8,10].forEach(k=>drum('hat',at(k),.14))}
+      else if(groove==='four'){hit('kick',[0,4,8,12],.55);if(!soft){hit('clap',[4,12],.32);hit('open',[2,6,10,14],.16)}}
+      else if(groove==='disco'){hit('kick',[0,4,8,12],.52);if(!soft){hit('snare',[4,12],.3);hit('open',[2,6,10,14],.2);hit('hat',[1,5,9,13],.1)}}
+      else if(groove==='rock'){hit('kick',[0,8,10],.56);if(!soft)hit('snare',[4,12],.44);hit('hat',[0,2,4,6,8,10,12,14],.17)}
+      else if(groove==='pop'){hit('kick',[0,7,8],.5);if(!soft)hit('clap',[4,12],.32);hit('hat',[0,2,4,6,8,10,12,14],.14)}
+      else if(groove==='break'){hit('kick',[0,3,10],.55);if(!soft){hit('snare',[4,7,12,15],.34)}hit('hat',[0,2,4,6,8,10,12,14],.16)}
+      else if(groove==='march'){hit('kick',[0,8],.55);if(!soft){hit('snare',[4,10,11,12],.3);hit('snare',[14,15],.18)}hit('hat',[2,6],.12)}
+      else if(groove==='shuffle'){hit('kick',[0,8],.5);if(!soft)hit('snare',[4,12],.34);hit('hat',[0,2,4,6,8,10,12,14],.16)}
+      else if(groove==='funk'){hit('kick',[0,3,8,11],.54);if(!soft)hit('snare',[4,12],.4);hit('snare',[9,15],.11);hit('hat',[0,2,4,6,8,10,12,13,14],.15)}
+      else if(groove==='samba'){hit('kick',[0,3,4,7,8,11,12,15],.34);hit('shaker',[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],.17);if(!soft)hit('clap',[3,6,10,12],.24)}
+      else if(groove==='halftime'){hit('kick',[0,6,10],.56);if(!soft)hit('snare',[8],.46);hit('hat',[0,2,4,6,8,10,12,14],.13)}
+      else if(groove==='tribal'){hit('kick',[0,6,8],.55);hit('tom',[3,11,14],.3);if(!soft){hit('tom',[4,7,12],.4);hit('clap',[12],.22)}hit('shaker',[0,2,4,6,8,10,12,14],.14)}
+      else if(groove==='stomp'){hit('kick',[0,2,8,10],.56);if(!soft){hit('clap',[4,12],.42);hit('snare',[4,12],.28)}hit('hat',[0,4,8,12],.13)}
+      else if(groove==='gallop'){hit('kick',[0,3,4,8,11,12],.48);if(!soft)hit('snare',[4,12],.42);hit('hat',[0,2,3,6,8,10,11,14],.14)}
+      else if(groove==='double'){hit('kick',[0,2,3,6,8,10,11,14],.46);if(!soft)hit('snare',[4,12],.46);hit('open',[0,4,8,12],.14)}
+      else if(groove==='trapx'){hit('kick',[0,7,10],.58);if(!soft)hit('clap',[8],.42);hit('hat',[0,2,4,6,8,9,10,12,13,14,15],.15)}
+      else if(groove==='funkx'){hit('kick',[0,6,9,10],.54);if(!soft)hit('snare',[4,12],.4);hit('snare',[7,15],.1);hit('hat',[0,2,4,6,7,8,10,12,14],.15)}
+      else if(groove==='heart'){hit('kick',[0,2,8,10],.58);if(!soft&&b>=2){hit('snare',[4,12],.34);hit('hat',[0,2,4,6,8,10,12,14],.15)}}
+      else if(groove==='trail'){hit('kick',[0,8,11],.48);if(!soft)hit('clap',[4,12],.24);hit('shaker',[0,2,3,4,6,7,8,10,11,12,14,15],.14);hit('tom',[14],.16)}
+      else if(groove==='train'){hit('kick',[0,4,8,12],.42);if(!soft)hit('snare',[4,12],.3);hit('snare',[2,3,6,7,10,11,14,15],.08);hit('shaker',[0,2,4,6,8,10,12,14],.16)}
+      else if(groove==='drip'){hit('kick',[0,10],.5);if(!soft)hit('tom',[7,12],.24);hit('hat',[2,5,9,14],.13);hit('clap',[4],.16)}
+      else if(groove==='lofi'){hit('kick',[0,7,10],.5);if(!soft)hit('snare',[4,12],.28);hit('hat',[0,2,4,6,8,10,12,14],.11);hit('hat',[15],.07)}
+      else if(groove==='shufflex'){hit('kick',[0,8],.46);if(!soft)hit('clap',[4,12],.24);hit('shaker',[0,2,4,6,8,10,12,14],.15)}
+      if(last){[12,13,14,15].forEach((k,i)=>drum(i<2?'snare':'tom',at(k),.2+i*.07))}
+      // bass
+      let bm=pitch(root)-24;while(bm<33)bm+=12;while(bm>47)bm-=12;
+      const fifth=pitch(root+4)-pitch(root),third=pitch(root+2)-pitch(root),six6=pitch(root+5)-pitch(root);
+      const bn=(k,iv,d)=>tone(bm+iv,at(k),d*six*.88,'tri',.34,0,0);
+      if(bassSt==='bounce'){bn(0,0,3);bn(3,12,1);bn(6,fifth,2);bn(8,0,3);bn(11,12,1);bn(14,fifth,2)}
+      else if(bassSt==='octave')for(let k=0;k<16;k+=2)bn(k,k%4?12:0,2);
+      else if(bassSt==='pump')for(let k=0;k<16;k+=2)bn(k,k===14?fifth:0,1.7);
+      else if(bassSt==='gallop')for(let k=0;k<16;k+=4){bn(k,0,1.8);bn(k+2,0,.9);bn(k+3,k===12?12:0,.9)}
+      else if(bassSt==='ost')[0,0,12,0,0,fifth,0,12,0,0,12,0,third,0,fifth,12].forEach((v,k)=>bn(k,v,.9));
+      else if(bassSt==='walk')[0,third,fifth,six6].forEach((v,i)=>bn(i*4,v,3.4));
+      else if(bassSt==='oom'){bn(0,0,3);bn(4,fifth-12,3);bn(8,0,3);bn(12,fifth,3)}
+      else if(bassSt==='synco'){bn(0,0,2);bn(3,0,2);bn(6,12,1.5);bn(8,fifth,2);bn(11,0,1);bn(14,third,2)}
+      else {bn(0,0,10);bn(10,fifth,6)}
+      // backing
+      const ch=tones.map(d=>{let m=pitch(d);while(m<key-3)m+=12;while(m>key+10)m-=12;return m}).sort((a,b)=>a-b);
+      if(back==='stab')[2,6,10,14].forEach(k=>ch.forEach((m,i)=>tone(m,at(k),six*.9,'sq25',.055,(i-1)*.5,0)));
+      else if(back==='arp'){const seq=[ch[0],ch[1],ch[2],ch[0]+12,ch[2],ch[1]];for(let k=0;k<16;k++)tone(seq[k%6]+12,at(k),six*.8,'sq12',.05,k%2?.55:-.55,0)}
+      else if(back==='pad')ch.forEach((m,i)=>tone(m,at(0),six*15,'pad',.085,(i-1)*.6,0));
+      else if(back==='ost'){const seq=[0,2,1,2];for(let k=0;k<16;k++)tone(ch[seq[k%4]],at(k),six*.7,'pluck',.1,k%4<2?-.5:.5,0)}
+      else if(back==='choir')ch.forEach((m,i)=>tone(m,at(0),six*15,'choir',.085,(i-1)*.7,0));
+      else if(back==='power')[[0,3],[3,3],[6,2],[8,3],[11,3],[14,2]].forEach(([k,d])=>[0,7,12].forEach((iv,i)=>tone(bm+12+iv,at(k),six*d*.75,'gtr',.047,(i-1)*.6,0)));
+      else if(back==='strum')[[0,1],[4,.8],[6,.6],[10,.6],[12,.8],[14,.6]].forEach(([k,v])=>(k%4===2?[...ch].reverse():ch).forEach((m,i)=>tone(m,at(k,i*.012),six*1.8,'pluck',.075*v,(i-1)*.45,0)));
+      else if(back==='kalim'){[0,3,6,8,11,14].forEach((k,i)=>tone(ch[[0,1,2,1,2,0][i]]+12,at(k),six*1.5,'kalimba',.085,i%2?.6:-.6,.1))}
+      else if(back==='drone'){[0,7].forEach((iv,i)=>tone(bm+12+iv,at(0),six*15,'pad',.09,i?.5:-.5,0))}
+      else if(back==='night'){ch.forEach((m,i)=>tone(m,at(0),six*15,'choir',.05,(i-1)*.7,0));
+        // cricket chirps
+        for(const k of [3,11])for(let j=0;j<3;j++)tone(108,at(k,j*.045),.018,'organ',.012,b%2?.8:-.8,0)}
+      else [0,8].forEach(k=>ch.forEach(m=>tone(m-12,at(k),six*2.5,'sq50',.035,0,0)));
+      // melody: the hook is 2 bars long; on later chord pairs it shifts and lands on chord tones
+      const hook=isB?B:name==='C'?C:name==='D'?D:name==='E'?E:name==='G'?G:A,voice=name==='D'?(lead==='bell'?'flute':'bell'):lead,half=(b%2)*16;
+      if(name==='I'&&b<2){ if(b===1)[0,4,8,12].forEach((k,i)=>tone(pitch(tones[i%3])+12,at(k),six*2,lead,.12,0,.3)); continue }
+      const pair=Math.floor((b%4)/2),base=degOf(prog[0]),now=degOf(prog[pair*2]);
+      let shift=name==='I'?0:now-base;if(shift>3)shift-=7;if(shift<-3)shift+=7;
+      // the first hook statement each time stays untouched; answers move half as far to stay singable
+      shift=Math.trunc(shift/2);
+      for(const nt of hook){if(nt.at<half||nt.at>=half+16)continue;
+        let d=nt.deg+(pair?shift:0);const k=nt.at-half;
+        if(pair&&(k%8===0||nt.len>=4)){const rel=((d-root)%7+7)%7;if(![0,2,4].includes(rel))d+=(rel===6||rel===1)?(rel===6?1:-1):(rel===3?1:-1)}
+        let dur=nt.len,cad=(b%8===7)&&nt===hook[hook.length-1];
+        if(cad){d=Math.round(d/7)*7;dur=Math.max(dur,4)}
+        let m=pitch(d);const natural=nt.acc&&!((mode==='mix'&&nt.acc<0&&((d%7)+7)%7===6)); if(natural)m+=nt.acc;
+        const hi=key>=64?0:12;m+=hi; while(m>88)m-=12;
+        const bright=['bell','pluck'].includes(voice)?.27:voice==='organ'||voice==='reed'?.21:voice==='gtr'?.14:['flute','marimba','kalimba'].includes(voice)?.26:.17;
+        tone(m,at(k),dur*six*(nt.len<=2?.82:.95),voice,bright,0,.32);
+        if(name==='A2'||name==='F')tone(m-12,at(k),dur*six*.8,'sq12',.05,.4,0);
+        if(isB&&nt.len>=4)tone(pitch(d-2)+hi,at(k),dur*six*.9,'sq25',.055,-.4,0);
+      }
+    }
+  }
+  // ping-pong echo at a dotted 8th, wrapped for looping
+  const dl=Math.round(six*3*SR);
+  for(let k=1;k<=3;k++){const g=Math.pow(.42,k);for(let i=0;i<N;i++){const j=(i+dl*k)%N;(k%2?R:L)[j]+=echo[i]*g}}
+  // level: match RMS across tracks, then soft-limit
+  let sum=0;for(let i=0;i<N;i++)sum+=L[i]*L[i]+R[i]*R[i];
+  const g=.21/Math.sqrt(sum/(2*N));
+  const lim=x=>{const a=Math.abs(x);return a<.7?x:Math.sign(x)*(.7+.27*Math.tanh((a-.7)/.27))};
+  for(let i=0;i<N;i++){L[i]=lim(L[i]*g);R[i]=lim(R[i]*g)}
+  return [L,R];
+}
+function toWav([L,R]){const n=L.length,b=new ArrayBuffer(44+n*4),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,SR,true);v.setUint32(28,SR*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
+  const s=new Int16Array(b,44);for(let i=0;i<n;i++){s[2*i]=L[i]*32767;s[2*i+1]=R[i]*32767}return b}
+
+// Epic songs: full 8-bar themes, verse / chorus / bridge form, orchestral + rock + synth voices, reverb.
+// Theme = 8 bars separated by "|" (bridge 4). One token = an 8th note. ' octave up, , octave down, - hold, . rest.
+const EPIC=[
+{t:"Crown the Champion",u:"Championship finale",st:"orch",key:62,mode:"maj",bars:92,
+ cv:"16451645",cc:"15641544",cb:"6415",
+ v:"3 - - 2 3 - 5 - | 6 - - - 4 - 3 - | 2 - - 1 2 - 5 - | 3 - - - - - . . | 3 - - 2 3 - 5 - | 8 - - - 6 - 4 - | 5 - 6 - 7 - 8 - | 9 - - - - - . .",
+ c:"5 - 8 . 8 - 7 8 | 9 - 7 - 5 - - . | 8 - 10 . 10 - 9 8 | 8 - 6 - 4 - - . | 5 - 8 . 8 - 7 8 | 9 - 12 - 9 - - . | 11 - 10 - 9 - 7 - | 8 - - - - - . .",
+ b:"6 - 8 - 10 - - - | 11 - 8 - 6 - - - | 8 - 10 - 12 - - - | 12 - 11 - 9 - - -"},
+{t:"Skybreaker",u:"Synthwave flight",st:"synth",key:57,mode:"min",bars:92,
+ cv:"16371637",cc:"67116734",cb:"4515",
+ v:"1 . 5 4 . 3 . . | 1 . 6 5 . 3 . . | 3 . 7 5 . 3 . . | 4 . 4 3 . 2 . . | 1 . 5 4 . 3 . . | 1 . 6 5 . 8 . . | 7 . 5 3 . 5 . 7 | 7 - - - - - . .",
+ c:"8 - - 6 - 8 10 - | 9 - - 7 - - 4 7 | 8 - - 5 - 3 5 - | 5 - - - . 5 6 7 | 8 - - 6 - 8 10 - | 11 - - 9 - - 7 9 | 8 - - 6 - 4 6 8 | 7 - - - - - . .",
+ b:"4 . 6 . 8 . 11 - | 9 . 7 . 5 . 9 - | 10 . 8 . 5 . 8 - | 9 . 7 . 9 . 12 -"},
+{t:"Dragonfire Oath",u:"Dragon battle",st:"metal",key:52,mode:"har",bars:124,
+ cv:"11641145",cc:"16451655",cb:"4165",
+ v:"1 1 3 1 5 - 4 3 | 1 1 3 1 5 - 4 3 | 6 6 8 6 10 - 9 8 | 8 - 6 - 4 - 6 - | 1 1 3 1 5 - 4 3 | 1 1 5 1 8 - 7# 8 | 4 6 8 11 - 10 9 8 | 9 - 7# - 5 - - .",
+ c:"8 - - 5 8 - 10 - | 10 - 9 8 6 - - - | 11 - - 8 11 - 13 - | 12 - - - 9 - 7# - | 8 - - 5 8 - 10 - | 13 - 12 11 10 - 8 - | 9 - 7# 9 12 - 11 9 | 12 - - - - - . .",
+ b:"11 - - - 8 - 11 - | 10 - - - 8 - 5 - | 10 - - - 8 - 6 - | 9 - - - 7# - 5 -"},
+{t:"Emerald Charge",u:"Highland adventure",st:"celtic",key:62,mode:"dor",bars:156,
+ cv:"17141715",cc:"14771411",cb:"3714",
+ v:"1 2 3 5 - 3 | 4 3 2 7, - 2 | 1 2 3 5 - 8 | 8 7 6 4 - . | 1 2 3 5 - 3 | 4 3 2 7, - 4 | 3 2 1 5 3 1 | 2 - 7, 5, - .",
+ c:"8 - 5 8 9 10 | 11 - 8 6 - 8 | 9 - 7 4 7 9 | 11 10 9 7 - . | 8 - 5 8 9 10 | 11 - 13 11 9 8 | 10 8 5 3 5 7 | 8 - - - - .",
+ b:"10 - - 7 - 10 | 11 - - 9 - 7 | 8 - - 5 - 8 | 8 9 11 13 - ."},
+{t:"Starlight Ascension",u:"Cosmic climax",st:"trance",key:59,mode:"min",bars:100,
+ cv:"16371637",cc:"63716375",cb:"4675",
+ v:"5 . 5 . 5 4 3 . | 6 . 6 . 6 5 3 . | 5 . 5 . 5 4 3 . | 4 . 4 . 4 3 2 . | 5 . 5 . 5 4 3 . | 6 . 6 . 6 8 10 . | 9 . 7 . 5 . 7 . | 7 - - - 9 - - -",
+ c:"10 - 8 - - 6 8 10 | 12 - 10 - - 7 - - | 11 - 9 - - 7 9 11 | 10 - - 8 - 5 - - | 10 - 8 - - 6 8 10 | 12 - 10 - - 12 14 - | 13 - 11 - 9 - 11 - | 12 - - - - - . .",
+ b:"8 - - - - - 6 - | 8 - - - - - 10 - | 11 - - - - - 9 - | 9 - - - 12 - - -"},
+{t:"Brass Knuckle Swing",u:"Showdown",st:"swing",key:58,mode:"maj",bars:108,
+ cv:"16251625",cc:"11415411",cb:"4363",
+ v:". 3 5 6 . 5 3 . | . 6 8 6 . 3 . . | . 4 6 8 . 6 4 . | 5 . 7 . 9 - . . | . 3 5 6 . 5 3 . | . 6 8 10 . 8 . . | . 9 8 6 . 4 2 . | 5 - . 5 - . . .",
+ c:"8 . 8 6 8 - 5 - | . . 3 5 6 5 3 . | 11 . 11 9 11 - 8 - | . . 5 6 8 6 5 . | 9 . 9 7 9 - 12 - | 11 . 11 9 8 - 6 - | 5 6 8 9 10 - 8 - | 8 . . 5 8 . . .",
+ b:"6 - 8 - 11 - 8 - | 7 - 5 - 3 - - . | 10 - 8 - 6 - 8 - | 7 - 9 - 10 - - ."},
+{t:"Fuego Final",u:"Fiery duel",st:"latin",key:57,mode:"har",bars:92,
+ cv:"14511451",cc:"41514155",cb:"6545",
+ v:". 5 5 6 . 5 . 3 | . 6 6 8 . 6 . 4 | . 7# 7# 9 . 7# . 5 | 8 . 5 . 3 - . . | . 5 5 6 . 5 . 3 | . 6 6 8 . 11 . 8 | 9 . 7# . 5 . 4 . | 5 - 3 - 1 - . .",
+ c:"11 . 11 10 11 - 8 - | 10 . 8 5 - - . . | 9 . 9 8 9 - 7# - | 8 . 5 3 - - . . | 11 . 11 10 11 - 13 - | 12 . 10 8 - - . . | 9 8 7# 5 9 8 7# 5 | 9 . 12 . 9 - . .",
+ b:"8 - 6 - 8 - 10 - | 9 - - - 7# - - - | 8 - 6 - 4 - 6 - | 7# - - - 9 - - -"},
+{t:"Waltz of the Colossus",u:"Giant boss",st:"waltz",key:55,mode:"min",bars:156,
+ cv:"14511645",cc:"16371455",cb:"6375",
+ v:"5 - - - 3 - | 4 - - - 6 - | 7 - 6 - 5 - | 3 - - - - . | 5 - - - 8 - | 8 - - - 6 - | 6 - 5 - 4 - | 5 - - - - .",
+ c:"8 - - 5 8 10 | 10 - 8 - 6 - | 9 - - 7 5 7 | 7 - 5 - 3 - | 8 - - 5 8 10 | 11 - 10 - 8 - | 9 - - 7 9 12 | 12 - - - - .",
+ b:"6 - 8 - 10 - | 10 - 7 - 5 - | 11 - 9 - 7 - | 9 - - - 7 -"},
+{t:"Unbroken",u:"Comeback",st:"anthem",key:60,mode:"maj",bars:100,
+ cv:"64156415",cc:"15641544",cb:"2456",
+ v:". 3 3 3 2 - 1 - | . 4 4 4 3 - 1 - | . 3 3 3 2 - 5 - | 2 - - - - - . . | . 3 3 3 2 - 1 - | . 4 4 4 6 - 8 - | . 5 5 5 8 - 7 - | 7 - 5 - 2 - - .",
+ c:"3 - 5 - 8 - - 10 | 9 - - 7 5 - - . | 6 - 8 - 10 - - 11 | 11 - 10 8 8 - - . | 3 - 5 - 8 - - 10 | 12 - - 9 7 - - 9 | 11 - - 8 6 - 8 - | 8 - - - - - . .",
+ b:"4 - - 6 - - 9 - | 8 - - 6 - - 4 - | 9 - - 7 - - 5 - | 10 - - 8 - - 6 -"},
+{t:"Victory Lap Forever",u:"Winner's lap",st:"funk",key:64,mode:"mix",bars:92,
+ cv:"11741174",cc:"17411744",cb:"4411",
+ v:"1 . 1 3 . 4 5 . | 8 . 7b 5 . 3 . . | 7, . 7, 2 . 3 4 . | 6 . 5 4 . 1 . . | 1 . 1 3 . 4 5 . | 8 . 10 8 . 5 . . | 9 . 7b 4 . 7b . 9 | 8 . 6 . 4 - . .",
+ c:"5 5 . 8 - 7b 5 . | 4 4 . 7b - 6 4 . | 6 6 . 8 - 11 8 . | 10 - 8 - 5 - - . | 5 5 . 8 - 7b 5 . | 9 9 . 11 - 9 7b . | 8 . 11 . 13 - 11 8 | 11 - - - . . . .",
+ b:"8 - 6 - 4 - 6 8 | 11 - - - 8 - - - | 10 - 8 - 5 - 8 10 | 12 - - - 10 - - -"},
+{t:"Last Stand at Dawn",u:"Final defence",st:"cine",key:50,mode:"min",bars:84,
+ cv:"16341675",cc:"67316455",cb:"4165",
+ v:"1 - - - 5 - - - | 6 - - - 3 - 4 - | 5 - - - 3 - - - | 4 - - - - - . . | 1 - - - 5 - - - | 6 - - - 8 - 10 - | 9 - - - 7 - 4 - | 5 - - - - - . .",
+ c:"6 - 8 - 10 - - 9 | 9 - - 7 4 - - - | 5 - 7 - 10 - - 9 | 8 - - 5 3 - - - | 6 - 8 - 10 - - 11 | 11 - - 8 6 - 8 - | 9 - - - 12 - - - | 12 - - 11 9 - 7 -",
+ b:"8 - - - 11 - - - | 10 - - - 8 - - - | 10 - - - 13 - - - | 12 - - - 9 - - -"},
+{t:"Thunder Run",u:"Full-speed assault",st:"metal",key:54,mode:"min",bars:132,
+ cv:"11671167",cc:"67136755",cb:"4675",
+ v:"1 . 1 5 . 4 3 4 | 5 . 3 . 1 - . . | 6 . 6 10 . 8 6 8 | 7 . 9 . 11 - . . | 1 . 1 5 . 4 3 4 | 5 . 8 . 10 - . . | 10 9 8 6 8 - 6 - | 7 - 9 - 11 - - .",
+ c:"10 10 - 8 10 - 11 - | 11 - 9 - 7 - - . | 8 8 - 5 8 - 10 - | 10 - 8 - 5 - - . | 10 10 - 8 10 - 13 - | 11 - 9 11 14 - - . | 12 - 9 - 12 - 11 9 | 9 - - - - - . .",
+ b:"11 - 8 - 4 - 8 - | 10 - 8 - 6 - 8 - | 11 - 9 - 7 - 9 - | 12 - 9 - 5 - 9 -"},
+{t:"Pixel Symphony",u:"Grand 8-bit",st:"chip",key:65,mode:"maj",bars:108,
+ cv:"14511451",cc:"45361451",cb:"6251",
+ v:"1 3 5 3 8 - 5 . | 4 6 8 6 11 - 8 . | 5 7 9 7 12 - 9 . | 8 - 5 - 3 - . . | 1 3 5 3 8 - 5 . | 4 6 8 6 11 - 13 . | 12 9 7 5 9 7 5 2 | 3 - 1 - . . . .",
+ c:"8 - 6 8 11 - 10 8 | 9 - 7 9 12 - - . | 10 - 7 5 10 - 9 7 | 8 - - 6 3 - - . | 8 - 6 8 11 - 10 8 | 11 - 8 6 4 - 6 8 | 9 - 12 - 9 - 7 - | 8 - - - . 5 8 .",
+ b:"6 8 10 8 13 - - . | 6 4 2 4 9 - - . | 5 7 9 7 12 - - . | 8 10 12 10 15 - - ."},
+{t:"Horizon Eternal",u:"Endless sunrise",st:"trance",key:60,mode:"maj",bars:92,
+ cv:"15641564",cc:"41564155",cb:"2645",
+ v:"3 . 3 5 . . 3 . | 2 . 2 5 . . 2 . | 3 . 3 6 . . 3 . | 4 . 4 6 . 5 4 . | 3 . 3 5 . . 8 . | 7 . 7 9 . . 7 . | 8 . 6 . 3 . 6 . | 6 - - - 8 - - -",
+ c:"11 - - 10 - 8 - 6 | 8 - - 5 - - 3 5 | 9 - - 7 - 9 - 12 | 10 - - 8 - - - . | 11 - - 10 - 8 - 6 | 8 - - 5 - - 8 10 | 11 - 13 - 11 - 8 - | 9 - - - - - . .",
+ b:"9 - - - 6 - - - | 10 - - - 8 - - - | 11 - - - 8 - - - | 12 - - - 14 - - -"},
+{t:"The Legend Returns",u:"Saga ending",st:"orch",key:55,mode:"min",bars:92,
+ cv:"17641645",cc:"16371455",cb:"3745",
+ v:"1 - 2 3 5 - - - | 4 - 3 2 7, - - - | 3 - 4 6 8 - 7 6 | 6 - - 4 - - . . | 1 - 2 3 5 - 8 - | 8 - 7 6 3 - - - | 4 - 6 8 11 - 9 - | 9 - - - 7 - 5 -",
+ c:"5 . 5 8 - - 9 10 | 10 - - 8 6 - - . | 7 . 7 9 - - 10 12 | 11 - 9 - 7 - - . | 5 . 5 8 - - 9 10 | 11 - - 10 8 - 6 - | 9 - 9 10 12 - 11 9 | 9 - - - 12 - - -",
+ b:"10 - - - 7 - 5 - | 11 - - - 9 - 7 - | 11 - - - 8 - 6 - | 12 - - - 9 - - -"},
+];
+// lead per section: [verse, chorus]; drums, bass, comping
+const STYLE={
+ orch:{v:'horn',c:'trumpet',d:'march',b:'march',x:['ost','strings']},
+ synth:{v:'pulse',c:'super',d:'gate',b:'eight',x:['arp','strings']},
+ metal:{v:'gtr',c:'gtr',d:'metal',b:'eight',x:['power','choir']},
+ celtic:{v:'whistle',c:'fiddle',d:'jig',b:'root5',x:['strum','strings']},
+ trance:{v:'pulse',c:'super',d:'club',b:'off',x:['arp','strings'],pump:.55},
+ swing:{v:'trumpet',c:'trumpet',d:'swing',b:'walk',x:['hits','piano'],sw:.33},
+ latin:{v:'trumpet',c:'trumpet',d:'latin',b:'tumbao',x:['montuno','hits']},
+ waltz:{v:'horn',c:'fiddle',d:'waltz',b:'waltz',x:['oompah','choir']},
+ anthem:{v:'piano',c:'super',d:'arena',b:'eight',x:['keys','strings']},
+ funk:{v:'gtr',c:'trumpet',d:'funk',b:'funk',x:['hits','piano']},
+ cine:{v:'piano',c:'horn',d:'taiko',b:'long',x:['ost','choir']},
+ chip:{v:'square',c:'square',d:'gate',b:'eight',x:['arp','strings']},
+};
+const SCALES={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],dor:[0,2,3,5,7,9,10],mix:[0,2,4,5,7,9,10],har:[0,2,3,5,7,8,11]};
+const spbOf=s=>s.st==='celtic'||s.st==='waltz'?12:16;
+const bpmOf=s=>Math.round(s.bars*(s.st==='celtic'?2:s.st==='waltz'?3:4)/3);
+function parseTheme(str,spb){const bars=str.split('|').map(x=>x.trim().split(/\s+/)),notes=[];let last=null;
+  bars.forEach((toks,b)=>{if(toks.length!==spb/2)throw new Error('bar '+(b+1)+' has '+toks.length+': '+toks.join(' '));
+    toks.forEach((k,i)=>{if(k==='.'){last=null;return}if(k==='-'){if(last)last.len+=2;return}
+      const m=k.match(/^(\d+)([#b]?)(['’]*)(,*)$/);if(!m)throw new Error('token '+k);
+      last={at:b*spb+i*2,len:2,deg:+m[1]-1+7*m[3].length-7*m[4].length,acc:m[2]==='#'?1:0};notes.push(last)})});
+  return notes}
+function renderEpic(n){
+  const S=EPIC[n],Y=STYLE[S.st],SR=44100,secs=180,N=secs*SR,spb=spbOf(S),six=secs/(S.bars*spb),sc=SCALES[S.mode];
+  const L=new Float32Array(N),R=new Float32Array(N),wet=new Float32Array(N),duck=new Float32Array(N).fill(1);
+  let seed=n*911+77;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  let lift=0;const pitch=d=>S.key+lift+12*Math.floor(d/7)+sc[((d%7)+7)%7];
+  const time=step=>(step+((Y.sw&&Math.floor(step)%4>=2)?Y.sw*1.6:0))*six;
+  const PI2=6.283185307;
+  function tone(midi,t,dur,type,vol,pan,rv,pumped){
+    const f=440*Math.pow(2,(midi-69)/12),start=Math.round(t*SR),dt=f/SR;
+    const rel={strings:.28,choir:.45,horn:.14,piano:.18,super:.1,whistle:.08,fiddle:.1}[type]||.05,len=Math.round((dur+rel)*SR);
+    const gl=vol*Math.cos((pan+1)*Math.PI/4),gr=vol*Math.sin((pan+1)*Math.PI/4);
+    let p1=rand(),p2=rand(),p3=rand(),lp=0,lp2=0,a1=0,a2=0,b1=0,b2=0;
+    const saw=(p,d)=>{let c=0;if(p<d){const x=p/d;c=x+x-x*x-1}else if(p>1-d){const x=(p-1)/d;c=x*x+x+x+1}return 2*p-1-c};
+    const res=(fc)=>{const r=.975,c=2*r*Math.cos(PI2*fc/SR);return[c,r*r,(1-r)]};
+    const F1=res(750),F2=res(1150);
+    for(let i=0;i<len;i++){const s=i/SR;let v=0,e=s<.005?s/.005:1;if(s>dur){e*=1-(s-dur)/rel;if(e<0)e=0}
+      const vib=s>.2?1+.006*Math.sin(s*34):1,d=dt*vib;
+      p1+=d;if(p1>=1)p1-=1;
+      switch(type){
+        case 'strings':p2+=dt*1.006;if(p2>=1)p2-=1;p3+=dt*.994;if(p3>=1)p3-=1;v=(saw(p1,d)+saw(p2,dt)+saw(p3,dt))*.36;lp+=.22*(v-lp);v=lp;if(s<.09)e*=s/.09;break;
+        case 'super':p2+=dt*1.009;if(p2>=1)p2-=1;p3+=dt*.991;if(p3>=1)p3-=1;v=(saw(p1,d)+saw(p2,dt)+saw(p3,dt))*.38;lp+=.55*(v-lp);v=lp+.25*Math.sin(PI2*p1);break;
+        case 'horn':p2+=dt*1.003;if(p2>=1)p2-=1;v=(saw(p1,d)+saw(p2,dt))*.5;{const c=Math.min(.22,.03+s*1.6);lp+=c*(v-lp);lp2+=.35*(lp-lp2)}v=lp2*1.7;if(s<.04)e*=s/.04;break;
+        case 'trumpet':v=saw(p1,d);lp+=Math.min(.55,.1+s*9)*(v-lp);v=lp*1.05+.25*(p1<.3?1:-1)*.5;if(s<.02)e*=s/.02;break;
+        case 'fiddle':p2+=d*1.002;if(p2>=1)p2-=1;v=saw(p1,d)*.7+saw(p2,d)*.3;lp+=.4*(v-lp);v=lp*1.15;if(s<.03)e*=s/.03;break;
+        case 'whistle':v=Math.sin(PI2*p1)+.15*Math.sin(2*PI2*p1)+(rand()-.5)*(.08+.4*Math.exp(-s*30));if(s<.02)e*=s/.02;break;
+        case 'gtr':p2+=dt*1.004;if(p2>=1)p2-=1;v=saw(p1,d)+saw(p2,dt)*.8;v=Math.tanh(v*2.4);lp+=.32*(v-lp);v=lp*.72;break;
+        case 'piano':{const w=PI2*p1;v=(Math.sin(w+Math.exp(-s*9)*Math.sin(w*2))*.9+.35*Math.sin(2*w)*Math.exp(-s*4)+.2*Math.sin(3*w)*Math.exp(-s*7))*(.3+.7*Math.exp(-s*2.2))*1.3;break}
+        case 'pulse':case 'square':{const w=type==='square'?.5:.25;v=(p1<w?1:-1)*.6;lp+=(type==='square'?.7:.45)*(v-lp);v=lp;break}
+        case 'choir':{p2+=dt*1.007;if(p2>=1)p2-=1;const x=saw(p1,d)+saw(p2,dt);
+          let y=F1[0]*a1-F1[1]*a2+F1[2]*x;a2=a1;a1=y;let z=F2[0]*b1-F2[1]*b2+F2[2]*x;b2=b1;b1=z;v=(y+z*.7)*.2;if(s<.18)e*=s/.18;break}
+        case 'bass':v=Math.sin(PI2*p1)*.8+saw(p1,d)*.55;lp+=(.04+.18*Math.exp(-s*12))*(v-lp);v=lp*1.7;break;
+      }
+      const j=(start+i)%N;v*=e;const k=pumped?duck[j]:1;L[j]+=v*gl*k;R[j]+=v*gr*k;wet[j]+=v*vol*rv*k;}
+  }
+  function hit(kind,t,vol,pan=0,midi=40){const len={kick:.25,snare:.2,hat:.045,open:.2,clap:.16,taiko:.55,timp:.9,crash:1.8,shaker:.07,ride:.35,conga:.14,riser:1}[kind],start=Math.round(t*SR),m=Math.round(len*SR);let ph=0,prev=0,lp=0;
+    const tf=440*Math.pow(2,(midi-69)/12);
+    for(let i=0;i<m;i++){const s=i/SR,w=rand()*2-1,hp=w-prev;prev=w;let v=0,rv=0;
+      switch(kind){
+        case 'kick':ph+=(46+140*Math.exp(-s*34))/SR;v=Math.sin(PI2*ph)*Math.exp(-s*12)*1.35;break;
+        case 'snare':ph+=190/SR;lp+=.6*(w-lp);v=lp*Math.exp(-s*17)+.55*Math.sin(PI2*ph)*Math.exp(-s*28);rv=.25;break;
+        case 'clap':v=hp*.5*(s<.036?Math.exp(-(s%.012)*220):Math.exp(-(s-.036)*28));rv=.3;break;
+        case 'taiko':ph+=(62+50*Math.exp(-s*25))/SR;lp+=.08*(w-lp);v=Math.sin(PI2*ph)*Math.exp(-s*7)*1.2+lp*Math.exp(-s*14)*1.5;rv=.35;break;
+        case 'timp':ph+=tf*(1+.03*Math.exp(-s*20))/SR;v=(Math.sin(PI2*ph)+.4*Math.sin(PI2*ph*1.5))*Math.exp(-s*4);rv=.4;break;
+        case 'conga':ph+=tf/SR;v=Math.sin(PI2*ph)*Math.exp(-s*22);rv=.15;break;
+        case 'crash':v=hp*.42*Math.exp(-s*2.4);rv=.2;break;
+        case 'ride':v=(hp*.12+Math.sin(PI2*s*5200)*.08)*Math.exp(-s*9);break;
+        case 'shaker':v=hp*.4*Math.sin(Math.PI*s/len);break;
+        case 'riser':v=hp*.3*s*s;break;
+        default:v=hp*.45*Math.exp(-s*(kind==='open'?16:90));
+      }
+      v*=vol*Math.min(1,(len-s)*200);const j=(start+i)%N;L[j]+=v*(1-pan*.5);R[j]+=v*(1+pan*.5);wet[j]+=v*rv}
+  }
+  // form
+  const k=(S.bars-4)/8,fill=['C','W','D','B','W','D','Q','C','V','D','B','C','W','D'].slice(0,k-8);
+  const form=['V','C','W','D','B','Q',...fill,'F','F'];
+  const V=parseTheme(S.v,spb),C=parseTheme(S.c,spb),B=parseTheme(S.b,spb);
+  const deg=c=>{const r=+c-1;return r>4?r-7:r};
+  const plan=[{name:'I',len:4},...form.map(name=>({name,len:8}))];
+  // sidechain envelope for club styles, filled before any note is written
+  if(Y.pump){const beat=four=>Math.round(four*six*SR);let o=0;for(const p of plan){for(let b=0;b<p.len;b++,o+=spb)if(!['I','Q','V'].includes(p.name))for(let q=0;q<spb;q+=4){const st=beat(o+q),m=Math.round(.22*SR);for(let i=0;i<m;i++)duck[(st+i)%N]=1-Y.pump*(1-i/m)}}}
+  let bar=0;
+  for(const sec of plan){
+    const {name,len}=sec,isC='CDFQ'.includes(name),isB=name==='B',chords=isB?S.cb:(isC?S.cc:S.cv);
+    lift=name==='F'?2:0;
+    const big=name==='C'||name==='D'||name==='F';
+    for(let b=0;b<len;b++,bar++){
+      const o=bar*spb,root=deg(chords[b%chords.length]),at=x=>time(o+x),last=b===len-1;
+      const hush=name==='I'||(name==='Q'&&b<6);
+      let low=pitch(root)-24;while(low<33)low+=12;while(low>45)low-=12;
+      const chord=[root,root+2,root+4].map(d=>{let m=pitch(d);while(m<55)m+=12;while(m>66)m-=12;return m}).sort((a,c)=>a-c);
+      const third=pitch(root+2)-pitch(root),fifth=pitch(root+4)-pitch(root),sixth=pitch(root+5)-pitch(root);
+      // ---- drums
+      const H=(kind,steps,v,pan,midi)=>steps.forEach(x=>hit(kind,at(x),v,pan,midi));
+      if(b===0&&big)H('crash',[0],.24);
+      if(b===0&&(big||isB))H('timp',[0],.42,0,low+12);
+      if(!hush)switch(Y.d){
+        case 'march':H('taiko',big?[0,6,8]:[0,8],.42);H('snare',big?[4,10,11,12,14,15]:[4,12],big?.24:.17);if(big){H('kick',[0,8],.4);H('hat',[2,6,10,14],.1)}break;
+        case 'gate':H('kick',big?[0,4,8,12]:[0,8,10],.5);H('snare',[4,12],.42);H('hat',[0,2,4,6,8,10,12,14],.12,.3);if(big)H('open',[2,10],.12,-.3);break;
+        case 'metal':H('kick',big?[0,2,3,4,6,8,10,11,12,14]:[0,3,8,11],.42);H('snare',[4,12],.45);H(big?'open':'hat',[0,2,4,6,8,10,12,14],big?.1:.14,.3);break;
+        case 'jig':H('taiko',[0,6],.34);H('shaker',[0,2,4,6,8,10],.18,.4);H('snare',big?[4,10,11]:[10],.18);if(big){H('kick',[0,6],.4);H('clap',[6],.26)}break;
+        case 'club':H('kick',name==='V'?[0,8]:[0,4,8,12],.55);H('clap',[4,12],.3);H('open',big?[2,6,10,14]:[10],.15,.2);if(big)H('hat',[0,1,3,4,5,7,8,9,11,12,13,15],.07,-.3);break;
+        case 'swing':H('ride',[0,4,6,8,12,14],.6,.3);H('kick',[0,8],.34);H('snare',[4,12],big?.34:.22);if(big)H('snare',[11,15],.12);break;
+        case 'latin':H('conga',[2,3,10,11],.34,-.4,60);H('conga',[6,7,14],.3,-.4,55);H('shaker',[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],.14,.4);H('kick',[3,4,11,12],.36);H('ride',b%2?[2,4,8]:[0,3,6,10,12],.7,.2);if(big)H('snare',[4,12],.25);break;
+        case 'waltz':H('taiko',[0],.48);H('snare',[4,8],big?.3:.14);if(big){H('kick',[0],.45);H('snare',[10,11],.14)}break;
+        case 'arena':if(name==='V'){H('kick',[0,8],.4);H('hat',[4,12],.12)}else{H('kick',[0,6,8],.54);H('snare',[4,12],.46);H('clap',[4,12],.2);H('hat',[0,2,4,6,8,10,12,14],.11,.3)}break;
+        case 'funk':H('kick',[0,3,8,10,11],.48);H('snare',[4,12],.4);H('snare',[7,9,15],.09);H('hat',[0,2,4,6,8,10,12,13,14],.13,.3);break;
+        case 'taiko':H('taiko',big?[0,3,6,8,11,12,14]:[0,6],big?.4:.34);if(big){H('kick',[0,8],.42);H('snare',[4,12],.24)}break;
+      }
+      else if(b%2===0&&name!=='I')H('timp',[0],.22,0,low+12);
+      if(last){const q=spb/4;for(let x=spb-q;x<spb;x++){H('snare',[x],.12+.06*(x-spb+q));if(x%2)H('taiko',[x],.22)}hit('riser',at(spb)-1,.16)}
+      if(isB&&b>=6)for(let x=0;x<spb;x+=b===7?1:2)H('snare',[x],.08+.2*((b-6)*spb+x)/(2*spb));
+      // ---- bass
+      const bn=(x,iv,d,v=.3)=>tone(low+iv,at(x),d*six*.9,'bass',v,0,0,!!Y.pump);
+      if(!hush)switch(Y.b){
+        case 'march':bn(0,0,6);bn(8,fifth-12,3);bn(12,0,3);break;
+        case 'eight':for(let x=0;x<16;x+=2)bn(x,big&&x%8===6?12:0,1.8,.26);break;
+        case 'root5':bn(0,0,5);bn(6,fifth-12,5);break;
+        case 'off':for(const x of [2,6,10,14])bn(x,x===14?12:0,1.8,.34);break;
+        case 'walk':[0,third,fifth,sixth].forEach((v,i)=>bn(i*4,v,3.6));break;
+        case 'tumbao':bn(3,fifth-12,2);bn(6,0,5);bn(11,fifth-12,2);bn(14,0,2);break;
+        case 'waltz':bn(0,0,3.5,.36);break;
+        case 'funk':bn(0,0,2);bn(3,0,1);bn(6,12,1);bn(8,0,1);bn(10,third,2);bn(12,fifth,1);bn(14,12,1.5);break;
+        case 'long':bn(0,0,14,.32);break;
+      }
+      else if(name!=='I')bn(0,0,spb-2,.2);
+      // ---- accompaniment
+      Y.x.forEach((part,pi)=>{
+        if(hush&&pi===0)return;
+        const pd=!!Y.pump;
+        if(part==='strings')chord.forEach((m,i)=>tone(m+(big&&i===2?12:0),at(0),six*spb*.95,'strings',big?.075:.06,(i-1)*.7,.3,pd));
+        else if(part==='choir'){if(big||isB||hush)chord.forEach((m,i)=>tone(m,at(0),six*spb*.95,'choir',.075,(i-1)*.8,.45))}
+        else if(part==='piano'){[0,spb/2].forEach(x=>chord.forEach((m,i)=>tone(m,at(x),six*spb*.4,'piano',.055,(i-1)*.4,.2)))}
+        else if(part==='ost'){const q=[0,0,2,0,1,0,2,1];for(let x=0;x<spb;x+=2)tone(chord[q[x/2%8]]-(name==='V'?12:0),at(x),six*1.3,'strings',x%8===0?.14:.1,-.35,.2)}
+        else if(part==='arp'){const q=[0,1,2,3,2,1];for(let x=0;x<spb;x++){const i=q[x%6];tone((i===3?chord[0]+12:chord[i])+12,at(x),six*.7,'pulse',big?.045:.035,x%2?.6:-.6,.25,pd)}}
+        else if(part==='power'){const steps=big?[[0,3],[3,3],[6,2],[8,3],[11,3],[14,2]]:[0,2,4,6,8,10,12,14].map(x=>[x,1.2]);steps.forEach(([x,d])=>[0,7,12].forEach((iv,i)=>tone(low+12+iv,at(x),six*d*.8,'gtr',big?.055:.04,(i-1)*.8,.08)))}
+        else if(part==='strum')[0,4,6,10].forEach((x,j)=>chord.forEach((m,i)=>tone(m,at(x)+i*.012,six*1.8,'piano',j%2?.04:.065,(i-1)*.5,.2)));
+        else if(part==='hits'){const p=S.st==='swing'?(b%2?[6,14]:[2,10]):S.st==='latin'?(big&&b%4===3?[8,11,14]:[]):(big?[2,7,10]:[10]);p.forEach(x=>chord.forEach((m,i)=>tone(m,at(x),six*1.2,'trumpet',.05,.3+(i-1)*.3,.2)))}
+        else if(part==='montuno'){[[0,0],[3,1],[4,2],[6,1],[8,0],[11,2],[12,1],[14,0]].forEach(([x,i])=>{tone(chord[i],at(x),six*1.6,'piano',.075,-.3,.15);tone(chord[i]+12,at(x),six*1.6,'piano',.05,.3,.15)})}
+        else if(part==='keys')for(let x=0;x<16;x+=2)chord.forEach((m,i)=>tone(m,at(x),six*1.7,'piano',x%8===0?.05:.032,(i-1)*.4,.2));
+        else if(part==='oompah')[4,8].forEach(x=>chord.forEach((m,i)=>tone(m,at(x),six*2.6,'strings',.07,(i-1)*.5,.25)));
+      });
+      // ---- intro motif: the first two bars of the chorus, announced softly
+      if(name==='I'&&b>=2)for(const q of C){if(q.at<(b-2)*spb||q.at>=(b-1)*spb)continue;tone(pitch(q.deg)+q.acc,at(q.at%spb),q.len*six*.95,'horn',.13,0,.5)}
+    }
+    // ---- melody for the whole section
+    if(name==='I')continue;
+    const theme=isB?B:isC?C:V,span=isB?4*spb:8*spb,start=(bar-len)*spb;
+    let voice=isC?Y.c:Y.v;if(name==='Q')voice=S.st==='piano'?'whistle':'piano';
+    for(let rep=0;rep<len*spb/span;rep++)for(const q of theme){
+      const x=rep*span+q.at,d=q.len*six*(q.len<=2?.85:.96),loud={gtr:.15,super:.17,square:.13,pulse:.15,piano:.24,horn:.22,trumpet:.19,fiddle:.19,whistle:.22}[voice];
+      let m=pitch(q.deg)+q.acc;const hi=(S.key<60?12:0)-(q.deg>=13?12:0)*0;m+=isB?0:hi;while(m>89)m-=12;
+      if(isB){const up=rep===1;tone(m+(S.key<56?12:0),time(start+x),d,up?Y.c:'horn',up?.16:.2,0,.35);if(up)tone(m,time(start+x),d,'strings',.09,-.4,.4);continue}
+      tone(m,time(start+x),d,voice,loud,0,name==='Q'?.55:.3);
+      if(name==='W'){tone(pitch(q.deg-2)+hi,time(start+x),d,'strings',.08,.5,.3)}
+      if(name==='D'||name==='F'){tone(m-12,time(start+x),d,S.st==='chip'?'pulse':'horn',.11,-.45,.3);tone(m,time(start+x),d,'strings',.08,.45,.35)}
+      if(name==='F'&&q.len>=4)tone(pitch(q.deg-2)+hi,time(start+x),d,'trumpet',.07,.6,.3);
+      if(name==='Q'&&x>=6*spb)tone(m,time(start+x),d,'strings',.11,0,.4);
+    }
+  }
+  // reverb: two comb banks, run over the loop twice so the tail at the end carries into the start
+  [[L,[1557,1617,1491,1422],[225,556]],[R,[1580,1640,1514,1445],[248,579]]].forEach(([out,combs,aps])=>{
+    const sum=new Float32Array(N);
+    for(const D of combs){const buf=new Float32Array(D);let p=0,f=0;for(let pass=0;pass<2;pass++)for(let i=pass?0:N-SR*3;i<N;i++){const y=buf[p];f=y*.7+f*.3;buf[p]=wet[i]+f*.8;if(++p===D)p=0;if(pass)sum[i]+=y}}
+    for(const D of aps){const buf=new Float32Array(D);let p=0;for(let i=0;i<N;i++){const y=buf[p],x=sum[i];buf[p]=x+y*.5;sum[i]=y-x*.5;if(++p===D)p=0}}
+    for(let i=0;i<N;i++)out[i]+=sum[i]*.22});
+  let e=0;for(let i=0;i<N;i++)e+=L[i]*L[i]+R[i]*R[i];const g=.2/Math.sqrt(e/(2*N));
+  const lim=x=>{const a=Math.abs(x);return a<.65?x:Math.sign(x)*(.65+.32*Math.tanh((a-.65)/.32))};
+  for(let i=0;i<N;i++){L[i]=lim(L[i]*g);R[i]=lim(R[i]*g)}
+  return [L,R];
+}
+EPIC.forEach(s=>{const e=[s.t,'Epic',s.u,0,'',s.bars,'','','','','','','',''];e.epic=bpmOf(s);TRACKS.push(e)});
+</script>
+<script>
+const $=i=>document.getElementById(i),a=$('a');
+const info=t=>({bpm:t.epic||(t[17]?t[5]*4/3:t[5]*(t[15]?2:4)),sec:t.epic||t[17]?180:t[15]?120:60});
+const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const favs=new Set(store('favs')||[]);let peaks=null;
+const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+let cur=-1,want=-1,url=null,wav=null,pcm=null,shuffle=false,rate=1,unlocked=false,dls=null,history=[];
+// composing runs in a worker so the 3D scene never freezes
+let worker=null;try{const src=$('eng').textContent+';onmessage=e=>{const b=toWav(renderTrack(e.data));postMessage({i:e.data,b},[b])}';
+  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  worker.onmessage=e=>ready(e.data.i,e.data.b);worker.onerror=()=>{worker=null;if(want>=0)compose(want)}}catch(e){}
+const compose=i=>worker?worker.postMessage(i):setTimeout(()=>want===i&&ready(i,toWav(renderTrack(i))),50);
+function unlock(){if(unlocked)return;unlocked=true;const u=URL.createObjectURL(new Blob([toWav([new Float32Array(441),new Float32Array(441)])],{type:'audio/wav'}));a.src=u;a.play().catch(()=>{})}
+function select(i,remember=true){unlock();if(remember&&cur>=0)history.push(cur);want=i;a.pause();cur=i;pcm=null;wav=null;peaks=null;$('play').classList.add('busy');
+  const t=TRACKS[i],n=info(t);$('title').textContent=t[0];$('meta').textContent='Composing…';$('art').textContent=String(i+1).padStart(3,'0');$('fav').setAttribute('aria-pressed',favs.has(t[0]));$('t0').textContent='0:00';$('t1').textContent=mmss(n.sec);drawWave();hologram(t[0],i);mark();compose(i)}
+function ready(i,b){if(i!==want)return;wav=b;pcm=new Int16Array(b,44);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));a.src=url;applyRate();$('play').classList.remove('busy');peaks=makePeaks(pcm);drawWave();media(i);
+  const t=TRACKS[i],n=info(t);$('meta').textContent=`${t[1]} · ${t[2]} · ${n.bpm} BPM`;$('wave').setAttribute('aria-valuemax',n.sec);
+  a.play().then(()=>$('msg').textContent='').catch(()=>$('msg').textContent='Tap ▶ Play to start.')}
+const pool=()=>{const l=shown();return l.length?l:TRACKS.map((_,i)=>i)};
+function random(){const p=pool();let i=p[Math.floor(Math.random()*p.length)];if(i===cur&&p.length>1)i=p[(p.indexOf(i)+1)%p.length];select(i)}
+function next(){if(shuffle)return random();const p=pool();select(p[(p.indexOf(cur)+1)%p.length])}
+function prev(){if(a.currentTime>3){a.currentTime=0;return}if(history.length)return select(history.pop(),false);const p=pool();select(p[(p.indexOf(cur)-1+p.length*2)%p.length],false)}
+function applyRate(){a.defaultPlaybackRate=a.playbackRate=rate;const keep=$('pitch').getAttribute('aria-pressed')==='true';a.preservesPitch=a.mozPreservesPitch=a.webkitPreservesPitch=keep}
+const toggle=id=>{const on=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',on);return on};
+$('play').onclick=()=>{if(cur<0)return select(0);if(!wav){unlock();return}a.paused?a.play():a.pause()};
+$('next').onclick=next;$('prev').onclick=()=>cur<0?select(0):prev();$('rand').onclick=random;
+$('speed').oninput=()=>{rate=+$('speed').value;$('rate').textContent=rate.toFixed(2)+'×';applyRate()};
+for(const b of $('presets').children)b.onclick=()=>{$('speed').value=b.dataset.r;$('speed').oninput()};
+$('shuf').onclick=()=>shuffle=toggle('shuf');$('loop').onclick=()=>a.loop=toggle('loop');$('pitch').onclick=()=>{toggle('pitch');applyRate()};
+$('vbtn').onclick=()=>$('vrow').hidden=!toggle('vbtn');$('vol').oninput=()=>a.volume=+$('vol').value;
+$('fav').onclick=()=>{if(cur<0)return;const n=TRACKS[cur][0];favs.has(n)?favs.delete(n):favs.add(n);store('favs',[...favs]);$('fav').setAttribute('aria-pressed',favs.has(n));fill()};
+const icon=()=>{$('play').innerHTML=a.paused?PLAY:PAUSE;$('play').setAttribute('aria-label',a.paused?'Play':'Pause')};a.onplay=a.onpause=icon;icon();
+a.onended=()=>{if(wav)next()};
+function media(i){if(!('mediaSession'in navigator))return;try{const h=navigator.mediaSession;h.metadata=new MediaMetadata({title:TRACKS[i][0],artist:'Neon Jukebox',album:TRACKS[i][1]});h.setActionHandler('nexttrack',next);h.setActionHandler('previoustrack',prev)}catch(e){}}
+// waveform seek bar
+function makePeaks(p){const n=110,out=[],step=Math.floor(p.length/2/n);for(let i=0;i<n;i++){let s=0;for(let k=0;k<step;k+=40){const v=p[(i*step+k)*2]/32768;s+=v*v}out.push(Math.sqrt(s/(step/40)))}const mx=Math.max(...out,.01);return out.map(v=>Math.pow(v/mx,1.8))}
+let waveAt=-1;
+function drawWave(){const c=$('wave'),dpr=Math.min(devicePixelRatio,2),w=c.clientWidth*dpr,h=c.clientHeight*dpr;if(!w)return;if(c.width!==Math.round(w)||c.height!==Math.round(h)){c.width=w;c.height=h}const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  const done=wav&&a.duration?a.currentTime/a.duration:0,css=getComputedStyle(document.documentElement),grad=g.createLinearGradient(0,0,c.width,0);grad.addColorStop(0,css.getPropertyValue('--c'));grad.addColorStop(1,css.getPropertyValue('--m'));
+  const n=110,bw=c.width/n;for(let i=0;i<n;i++){const v=peaks?peaks[i]:.08,bh=Math.max(2*dpr,v*c.height);g.fillStyle=i/n<done?grad:'rgba(170,160,230,.28)';g.fillRect(i*bw,(c.height-bh)/2,Math.max(1,bw*.64),bh)}}
+new ResizeObserver(drawWave).observe($('wave'));
+const seekTo=x=>{if(!wav||!a.duration)return;a.currentTime=Math.max(0,Math.min(a.duration-.05,x));tick()};
+function tick(){if(!wav)return;$('t0').textContent=mmss(a.currentTime);$('t1').textContent=mmss(a.duration||0);$('wave').setAttribute('aria-valuenow',Math.floor(a.currentTime));drawWave()}
+a.ontimeupdate=a.onseeked=tick;
+{const c=$('wave');let held=false;const at=e=>{const r=c.getBoundingClientRect();seekTo((e.clientX-r.left)/r.width*(a.duration||0))};c.onpointerdown=e=>{held=true;c.setPointerCapture(e.pointerId);at(e)};c.onpointermove=e=>held&&at(e);c.onpointerup=c.onpointercancel=()=>held=false;
+c.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seekTo(a.currentTime+(e.key==='ArrowRight'?5:-5))}}}
+// library
+const cats=['All','♥ Favorites',...new Set(TRACKS.map(t=>t[1]))];let cat='All';
+for(const c of cats){const b=document.createElement('button');b.textContent=c;b.setAttribute('aria-pressed',c==='All');b.onclick=()=>{cat=c;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);fill();$('list').scrollTop=0};$('chips').append(b)}
+const shown=()=>{const q=$('q').value.trim().toLowerCase();return TRACKS.map((_,i)=>i).filter(i=>(cat==='All'||(cat==='♥ Favorites'?favs.has(TRACKS[i][0]):TRACKS[i][1]===cat))&&(!q||(TRACKS[i][0]+' '+TRACKS[i][1]+' '+TRACKS[i][2]+' '+(i+1)).toLowerCase().includes(q)))};
+function fill(){const l=shown();$('list').replaceChildren(...l.map(i=>{const t=TRACKS[i],b=document.createElement('button'),n=document.createElement('i'),s=document.createElement('span'),h=document.createElement('b'),m=document.createElement('small');b.dataset.i=i;b.style.setProperty('--h',cats.indexOf(t[1])*47%360);n.textContent=String(i+1).padStart(3,'0');h.textContent=t[0];m.textContent=`${t[2]} · ${mmss(info(t).sec)}`;s.append(h,m);b.append(n,s);if(favs.has(t[0])){const e=document.createElement('em');e.textContent='♥';b.append(e)}b.onclick=()=>{$('lib').hidden=true;select(i)};return b}));
+  if(!l.length)$('list').textContent=cat==='♥ Favorites'?'No favorites yet. Tap the heart while a tune plays.':'No tracks match.';mark()}
+function mark(){for(const b of $('list').children)b.classList?.toggle('on',+b.dataset.i===cur)}
+$('q').oninput=fill;$('open').onclick=()=>{$('lib').hidden=false;$('list').querySelector('.on')?.scrollIntoView({block:'center'})};$('close').onclick=()=>$('lib').hidden=true;
+addEventListener('keydown',e=>{if(/INPUT|BUTTON|CANVAS/.test(e.target.tagName)&&e.key!=='Escape')return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='r')random();else if(e.key==='Escape')$('lib').hidden=true});
+$('save').onclick=async()=>{if(!wav){$('msg').textContent='Play a tune first.';return}try{await dls.save({filename:`${String(cur+1).padStart(3,'0')} ${TRACKS[cur][0].replace(/'/g,'')}.wav`,data:new Blob([wav],{type:'audio/wav'})})}catch(e){$('msg').textContent='Not saved.'}};
+window.claude?.use('downloads').then(d=>{if(d){dls=d;$('save').hidden=false}});
+fill();
+// themes
+const THEMES=[['Synthwave','#2af5ff','#ff2bd6','#ffe14a'],['Toxic','#7dff3a','#00e5c0','#f6ff5c'],['Inferno','#ffb020','#ff2a4d','#ffe9a0'],['Ultraviolet','#6f8cff','#b14bff','#7ffcff']];
+let theme=(store('theme')||0)%THEMES.length,paint=()=>{};
+function setTheme(){const[,c,m,y]=THEMES[theme],s=document.documentElement.style;s.setProperty('--c',c);s.setProperty('--m',m);s.setProperty('--y',y);paint(c,m,y);drawWave()}
+$('theme').onclick=()=>{theme=(theme+1)%THEMES.length;store('theme',theme);setTheme();$('msg').textContent=THEMES[theme][0]+' theme';setTimeout(()=>$('msg').textContent='',1500)};
+$('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch(()=>$('msg').textContent='Full screen is not available here.')};
+if(!document.documentElement.requestFullscreen)$('full').hidden=true;
+
+// ---------- spectrum straight from the rendered samples (no Web Audio needed)
+const BANDS=32,levels=new Float32Array(BANDS),re=new Float32Array(1024),im=new Float32Array(1024);
+function fft(){const n=1024;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){const t=re[i];re[i]=re[j];re[j]=t}}
+  for(let len=2;len<=n;len<<=1){const w=-6.283185/len;for(let i=0;i<n;i+=len)for(let k=0;k<len/2;k++){const c=Math.cos(w*k),s=Math.sin(w*k),p=i+k,q=p+len/2,x=re[q]*c-im[q]*s,y=re[q]*s+im[q]*c;re[q]=re[p]-x;im[q]=im[p]-y;re[p]+=x;im[p]+=y}}}
+function analyse(){const on=pcm&&!a.paused;if(on){const at=Math.floor(a.currentTime*44100);for(let i=0;i<1024;i++){re[i]=(pcm[((at+i)*2)%pcm.length]||0)/32768*(.5-.5*Math.cos(6.283185*i/1023));im[i]=0}fft()}
+  for(let b=0;b<BANDS;b++){let v=0;if(on){const lo=Math.floor(Math.pow(2,b/BANDS*8.5))+b,hi=Math.floor(Math.pow(2,(b+1)/BANDS*8.5))+b+1;for(let k=lo;k<hi&&k<512;k++)v=Math.max(v,Math.hypot(re[k],im[k]));v=Math.min(1,Math.log10(1+v*(1+b*.25))/1.7)}
+    levels[b]=Math.max(v,levels[b]*.86)}}
+
+// ---------- 3D scene
+let hologram=()=>{};
+(function scene3d(){
+  const stage=$('stage');let ren;try{ren=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){stage.style.background='radial-gradient(circle,#2a0f4a,#07040f)';setTheme();return}
+  let dpr=Math.min(devicePixelRatio,1.75);ren.setPixelRatio(dpr);stage.prepend(ren.domElement);
+  const S=new THREE.Scene();S.background=new THREE.Color(0x06030e);S.fog=new THREE.FogExp2(0x0b0420,.022);
+  const cam=new THREE.PerspectiveCamera(40,1,.1,160);
+  // theme-tinted materials: c = primary, m = secondary, y = accent
+  const T={c:[],m:[],y:[]},tint=(mat,k)=>(T[k].push(mat),mat);
+  const neon=(k,i=1)=>{const m=new THREE.MeshBasicMaterial();m.userData.i=i;return tint(m,k)};
+  const std=(color,metalness,roughness,extra={})=>new THREE.MeshStandardMaterial({color,metalness,roughness,...extra});
+  // an environment map painted from neon strips gives the chrome something to reflect
+  {const env=new THREE.Scene();env.background=new THREE.Color(0x140a2c);for(const[c,x,y,z,w,h]of[[0x2af5ff,-6,2,0,.6,9],[0xff2bd6,6,1,1,.6,9],[0xffffff,0,7,2,8,.7],[0xffb060,0,1,-8,9,2],[0x8866ff,-3,0,7,2,5]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);env.add(p)}
+    const pm=new THREE.PMREMGenerator(ren);S.environment=pm.fromScene(env,.03).texture;pm.dispose()}
+  const chrome=std(0xdfe6ff,1,.16),dark=std(0x120b26,.75,.28),gloss=std(0x07050f,.9,.08),wood=std(0x2b1250,.65,.32);
+  const add=(g,m,x=0,y=0,z=0,p=S)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+  S.add(new THREE.HemisphereLight(0x8877ff,0x110522,.5));const l1=new THREE.PointLight(0xffffff,1.3,22),l2=new THREE.PointLight(0xffffff,1.3,22),key=new THREE.DirectionalLight(0xffffff,.45);l1.position.set(-5,5,4);l2.position.set(5,3,4);key.position.set(2,8,9);S.add(l1,l2,key);
+  tint(l1,'c');tint(l2,'m');
+  const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw&&draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
+  const dtex=canvasTex(128,128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.22)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+  const halo=(k,s,x,y,z,o,p=S)=>{const m=tint(new THREE.SpriteMaterial({map:dtex,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}),k),q=new THREE.Sprite(m);q.scale.set(s,s,1);q.position.set(x,y,z);p.add(q);return q};
+  // ---- reflective floor under a tinted glass sheet with a moving grid
+  if(THREE.Reflector){const r=new THREE.Reflector(new THREE.PlaneGeometry(90,90),{textureWidth:512,textureHeight:512,color:0x777788});r.rotation.x=-Math.PI/2;r.position.y=-.02;S.add(r)}
+  add(new THREE.PlaneGeometry(90,90),new THREE.MeshBasicMaterial({color:0x08031a,transparent:true,opacity:.74}),0,0,0).rotation.x=-Math.PI/2;
+  const grid=new THREE.GridHelper(90,45,0xffffff,0xffffff);grid.position.y=.005;grid.material.transparent=true;grid.material.opacity=.2;grid.material.vertexColors=false;tint(grid.material,'m');S.add(grid);
+  // ---- sky: stars, sun, mountains, city, flying cars
+  {const n=500,p=new Float32Array(n*3);for(let i=0;i<n;i++)p.set([(Math.random()-.5)*140,8+Math.random()*45,-50-Math.random()*20],i*3);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));S.add(new THREE.Points(g,new THREE.PointsMaterial({size:.22,color:0xbfd4ff,fog:false})))}
+  const sunTex=canvasTex(512,512),sun=add(new THREE.PlaneGeometry(22,22),new THREE.MeshBasicMaterial({map:sunTex,transparent:true,fog:false,color:0xb0b0b0}),0,7.5,-46);
+  const ridge=(z,h,k)=>{const pts=[];for(let x=-60;x<=60;x+=4)pts.push(new THREE.Vector3(x,Math.abs(x)<10?.3:Math.random()*h*Math.min(1,(Math.abs(x)-8)/14),z));S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),tint(new THREE.LineBasicMaterial({fog:false}),k)))};
+  ridge(-44,9,'m');ridge(-40,5,'c');
+  const winTex=Array.from({length:4},()=>canvasTex(64,128,(g)=>{g.fillStyle='#0a0618';g.fillRect(0,0,64,128);for(let y=4;y<124;y+=7){const lit=Math.random();for(let x=4;x<60;x+=9)if(Math.random()<lit*.5){g.fillStyle=['#7fefff','#ff8ae8','#ffe9a0'][Math.random()*3|0];g.globalAlpha=.35+Math.random()*.55;g.fillRect(x,y,5,3)}}}));
+  const bmats=winTex.map(t=>new THREE.MeshBasicMaterial({map:t,color:0xaaaaaa}));
+  for(let i=0;i<80;i++){const side=i%2?1:-1,w=1.4+Math.random()*2.6,h=3+Math.random()*14,x=side*(11+Math.random()*26),z=-10-Math.random()*28;const b=add(new THREE.BoxGeometry(w,h,w),bmats[i%4],x,h/2,z);if(i%5===0){add(new THREE.BoxGeometry(w*1.04,.08,w*1.04),neon(i%2?'c':'m',.9),0,h/2,0,b);add(new THREE.CylinderGeometry(.02,.02,1.4,4),chrome,0,h/2+.7,0,b)}}
+  const signs=[['ネオン',-10.5,6,'c'],['PLAY',10.5,7.5,'m'],['音楽',11,3.4,'y'],['ARCADE',-11,9.5,'m']].map(([txt,x,y,k])=>{const tx=canvasTex(512,192,g=>{g.strokeStyle='#fff';g.lineWidth=8;g.strokeRect(10,10,492,172);g.fillStyle='#fff';g.font='bold 104px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,256,100,460)});const m=tint(new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}),k);m.userData.i=.85;const q=add(new THREE.PlaneGeometry(4.4,1.65),m,x,y,-9);q.rotation.y=x<0?.45:-.45;return q});
+  const cars=Array.from({length:6},(_,i)=>{const g=new THREE.Group();add(new THREE.BoxGeometry(.9,.16,.34),dark,0,0,0,g);add(new THREE.BoxGeometry(.14,.07,.36),neon(i%2?'c':'m'),.44,0,0,g);add(new THREE.BoxGeometry(1.4,.03,.05),neon(i%2?'m':'c',.7),-1.05,0,0,g);g.position.set(-35+i*12,7+i%3*2.2,-14-i*2.5);g.userData.v=(i%2?-1:1)*(3+Math.random()*3);if(g.userData.v<0)g.rotation.y=Math.PI;S.add(g);return g});
+  const RN=500,rp=new Float32Array(RN*6);const drop=i=>{const x=(Math.random()-.5)*40,y=Math.random()*18,z=(Math.random()-.65)*30;rp.set([x,y,z,x,y+.4,z],i*6)};for(let i=0;i<RN;i++)drop(i);
+  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rp,3));S.add(new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0x7fbfff,transparent:true,opacity:.16})));
+  // ---- the jukebox
+  const J=new THREE.Group();J.position.y=.34;S.add(J);
+  // stage plinth
+  [[3.5,3.7,.16,-.26],[3.05,3.2,.18,-.09]].forEach(([a1,a2,h,y],i)=>{add(new THREE.CylinderGeometry(a1,a2,h,72),dark,0,y,0,J);add(new THREE.TorusGeometry(a1,.028,8,120),neon(i?'c':'m'),0,y+h/2,0,J).rotation.x=Math.PI/2});
+  const archShape=(hw,y0,h)=>{const s=new THREE.Shape();s.moveTo(-hw,y0);s.lineTo(-hw,h);s.absarc(0,h,hw,Math.PI,0,true);s.lineTo(hw,y0);s.closePath();return s};
+  const slab=(shape,d,mat,z,bev=.08)=>add(new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:bev>0,bevelSize:bev,bevelThickness:bev,bevelSegments:4,curveSegments:64}),mat,0,0,z,J);
+  slab(archShape(2.12,.35,3.55),1.5,wood,-.95,.14);
+  slab(archShape(1.66,.6,3.55),.04,gloss,.71,.02);
+  const path=(hw,y0,h,z)=>{const pts=[new THREE.Vector3(-hw,y0,z)];for(let i=0;i<=48;i++){const t=Math.PI-i/48*Math.PI;pts.push(new THREE.Vector3(Math.cos(t)*hw,h+Math.sin(t)*hw,z))}pts.push(new THREE.Vector3(hw,y0,z));const cp=new THREE.CurvePath();for(let i=1;i<pts.length;i++)cp.add(new THREE.LineCurve3(pts[i-1],pts[i]));return cp};
+  const tube=(hw,y0,h,z,r,mat)=>add(new THREE.TubeGeometry(path(hw,y0,h,z),260,r,12,false),mat,0,0,0,J);
+  tube(2.17,.35,3.55,.66,.07,chrome);tube(1.93,.45,3.55,.8,.11,neon('m',.95));tube(1.74,.55,3.55,.83,.04,chrome);tube(1.63,.62,3.55,.82,.028,neon('c'));
+  tube(2.2,.35,3.55,-.3,.035,neon('c',.8));
+  // beads travelling round the outer arch
+  const run=path(1.93,.45,3.55,.93),beads=Array.from({length:18},()=>add(new THREE.SphereGeometry(.045,10,10),new THREE.MeshBasicMaterial({color:0xffffff}),0,0,0,J));
+  for(const s of[-1,1])for(let i=0;i<7;i++){const y=.75+i*.44;add(new THREE.BoxGeometry(.16,.07,.12),chrome,s*2.3,y,.45,J);add(new THREE.BoxGeometry(.05,.3,.04),neon(i%2?'c':'y',.8),s*2.34,y+.2,.3,J)}
+  // crown
+  add(new THREE.CylinderGeometry(.34,.42,.18,32),chrome,0,5.82,-.2,J);const gem=add(new THREE.IcosahedronGeometry(.27,0),neon('y'),0,6.18,-.2,J);const gemCage=add(new THREE.IcosahedronGeometry(.4,0),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.4}),0,6.18,-.2,J);
+  // turntable and record
+  const disc=new THREE.Group();disc.position.set(0,3.78,.9);J.add(disc);
+  add(new THREE.CylinderGeometry(1.22,1.22,.07,80),std(0x09090f,.5,.22),0,0,0,disc).rotation.x=Math.PI/2;
+  const grooves=canvasTex(512,512,g=>{for(let r=62;r<250;r+=4){g.strokeStyle=`rgba(190,200,255,${r%12===2?.24:.09})`;g.lineWidth=1.2;g.beginPath();g.arc(256,256,r,0,7);g.stroke()}for(const a0 of[.4,3.54]){const gr=g.createRadialGradient(256,256,60,256,256,250);gr.addColorStop(0,'rgba(255,255,255,.02)');gr.addColorStop(1,'rgba(255,255,255,.2)');g.fillStyle=gr;g.beginPath();g.moveTo(256,256);g.arc(256,256,250,a0,a0+.45);g.fill()}});
+  add(new THREE.CircleGeometry(1.21,80),new THREE.MeshBasicMaterial({map:grooves,transparent:true}),0,0,.042,disc);
+  const ltex=canvasTex(256,256);add(new THREE.CircleGeometry(.47,48),new THREE.MeshBasicMaterial({map:ltex,color:0xcccccc}),0,0,.048,disc);
+  add(new THREE.SphereGeometry(.07,16,16),chrome,0,0,.07,disc);
+  add(new THREE.TorusGeometry(1.3,.045,12,100),chrome,0,3.78,.9,J);add(new THREE.TorusGeometry(1.37,.014,8,100),neon('c'),0,3.78,.9,J);
+  const arm=new THREE.Group();arm.position.set(1.28,4.68,1.08);J.add(arm);add(new THREE.CylinderGeometry(.15,.15,.14,24),chrome,0,0,-.04,arm).rotation.x=Math.PI/2;add(new THREE.CylinderGeometry(.035,.035,1.2,12),chrome,0,-.6,.03,arm);add(new THREE.BoxGeometry(.17,.27,.11),dark,0,-1.27,.02,arm);add(new THREE.BoxGeometry(.12,.04,.12),neon('y'),0,-1.33,.02,arm);add(new THREE.CylinderGeometry(.09,.09,.2,16),chrome,0,.19,.03,arm);
+  // marquee with the track name
+  const mq=canvasTex(1024,160);add(new THREE.BoxGeometry(2.96,.52,.1),chrome,0,2.25,.8,J);add(new THREE.PlaneGeometry(2.84,.42),new THREE.MeshBasicMaterial({map:mq,color:0xd8d8d8}),0,2.25,.856,J);
+  // selector keys
+  const keys=Array.from({length:12},(_,i)=>{const m=new THREE.MeshBasicMaterial({color:0x222233});return add(new THREE.BoxGeometry(.18,.1,.16),m,-1.21+i*.22,1.9,.86,J)});
+  // speakers with chrome slats
+  const cones=[];for(const x of[-.82,.82]){const g=new THREE.Group();g.position.set(x,1.22,.8);J.add(g);add(new THREE.TorusGeometry(.53,.05,14,56),chrome,0,0,.06,g);add(new THREE.TorusGeometry(.46,.024,8,56),neon(x<0?'c':'m'),0,0,.08,g);
+    const c=add(new THREE.ConeGeometry(.41,.2,40,1,true),std(0x1a1233,.6,.35,{side:THREE.DoubleSide}),0,0,0,g);c.rotation.x=-Math.PI/2;add(new THREE.SphereGeometry(.13,20,20),chrome,0,0,.0,c.parent);cones.push(g)}
+  for(let i=0;i<5;i++)add(new THREE.BoxGeometry(.46,.035,.05),chrome,0,.93+i*.15,.83,J);
+  add(new THREE.BoxGeometry(3.2,.07,.12),chrome,0,.66,.82,J);add(new THREE.BoxGeometry(.34,.05,.06),neon('y'),0,1.72,.86,J);
+  // bubble columns
+  const bubbles=[];for(const x of[-2.62,2.62]){const k=x<0?'c':'m';add(new THREE.CylinderGeometry(.21,.21,3.5,28,1,true),tint(new THREE.MeshStandardMaterial({transparent:true,opacity:.22,metalness:.9,roughness:.05,side:THREE.DoubleSide,depthWrite:false}),k),x,2.15,0,J);
+    for(const y of[.35,3.95]){add(new THREE.CylinderGeometry(.29,.29,.22,28),chrome,x,y,0,J);add(new THREE.TorusGeometry(.29,.02,8,32),neon(k),x,y+(y<1?.11:-.11),0,J).rotation.x=Math.PI/2}
+    add(new THREE.SphereGeometry(.2,24,16,0,7,0,1.6),chrome,x,4.06,0,J);
+    for(let i=0;i<16;i++){const b=add(new THREE.SphereGeometry(.03+Math.random()*.045,10,10),neon(k,.85),x+(Math.random()-.5)*.22,.5+Math.random()*3.3,(Math.random()-.5)*.22,J);bubbles.push(b)}}
+  halo('m',8,0,4,-1.5,.22,J);const h2=halo('c',2.6,-2.62,2.1,.1,.2,J),h3=halo('m',2.6,2.62,2.1,.1,.2,J);
+  // holographic rings and floating notes
+  const rings=[3.15,3.4].map((r,i)=>{const m=neon(i?'m':'c',.55),o=add(new THREE.TorusGeometry(r,.012,6,160,Math.PI*1.6),m,0,.5+i*.25,0,J);o.rotation.x=Math.PI/2;return o});
+  const notes=Array.from({length:14},(_,i)=>{const m=tint(new THREE.SpriteMaterial({map:canvasTex(64,64,g=>{g.fillStyle='#fff';g.font='48px serif';g.textAlign='center';g.fillText(i%2?'♪':'♫',32,48)}),transparent:true,depthWrite:false,opacity:0}),['c','m','y'][i%3]),q=new THREE.Sprite(m);q.scale.set(.42,.42,1);q.userData.p=Math.random();J.add(q);return q});
+  // equalizer: LED blocks on a floor ring
+  const N=48,SEG=10,eq=new THREE.InstancedMesh(new THREE.BoxGeometry(.26,.09,.18),new THREE.MeshBasicMaterial({color:0xffffff}),N*SEG),dummy=new THREE.Object3D();S.add(eq);const col=new THREE.Color();
+  // hologram title
+  const htex=canvasTex(1024,128),holo=add(new THREE.PlaneGeometry(5.6,.7),new THREE.MeshBasicMaterial({map:htex,transparent:true,depthWrite:false}),0,7.05,0,J);
+  let label=['SELECT A TRACK',-1];
+  function lettering(){const[name,i]=label,css=getComputedStyle(document.documentElement),c=css.getPropertyValue('--c'),m=css.getPropertyValue('--m'),y=css.getPropertyValue('--y');
+    let g=htex.image.getContext('2d');g.clearRect(0,0,1024,128);g.font='800 60px ui-monospace,monospace';g.textAlign='center';g.textBaseline='middle';g.shadowColor=c;g.shadowBlur=8;g.fillStyle='rgba(225,250,255,.85)';g.fillText(name.toUpperCase(),512,64,960);htex.needsUpdate=true;
+    g=mq.image.getContext('2d');g.fillStyle='#0b0518';g.fillRect(0,0,1024,160);g.textAlign='center';g.textBaseline='middle';g.fillStyle=y;g.font='700 30px ui-monospace,monospace';g.fillText(i<0?'WELCOME TO':'NOW SPINNING  •  '+String(i+1).padStart(3,'0'),512,36);g.fillStyle='#fff';g.font='800 70px system-ui,sans-serif';g.fillText(i<0?'NEON JUKEBOX':name,512,104,980);mq.needsUpdate=true;
+    g=ltex.image.getContext('2d');const gr=g.createLinearGradient(0,0,256,256);gr.addColorStop(0,c);gr.addColorStop(1,m);g.fillStyle=gr;g.fillRect(0,0,256,256);g.fillStyle='#10061f';g.textAlign='center';g.font='800 54px ui-monospace,monospace';g.fillText(i<0?'NJ':String(i+1).padStart(3,'0'),128,82);g.font='600 26px system-ui';g.fillText('NEON RECORDS',128,190);ltex.needsUpdate=true}
+  hologram=(name,i)=>{label=[name,i];lettering()};
+  paint=(c,m,y)=>{const map={c,m,y};for(const k in T)for(const o of T[k]){o.color.set(map[k]);if(o.userData?.i)o.color.multiplyScalar(o.userData.i)}
+    const g=sunTex.image.getContext('2d');g.clearRect(0,0,512,512);const r=g.createLinearGradient(0,0,0,512);r.addColorStop(0,y);r.addColorStop(.75,m);g.fillStyle=r;g.beginPath();g.arc(256,256,252,0,7);g.fill();g.globalCompositeOperation='destination-out';for(let i=0;i<8;i++)g.fillRect(0,270+i*31,512,3+i*2.6);g.globalCompositeOperation='source-over';sunTex.needsUpdate=true;
+    for(let i=0;i<N;i++){const f=Math.abs(i/N*2-1);for(let s=0;s<SEG;s++){col.set(c).lerp(new THREE.Color(m),f);if(s>6)col.lerp(new THREE.Color(y),(s-6)/3);eq.setColorAt(i*SEG+s,col.multiplyScalar(.85))}}eq.instanceColor.needsUpdate=true;lettering()};
+  setTheme();
+  // ---- bloom
+  let comp=null,bloom=null;if(THREE.EffectComposer&&THREE.UnrealBloomPass){comp=new THREE.EffectComposer(ren);comp.addPass(new THREE.RenderPass(S,cam));bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.85,.45,.62);comp.addPass(bloom)}
+  // ---- camera: drag, pinch, wheel, view presets
+  const VIEWS=[{yaw:0,pitch:.06,d:15,ty:3.15,sway:.16},{yaw:0,pitch:.02,d:9.6,ty:3.4,sway:.05},{yaw:.75,pitch:.2,d:15,ty:3,sway:0},{yaw:0,pitch:.34,d:19,ty:2.4,sway:1.1}];
+  let vi=0,yaw=0,pit=.06,dist=15,ty=3.15,goal={...VIEWS[0]},moved=0,pinch=0;const pts=new Map(),el=ren.domElement,ray=new THREE.Raycaster();
+  $('view').onclick=()=>{vi=(vi+1)%VIEWS.length;goal={...VIEWS[vi]}};
+  el.onpointerdown=e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;pinch=0;el.setPointerCapture(e.pointerId)};
+  el.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pts.size===2){const[q,r]=[...pts.values()],d=Math.hypot(q[0]-r[0],q[1]-r[1]);if(pinch)goal.d=Math.max(8,Math.min(24,goal.d*pinch/d));pinch=d;moved=99}
+    else{goal.yaw=Math.max(-1.25,Math.min(1.25,goal.yaw-dx*.006));goal.pitch=Math.max(-.03,Math.min(.55,goal.pitch+dy*.004));goal.sway=0}};
+  el.onpointerup=e=>{pts.delete(e.pointerId);pinch=0;if(moved<8){const r=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);if(ray.intersectObject(J,true).some(h=>h.object.isMesh&&h.object!==holo))$('play').click()}};
+  el.onpointercancel=e=>pts.delete(e.pointerId);
+  el.addEventListener('wheel',e=>{e.preventDefault();goal.d=Math.max(8,Math.min(24,goal.d+e.deltaY*.01))},{passive:false});
+  let fit=1,W=1,H=1;const size=()=>{W=stage.clientWidth;H=stage.clientHeight;ren.setPixelRatio(dpr);ren.setSize(W,H);if(comp){comp.setPixelRatio(dpr);comp.setSize(W,H)}cam.aspect=W/H;cam.updateProjectionMatrix();fit=Math.max(1,.8/cam.aspect)};new ResizeObserver(size).observe(stage);size();
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let last=performance.now(),spin=0,t=0,beat=0,prevBass=0,frames=0,slow=0;
+  ren.setAnimationLoop(now=>{const raw=Math.max(0,(now-last)/1000),dt=Math.min(.05,raw);last=now;
+    // drop quality on slow devices: first resolution, then bloom
+    if(++frames>30&&frames<400&&!document.hidden){slow=slow*.95+raw*.05;if(frames%90===0&&slow>.036){if(dpr>1){dpr=1;size()}else if(comp){comp=null}}}
+    const playing=!a.paused&&!!pcm,sp=playing?rate:0;t+=dt*(calm?.15:1);analyse();
+    const bass=(levels[0]+levels[1]+levels[2]+levels[3])/4;if(bass-prevBass>.07)beat=1;prevBass=bass;beat*=Math.pow(.02,dt);
+    spin+=dt*sp*3.5;disc.rotation.z=-spin;arm.rotation.z+=((playing?-.6-(a.currentTime/(a.duration||1))*.14:-.04)-arm.rotation.z)*.07;
+    for(let i=0;i<N;i++){const ang=i/N*Math.PI*2,front=Math.max(0,Math.cos(ang)),band=Math.floor(Math.abs(i/N*2-1)*(BANDS-1)),lit=levels[band]*SEG*(1-.75*front);
+      for(let s=0;s<SEG;s++){dummy.position.set(Math.sin(ang)*4.7,.07+s*.15,Math.cos(ang)*4.7);dummy.rotation.y=ang;const on=s<Math.max(1,lit);dummy.scale.setScalar(on?1:.0001);dummy.updateMatrix();eq.setMatrixAt(i*SEG+s,dummy.matrix)}}eq.instanceMatrix.needsUpdate=true;
+    cones.forEach(c=>c.scale.setScalar(1+bass*.07+beat*.05));
+    beads.forEach((b,i)=>{const u=(i/beads.length+t*(.05+sp*.07))%1;b.position.copy(run.getPointAt(u));b.scale.setScalar(.8+beat*.7)});
+    keys.forEach((k,i)=>{const on=playing?levels[2+i*2]>.45:Math.floor(t*4)%12===i;k.material.color.setHSL((i/12*.5+.5)%1,.9,on?.65:.14);k.position.z=on?.83:.86});
+    bubbles.forEach((b,i)=>{b.position.y+=dt*(.3+(i%5)*.12)*(1+sp*2);if(b.position.y>3.8)b.position.y=.5});
+    h2.material.opacity=h3.material.opacity=.12+bass*.3;gem.rotation.y=t*1.4;gemCage.rotation.set(t*.5,-t*.8,0);gem.scale.setScalar(1+beat*.25);
+    rings[0].rotation.z=t*.5;rings[1].rotation.z=-t*.35;
+    notes.forEach((n,i)=>{const u=(n.userData.p+t*.13)%1,side=i%2?1:-1;n.position.set(side*(2.6+Math.sin(u*9+i)*.35+u*.8),1+u*5,.6);n.material.opacity=playing?Math.sin(u*Math.PI)*.85:0});
+    holo.visible=cam.aspect>1;holo.position.y=7.05+Math.sin(t*1.6)*.07;signs.forEach((s,i)=>s.material.opacity=Math.random()<.004?.3:.9);
+    sun.scale.setScalar(1+beat*.015);l1.intensity=l2.intensity=1+bass*1.2;if(bloom)bloom.strength=.7+beat*.35;
+    if(!calm){grid.position.z=(t*(.6+sp*1.6))%2;cars.forEach(c=>{c.position.x+=c.userData.v*dt;if(Math.abs(c.position.x)>40)c.position.x*=-.99});for(let i=0;i<RN;i++){rp[i*6+1]-=dt*13;rp[i*6+4]-=dt*13;if(rp[i*6+1]<0)drop(i)}rg.attributes.position.needsUpdate=true}
+    const e=1-Math.pow(.002,dt);yaw+=(goal.yaw-yaw)*e;pit+=(goal.pitch-pit)*e;dist+=(goal.d-dist)*e;ty+=(goal.ty-ty)*e;
+    const y=yaw+(calm?0:Math.sin(t*(goal.sway>1?.12:.22))*goal.sway),d=dist*fit;
+    cam.position.set(Math.sin(y)*Math.cos(pit)*d,ty+Math.sin(pit)*d,Math.cos(y)*Math.cos(pit)*d);cam.lookAt(0,ty,0);
+    comp?comp.render():ren.render(S,cam)});
+})();
+</script></body></html>
